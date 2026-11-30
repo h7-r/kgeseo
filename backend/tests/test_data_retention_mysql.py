@@ -4,7 +4,9 @@
 지운다. 서비스 함수에는 가상 기준 시각을 넣어 경계를 본다(운영 CLI 에는 시각을 바꾸는 옵션이 없다). 데이터는 모두 가상 값이다.
 """
 
+import asyncio
 import os
+import re
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -13,9 +15,13 @@ from sqlalchemy import DateTime, event, func, literal, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
-from app.models.account_data import AdminAuditLog
+from app.models.account_data import AdminAuditLog, LoginThrottle
+from app.models.app_user import AppUser
+from app.models.auth_identity import AuthIdentity
 from app.models.inquiry import Inquiry, InquiryReply
+from app.models.password_reset import PasswordResetCode, PasswordResetVerifyThrottle
 from app.services import data_retention as retention
+from app.services import local_auth, password_reset
 from app.services.local_auth import utc_now
 from scripts import purge_retention_data as cli
 from tests.test_admin_api_mysql import mysql_run
@@ -31,6 +37,8 @@ PURGE_AT = retention.INQUIRY_PURGE_AT
 IP = "198.51.100.23"  # 문서용 주소 대역(가상)
 UA = "Mozilla/5.0 (retention-test-agent)"
 EMAIL_TAG = "retention-test"
+PASSWORD = "Zebra-Moon-2491"  # 가상 비밀번호(시험 전용)
+NEW_PASSWORD = "Harbor-Lamp-7316"
 
 
 def inquiry(
@@ -718,5 +726,524 @@ def test_mysql_cli_pinned_tasks_leave_other_items_untouched(cli_on_test_db, caps
             IP
         }  # inquiry_ip 는 고르지 않았다
         assert "  task=inquiry_ip status=NOT_SELECTED changed=0" in lines
+
+    mysql_run(scenario)
+
+
+# ---------------------------------------------------------------- 신규 인증 데이터 3종(STEP 18 · 11/30 PM 확정)
+#
+# 경계는 마이크로초까지(DATETIME(6)). 가상 회원 · 해시 · 코드만 쓴다(출력에 키 해시 · 코드 · 이메일이 없는지도 본다).
+
+DAY = timedelta(days=1)
+RACE_LIMIT = 30.0  # 초 — 동시성 시험 하나의 전체 제한 시간
+
+
+def fake_hash(tag: str) -> str:
+    return f"{tag:x<64}"[:64]
+
+
+async def add_member(sessions, *, password_hash: str = "(test-only)") -> AppUser:
+    now = utc_now()
+    user_id = str(uuid4())
+    email = f"rt-{user_id[:8]}@example.com"
+    async with sessions() as db, db.begin():
+        db.add(
+            AppUser(
+                id=user_id,
+                email=email,
+                nickname=f"파기{user_id[:6]}",
+                role="user",
+                is_test=False,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await db.flush()
+        db.add(
+            AuthIdentity(
+                id=str(uuid4()),
+                app_user_id=user_id,
+                provider="local",
+                provider_subject=email,
+                password_hash=password_hash,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+    async with sessions() as db:
+        return await db.get(AppUser, user_id)
+
+
+def reset_code(
+    user_id: str,
+    created_at: datetime,
+    *,
+    expires_at: datetime | None = None,
+    token_expires_at: datetime | None = None,
+    used_at: datetime | None = None,
+) -> PasswordResetCode:
+    row_id = str(uuid4())
+    return PasswordResetCode(
+        id=row_id,
+        app_user_id=user_id,
+        code_hash=fake_hash(row_id),
+        failed_attempts=0,
+        created_at=created_at,
+        expires_at=expires_at or created_at + timedelta(minutes=15),
+        token_hash=None if token_expires_at is None else fake_hash("t" + row_id),
+        token_expires_at=token_expires_at,
+        used_at=used_at,
+    )
+
+
+async def keys_of(sessions, model, key) -> set[str]:
+    async with sessions() as db:
+        return set((await db.scalars(select(key))).all())
+
+
+THROTTLE_CASES = [
+    # (이름, 창 시작(기준 시각에서), 잠금 끝(기준 시각에서 · None=NULL), 지우는가)
+    ("day_minus_1us", -DAY + US, None, False),
+    ("exactly_day", -DAY, None, False),
+    ("day_plus_1us", -DAY - US, None, True),
+    ("old_null_lock", -3 * DAY, None, True),
+    ("old_lock_ended", -3 * DAY, -US, True),
+    ("old_lock_ends_now", -3 * DAY, timedelta(0), False),
+    ("old_still_locked", -3 * DAY, US, False),
+    ("recent_locked", -timedelta(minutes=5), timedelta(minutes=10), False),
+]
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        retention.TASK_LOGIN_THROTTLE_PURGE,
+        retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE,
+    ],
+)
+@pytest.mark.parametrize("batch_size", [1, 3, 500])
+def test_mysql_auth_throttle_purge_boundaries_and_batches(task, batch_size):
+    model = {
+        retention.TASK_LOGIN_THROTTLE_PURGE: LoginThrottle,
+        retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE: PasswordResetVerifyThrottle,
+    }[task]
+
+    async def scenario(sessions):
+        await add(
+            sessions,
+            *(
+                model(
+                    key_hash=fake_hash(name),
+                    failed_count=4,
+                    window_started_at=NOW + started,
+                    locked_until=None if locked is None else NOW + locked,
+                )
+                for name, started, locked, _ in THROTTLE_CASES
+            ),
+        )
+        doomed = {fake_hash(n) for n, *_, d in THROTTLE_CASES if d}
+        kept = {fake_hash(n) for n, *_, d in THROTTLE_CASES if not d}
+        result = await retention.run_task(sessions, task, NOW, batch_size=batch_size)
+        assert (result.processed, result.error_code) == (len(doomed), None)
+        # 올림(빈 조회는 배치로 세지 않는다)
+        assert result.batches == -(-len(doomed) // batch_size)
+        assert await keys_of(sessions, model, model.key_hash) == kept
+        again = await retention.run_task(sessions, task, NOW, batch_size=batch_size)
+        assert (again.processed, again.batches, again.error_code) == (0, 0, None)
+
+    mysql_run(scenario)
+
+
+def test_mysql_password_reset_code_purge_boundaries():
+    async def scenario(sessions):
+        member = await add_member(sessions)
+        uid = member.id
+        minute = timedelta(minutes=1)
+        rows = {
+            "day_minus_1us": (reset_code(uid, NOW - DAY + US), False),
+            "exactly_day": (reset_code(uid, NOW - DAY), True),
+            "day_plus_1us": (reset_code(uid, NOW - DAY - US), True),
+            "used": (
+                reset_code(
+                    uid,
+                    NOW - 2 * DAY,
+                    token_expires_at=NOW - 2 * DAY,
+                    used_at=NOW - 2 * DAY,
+                ),
+                True,
+            ),
+            # API(비밀번호 변경 · 완료)가 만료 시각을 나중으로 고친 옛 행 — 생성 기준이라 지운다
+            "old_expiry_touched": (
+                reset_code(
+                    uid, NOW - 2 * DAY, expires_at=NOW + US, token_expires_at=NOW + US
+                ),
+                True,
+            ),
+            "live_code": (reset_code(uid, NOW - 3 * minute), False),
+            "live_token": (
+                reset_code(
+                    uid,
+                    NOW - 20 * minute,
+                    expires_at=NOW - 5 * minute,
+                    token_expires_at=NOW + 5 * minute,
+                ),
+                False,
+            ),
+        }
+        await add(sessions, *(row for row, _ in rows.values()))
+        result = await retention.run_task(
+            sessions, retention.TASK_PASSWORD_RESET_CODE_PURGE, NOW, batch_size=2
+        )
+        doomed = {row.id for row, d in rows.values() if d}
+        assert (result.processed, result.error_code) == (len(doomed), None)
+        assert await keys_of(sessions, PasswordResetCode, PasswordResetCode.id) == {
+            row.id for row, d in rows.values() if not d
+        }
+        async with sessions() as db:  # 회원 · 수단은 그대로
+            assert await db.get(AppUser, uid) is not None
+
+    mysql_run(scenario)
+
+
+def _sql_recorder(sessions):
+    statements: list[str] = []
+    engine = sessions.kw["bind"].sync_engine
+
+    def record(conn, cursor, statement, parameters, context, many):
+        statements.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+    return statements, lambda: event.remove(engine, "before_cursor_execute", record)
+
+
+def _tables_in(statements, tables) -> set[str]:
+    return {t for t in tables for s in statements if re.search(rf"\b{t}\b", s)}
+
+
+AUTH_TABLES = (
+    "login_throttles",
+    "password_reset_codes",
+    "password_reset_verify_throttles",
+)
+OLD_TABLES = ("inquiries", "inquiry_replies", "admin_audit_logs")
+
+
+async def _seed_all_six(sessions, now):
+    member = await add_member(sessions)
+    old = now - timedelta(days=400)
+    await add(
+        sessions,
+        inquiry(now - timedelta(days=40)),
+        audit(old),
+        LoginThrottle(
+            key_hash=fake_hash("login"), failed_count=2, window_started_at=now - 2 * DAY
+        ),
+        PasswordResetVerifyThrottle(
+            key_hash=fake_hash("verify"),
+            failed_count=2,
+            window_started_at=now - 2 * DAY,
+        ),
+        reset_code(member.id, now - 2 * DAY),
+    )
+
+
+async def _counts(sessions):
+    return {
+        "inquiry_ips": sum(1 for v in (await ips(sessions)).values() if v),
+        "audit": await count(sessions, AdminAuditLog),
+        "login": await count(sessions, LoginThrottle),
+        "verify": await count(sessions, PasswordResetVerifyThrottle),
+        "codes": await count(sessions, PasswordResetCode),
+    }
+
+
+def test_mysql_execute_of_the_existing_three_never_touches_auth_tables():
+    """운영 스케줄(기존 3종)의 execute — 계획 · 조회 · 삭제 모두 신규 인증 표에 SQL 이 없다."""
+
+    async def scenario(sessions):
+        now = utc_now()
+        await _seed_all_six(sessions, now)
+        statements, stop = _sql_recorder(sessions)
+        try:
+            results = await retention.run_all(sessions, now, tasks=retention.TASKS[:3])
+        finally:
+            stop()
+        assert [r.task for r in results] == list(retention.TASKS[:3])
+        assert all(r.error_code is None for r in results)
+        assert _tables_in(statements, AUTH_TABLES) == set()
+        assert _tables_in(statements, ("inquiries", "admin_audit_logs")) == {
+            "inquiries",
+            "admin_audit_logs",
+        }
+        assert await _counts(sessions) == {
+            "inquiry_ips": 0,
+            "audit": 0,
+            "login": 1,
+            "verify": 1,
+            "codes": 1,
+        }
+
+    mysql_run(scenario)
+
+
+def test_mysql_execute_of_the_auth_three_never_touches_inquiries_or_audits():
+    async def scenario(sessions):
+        now = utc_now()
+        await _seed_all_six(sessions, now)
+        statements, stop = _sql_recorder(sessions)
+        try:
+            results = await retention.run_all(sessions, now, tasks=retention.AUTH_TASKS)
+        finally:
+            stop()
+        assert [(r.task, r.processed, r.error_code) for r in results] == [
+            (task, 1, None) for task in retention.AUTH_TASKS
+        ]
+        assert _tables_in(statements, OLD_TABLES) == set()
+        assert await _counts(sessions) == {
+            "inquiry_ips": 1,
+            "audit": 1,
+            "login": 0,
+            "verify": 0,
+            "codes": 0,
+        }
+
+    mysql_run(scenario)
+
+
+def test_mysql_cli_auth_only_dry_run_and_execute(cli_on_test_db, capsys):
+    """신규 3종만 고른 dry-run(6종 건수 · 기존 3종은 NOT_SELECTED) → execute(신규 3종만) → 다시 실행 0건. 출력에 키 · 이메일 없음."""
+    auth = ",".join(retention.AUTH_TASKS)
+
+    async def scenario(sessions):
+        db_name = cli_on_test_db(sessions)
+        now = utc_now()
+        await _seed_all_six(sessions, now)
+
+        statements, stop = _sql_recorder(sessions)
+        try:
+            assert await cli._run(cli.parse_args(["--tasks", auth])) == cli.EXIT_OK
+        finally:
+            stop()
+        dry = capsys.readouterr().out
+        lines = dry.splitlines()
+        for task in retention.AUTH_TASKS:
+            assert f"  task={task} status=DRY_RUN targets=1 changed=0" in lines
+        assert "  task=inquiry_ip status=NOT_SELECTED targets=1 changed=0" in lines
+        assert "  task=audit_log_purge status=NOT_SELECTED targets=1 changed=0" in lines
+        # dry-run 은 읽기만 한다(읽기 전용 트랜잭션 안의 SELECT · 끝의 ROLLBACK)
+        writes = [s for s in statements if re.match(r"(?i)(insert|update|delete)\b", s)]
+        assert writes == []
+
+        argv = ["--execute", "--confirm", db_name, "--tasks", auth]
+        assert await cli._run(cli.parse_args(argv)) == cli.EXIT_OK
+        out = capsys.readouterr().out
+        lines = out.splitlines()
+        for task in retention.AUTH_TASKS:
+            assert (
+                f"  task={task} status=OK targets=1 processed=1 batches=1 error=None"
+                in lines
+            )
+        for task in retention.TASKS[:3]:
+            assert f"  task={task} status=NOT_SELECTED changed=0" in lines
+        assert await _counts(sessions) == {
+            "inquiry_ips": 1,
+            "audit": 1,
+            "login": 0,
+            "verify": 0,
+            "codes": 0,
+        }
+        assert await cli._run(cli.parse_args(argv)) == cli.EXIT_OK
+        again = capsys.readouterr().out
+        for task in retention.AUTH_TASKS:
+            assert (
+                f"  task={task} status=OK targets=0 processed=0 batches=0 error=None"
+                in again
+            )
+        for text_out in (dry, out, again):
+            assert fake_hash("login") not in text_out and "@example.com" not in text_out
+
+    mysql_run(scenario)
+
+
+# ---------------------------------------------------------------- 재설정 코드 파기 × 요청 · 비밀번호 변경(회원별 DELETE · UPDATE)
+
+
+class PauseAfterCodeWrite:
+    """세션을 감싸 password_reset_codes 를 바꾸는 첫 문장(DELETE · UPDATE) 직후 멈춘다 — 트랜잭션은 열린 채(잡은 잠금 유지)."""
+
+    def __init__(self, db):
+        self._db = db
+        self.paused = asyncio.Event()
+        self.resume = asyncio.Event()
+
+    def __getattr__(self, name):
+        return getattr(self._db, name)
+
+    async def execute(self, statement, *args, **kwargs):
+        result = await self._db.execute(statement, *args, **kwargs)
+        table = getattr(statement, "table", None)
+        if (
+            not self.paused.is_set()
+            and getattr(table, "name", None) == "password_reset_codes"
+            and statement.is_dml
+            and not statement.is_insert
+        ):
+            self.paused.set()
+            await asyncio.wait_for(self.resume.wait(), RACE_LIMIT)
+        return result
+
+
+async def _purge_while_api_holds(sessions, api_call, db_wrapper):
+    """API 가 코드 행을 바꾼 채 멈춘 동안 파기를 시작하고(잠금 대기 확인), API 를 놓아준 뒤 둘의 결과를 돌려준다."""
+    api = asyncio.create_task(api_call)
+    await asyncio.wait_for(db_wrapper.paused.wait(), RACE_LIMIT)
+    purge = asyncio.create_task(
+        retention.run_task(
+            sessions, retention.TASK_PASSWORD_RESET_CODE_PURGE, utc_now()
+        )
+    )
+    await asyncio.sleep(0.5)
+    waited = not purge.done()  # 파기가 API 의 행 잠금을 기다린다
+    db_wrapper.resume.set()
+    api_result, purge_result = await asyncio.wait_for(
+        asyncio.gather(api, purge, return_exceptions=True), RACE_LIMIT
+    )
+    return waited, api_result, purge_result
+
+
+def test_mysql_code_purge_after_a_request_deleted_the_same_old_rows():
+    """요청(①)이 그 회원의 옛 행을 먼저 DELETE 하고 잠근 채 있으면 파기는 기다렸다가 0 건 — 이미 지워졌다."""
+
+    async def scenario(sessions):
+        member = await add_member(sessions)
+        now = utc_now()
+        await add(sessions, *(reset_code(member.id, now - 2 * DAY) for _ in range(3)))
+        async with sessions() as raw:
+            wrapped = PauseAfterCodeWrite(raw)
+            waited, mail, purged = await _purge_while_api_holds(
+                sessions,
+                password_reset.request_password_reset(wrapped, member.email),
+                wrapped,
+            )
+        assert waited
+        assert not isinstance(mail, Exception), type(mail).__name__
+        assert mail is not None  # 새 코드 메일(옛 행 셋은 한도에 들지 않는다)
+        assert not isinstance(purged, Exception), type(purged).__name__
+        assert (purged.targets, purged.processed, purged.error_code) == (None, 0, None)
+        async with sessions() as db:  # 남은 것은 방금 만든 새 코드 하나
+            rows = (await db.scalars(select(PasswordResetCode.created_at))).all()
+        assert len(rows) == 1 and rows[0] > now - timedelta(minutes=1)
+
+    mysql_run(scenario)
+
+
+def test_mysql_code_purge_after_a_password_change_touched_the_old_rows():
+    """비밀번호 변경이 그 회원의 안 쓴 행을 UPDATE(만료) 한 채 있으면 파기는 기다렸다가, 생성 기준으로 옛 행은 지우고 새 행은 남긴다."""
+
+    async def scenario(sessions):
+        member = await add_member(
+            sessions, password_hash=local_auth.hash_password(PASSWORD)
+        )
+        now = utc_now()
+        old = [reset_code(member.id, now - 2 * DAY) for _ in range(3)]
+        live = reset_code(member.id, now - timedelta(minutes=2))
+        token = reset_code(
+            member.id,
+            now - timedelta(minutes=12),
+            expires_at=now - timedelta(minutes=1),
+            token_expires_at=now + timedelta(minutes=8),
+        )
+        await add(sessions, *old, live, token)
+        async with sessions() as raw:
+            user = await raw.get(AppUser, member.id)
+            wrapped = PauseAfterCodeWrite(raw)
+            waited, changed, purged = await _purge_while_api_holds(
+                sessions,
+                password_reset.change_password(
+                    wrapped, user, PASSWORD, NEW_PASSWORD, keep_session_token_hash=None
+                ),
+                wrapped,
+            )
+        assert waited
+        assert not isinstance(changed, Exception), type(changed).__name__
+        assert not isinstance(purged, Exception), type(purged).__name__
+        assert (purged.processed, purged.error_code) == (3, None)
+        # 새 코드 · 증표 행은 남는다(변경으로 만료됐지만 생성 1일이 안 됐다)
+        assert await keys_of(sessions, PasswordResetCode, PasswordResetCode.id) == {
+            live.id,
+            token.id,
+        }
+
+    mysql_run(scenario)
+
+
+def test_mysql_code_purge_racing_requests_and_changes_never_fails_the_api(caplog):
+    """반복 경합: 같은 회원의 ① 요청 · 비밀번호 변경과 파기(batch 1)를 동시에 여러 번. API 쪽 예외(=500) · 파기 실패 · 1213/1205 를 센다."""
+    rounds = 12
+
+    async def scenario(sessions):
+        member = await add_member(
+            sessions, password_hash=local_auth.hash_password(PASSWORD)
+        )
+        passwords = [PASSWORD, NEW_PASSWORD]
+        api_errors: list[str] = []
+        purge_errors: list[str] = []
+        processed = 0
+        for round_index in range(rounds):
+            now = utc_now()
+            await add(
+                sessions, *(reset_code(member.id, now - 2 * DAY) for _ in range(6))
+            )
+            current, new = passwords[round_index % 2], passwords[(round_index + 1) % 2]
+
+            async def request():
+                async with sessions() as db:
+                    return await password_reset.request_password_reset(db, member.email)
+
+            async def change():
+                async with sessions() as db:
+                    user = await db.get(AppUser, member.id)
+                    return await password_reset.change_password(
+                        db, user, current, new, keep_session_token_hash=None
+                    )
+
+            async def purge():
+                return await retention.run_task(
+                    sessions,
+                    retention.TASK_PASSWORD_RESET_CODE_PURGE,
+                    utc_now(),
+                    batch_size=1,
+                )
+
+            outcomes = await asyncio.wait_for(
+                asyncio.gather(
+                    purge(), request(), change(), request(), return_exceptions=True
+                ),
+                RACE_LIMIT,
+            )
+            result, *api = outcomes
+            for outcome in api:
+                if isinstance(outcome, Exception):
+                    code = getattr(getattr(outcome, "orig", None), "args", ("",))[0]
+                    api_errors.append(f"{type(outcome).__name__}:{code}")
+            if isinstance(result, Exception):
+                purge_errors.append(type(result).__name__)
+            else:
+                processed += result.processed
+                if result.error_code:
+                    purge_errors.append(result.error_code)
+            # 이번 판에 남은 옛 행은 다음 파기에서 지워진다
+            leftover = await retention.run_task(
+                sessions, retention.TASK_PASSWORD_RESET_CODE_PURGE, utc_now()
+            )
+            assert leftover.error_code is None
+            processed += leftover.processed
+        retries = [r for r in caplog.messages if "retention batch retry" in r]
+        print(
+            f"code purge race: rounds={rounds} api_errors={api_errors} "
+            f"purge_errors={purge_errors} purge_retries={len(retries)} processed={processed}"
+        )
+        assert api_errors == [], api_errors
+        assert purge_errors == [], purge_errors
 
     mysql_run(scenario)

@@ -18,12 +18,13 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import OperationalError
 
 from app.api.v1 import auth, me
 from app.main import app
 from app.models.account_data import LoginThrottle
+from app.services import data_retention as retention
 from app.services import mailer, user_session
 from app.services.local_auth import normalize_email, utc_now
 from app.services.request_rate_limit import (
@@ -441,11 +442,8 @@ def test_mysql_both_locks_report_the_later_release(clock):
 
 
 def purge_condition(now):
-    # 신규 인증 데이터 파기 설계(STEP 17)의 조건과 같다 — 파기 스크립트는 아직 구현하지 않는다
-    return (
-        LoginThrottle.window_started_at < now - timedelta(days=1),
-        or_(LoginThrottle.locked_until.is_(None), LoginThrottle.locked_until < now),
-    )
+    # 정기 파기 `login_throttle_purge` 의 실제 조건(STEP 18 구현 — 설계 때의 복사본 대신 서비스의 식을 쓴다)
+    return (retention.login_throttle_purge_condition(now),)
 
 
 def test_mysql_purge_first_then_failure_starts_a_fresh_row():

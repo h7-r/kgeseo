@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -574,3 +575,377 @@ def test_lock_name_fits_mysql_limit_for_long_db_names(harness, monkeypatch):
     state["database"] = long_name
     assert cli.main(["--execute", "--confirm", long_name]) == cli.EXIT_OK
     assert all(len(name) <= 64 for _, name in state["lock"]["log"])
+
+
+# ---------------------------------------------------------------- 신규 인증 데이터 3종(11/30 PM 확정)
+
+
+def test_auth_tasks_follow_the_existing_three_in_order():
+    assert retention.TASKS == (
+        "inquiry_ip",
+        "audit_log_purge",
+        "inquiry_purge",
+        "login_throttle_purge",
+        "password_reset_code_purge",
+        "password_reset_verify_throttle_purge",
+    )
+    assert retention.AUTH_TASKS == retention.TASKS[3:]
+    # 운영 --tasks 문자열로 거꾸로 나열해도 순서는 TASKS 그대로
+    assert retention.check_tasks(reversed(retention.TASKS)) == retention.TASKS
+
+
+def test_auth_retention_policy_values_cover_the_auth_service_windows():
+    """보존 기간은 파기 서비스의 정책 상수다. 인증 서비스 내부 값은 시험에서만 대조한다(제품 코드는 가져다 쓰지 않는다)."""
+    from app.services import password_reset, user_session
+
+    day = timedelta(days=1)
+    assert retention.LOGIN_THROTTLE_RETENTION == day
+    assert retention.PASSWORD_RESET_CODE_RETENTION == day
+    assert retention.PASSWORD_RESET_VERIFY_THROTTLE_RETENTION == day
+    # 로그인 실패: 창(15분) + 잠금(실패 순간 + 15분) — 잠금은 창 시작 뒤 최대 30분에 끝난다
+    assert retention.LOGIN_THROTTLE_RETENTION >= 2 * user_session.THROTTLE_WINDOW
+    # 코드 확인 실패: 1일 창 · 잠금은 창 시작 + 1일
+    assert (
+        retention.PASSWORD_RESET_VERIFY_THROTTLE_RETENTION
+        == password_reset.VERIFY_WINDOW
+    )
+    # 재설정 코드: 하루 발송 한도가 세는 기간(1일) · 요청 때 지우는 기간 이상, 코드 + 증표 수명보다 길다
+    assert retention.PASSWORD_RESET_CODE_RETENTION >= password_reset.ROW_RETENTION
+    assert retention.PASSWORD_RESET_CODE_RETENTION > (
+        password_reset.CODE_LIFETIME + password_reset.TOKEN_LIFETIME
+    )
+    # 재시도할 MySQL 오류는 로그인 실패 기록과 같은 두 가지
+    assert retention.RETRYABLE_MYSQL_ERRORS == user_session.RETRYABLE_MYSQL_ERRORS
+    assert retention.AUTH_BATCH_ATTEMPTS == 3
+
+
+@pytest.fixture
+def auth_sqlite():
+    from app.models.account_data import LoginThrottle
+    from app.models.password_reset import (
+        PasswordResetCode,
+        PasswordResetVerifyThrottle,
+    )
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(
+        engine,
+        tables=[
+            AppUser.__table__,
+            LoginThrottle.__table__,
+            PasswordResetCode.__table__,
+            PasswordResetVerifyThrottle.__table__,
+        ],
+    )
+    with Session(engine) as session:
+        yield session
+
+
+US = timedelta(microseconds=1)
+DAY = timedelta(days=1)
+
+# (이름, window_started_at, locked_until, 지우는가)
+THROTTLE_BOUNDARIES = [
+    ("day_minus_1us", NOW - DAY + US, None, False),  # 아직 1일 안 지남
+    ("exactly_day", NOW - DAY, None, False),  # 정확히 1일 — 「넘게」가 아니다
+    ("day_plus_1us", NOW - DAY - US, None, True),
+    ("old_unlocked_null", NOW - 3 * DAY, None, True),
+    ("old_lock_ended", NOW - 3 * DAY, NOW - US, True),
+    ("old_lock_ends_now", NOW - 3 * DAY, NOW, False),  # 잠금 만료 = now → 남긴다(`<`)
+    ("old_still_locked", NOW - 3 * DAY, NOW + US, False),  # 창은 지났지만 잠김
+    (
+        "recent_locked",
+        NOW - timedelta(minutes=5),
+        NOW + timedelta(minutes=10),
+        False,
+    ),
+]
+
+
+def _pad(name: str, width: int) -> str:
+    return f"{name:<{width}}"[:width]
+
+
+@pytest.mark.parametrize("table", ["login", "verify"])
+def test_auth_throttle_purge_condition_boundaries(auth_sqlite, table):
+    from app.models.account_data import LoginThrottle
+    from app.models.password_reset import PasswordResetVerifyThrottle
+
+    model, condition = {
+        "login": (LoginThrottle, retention.login_throttle_purge_condition),
+        "verify": (
+            PasswordResetVerifyThrottle,
+            retention.password_reset_verify_throttle_purge_condition,
+        ),
+    }[table]
+    for name, started, locked, _ in THROTTLE_BOUNDARIES:
+        auth_sqlite.add(
+            model(
+                key_hash=_pad(name, 64),
+                failed_count=3,
+                window_started_at=started,
+                locked_until=locked,
+            )
+        )
+    auth_sqlite.commit()
+    picked = auth_sqlite.scalars(select(model.key_hash).where(condition(NOW))).all()
+    assert sorted(k.strip() for k in picked) == sorted(
+        name for name, *_, doomed in THROTTLE_BOUNDARIES if doomed
+    )
+
+
+def test_password_reset_code_purge_condition_boundaries(auth_sqlite):
+    from app.models.password_reset import PasswordResetCode
+
+    user_id = str(uuid4())
+    minutes = timedelta(minutes=1)
+    rows = {
+        # 이름: (created_at, expires_at, token_expires_at, used_at, 지우는가)
+        "day_minus_1us": (NOW - DAY + US, NOW - DAY + 15 * minutes, None, None, False),
+        "exactly_day": (NOW - DAY, NOW - DAY + 15 * minutes, None, None, True),
+        "day_plus_1us": (NOW - DAY - US, NOW - DAY, None, None, True),
+        # 사용 완료 · 만료 행도 생성 기준으로만 본다
+        "used": (NOW - 2 * DAY, NOW - 2 * DAY, NOW - 2 * DAY, NOW - 2 * DAY, True),
+        # API 가 만료 시각을 나중에 고친 옛 행(비밀번호 변경 · 완료) — 그래도 생성 기준이라 지운다
+        "old_expiry_touched": (NOW - 2 * DAY, NOW + US, NOW + US, None, True),
+        # 살아 있는 코드 · 증표
+        "live_code": (NOW - 3 * minutes, NOW + 12 * minutes, None, None, False),
+        "live_token": (
+            NOW - 20 * minutes,
+            NOW - 5 * minutes,
+            NOW + 5 * minutes,
+            None,
+            False,
+        ),
+    }
+    for name, (created, expires, token_expires, used, _) in rows.items():
+        auth_sqlite.add(
+            PasswordResetCode(
+                id=_pad(name, 36),
+                app_user_id=user_id,
+                code_hash="0" * 64,
+                failed_attempts=0,
+                created_at=created,
+                expires_at=expires,
+                token_hash=None if token_expires is None else _pad(name, 64),
+                token_expires_at=token_expires,
+                used_at=used,
+            )
+        )
+    auth_sqlite.commit()
+    picked = auth_sqlite.scalars(
+        select(PasswordResetCode.id).where(
+            retention.password_reset_code_purge_condition(NOW)
+        )
+    ).all()
+    assert sorted(i.strip() for i in picked) == sorted(
+        name for name, row in rows.items() if row[-1]
+    )
+
+
+class _RecordingPlanDb:
+    """plan() 이 실행하는 문장을 기록하는 가짜 MySQL 세션(건수는 모두 0)."""
+
+    class bind:
+        class dialect:
+            name = "mysql"
+
+    def __init__(self):
+        self.statements: list[str] = []
+
+    async def execute(self, statement, params=None):
+        self.statements.append(str(statement))
+
+    async def scalar(self, statement):
+        self.statements.append(str(statement))
+        return 0
+
+    async def rollback(self):
+        self.statements.append("ROLLBACK")
+
+
+AUTH_TABLES = (
+    "login_throttles",
+    "password_reset_codes",
+    "password_reset_verify_throttles",
+)
+OLD_TABLES = ("admin_audit_logs", "inquiries", "inquiry_replies")
+
+
+def _touched(statements, tables):
+    return sorted({t for t in tables for s in statements if re.search(rf"\b{t}\b", s)})
+
+
+@pytest.mark.parametrize(
+    ("tasks", "touched_auth", "touched_old"),
+    [
+        (retention.TASKS[:3], [], list(OLD_TABLES)),
+        (retention.AUTH_TASKS, list(AUTH_TABLES), []),
+        (retention.TASKS, list(AUTH_TABLES), list(OLD_TABLES)),
+        ((retention.TASK_PASSWORD_RESET_CODE_PURGE,), ["password_reset_codes"], []),
+    ],
+)
+def test_plan_reads_only_the_tables_of_the_given_tasks(
+    tasks, touched_auth, touched_old
+):
+    db = _RecordingPlanDb()
+    plans = asyncio.run(retention.plan(db, NOW, tasks))
+    assert [p.task for p in plans] == list(retention.check_tasks(tasks))
+    assert db.statements[0] == "SET TRANSACTION READ ONLY"
+    assert db.statements[-1] == "ROLLBACK"
+    assert _touched(db.statements, AUTH_TABLES) == touched_auth
+    assert _touched(db.statements, OLD_TABLES) == touched_old
+
+
+def test_plan_without_tasks_still_counts_all_six():
+    db = _RecordingPlanDb()
+    plans = asyncio.run(retention.plan(db, NOW))
+    assert [p.task for p in plans] == list(retention.TASKS)
+
+
+def test_run_all_plans_only_the_chosen_tasks(monkeypatch):
+    seen = {}
+
+    async def fake_plan(db, now, tasks=retention.TASKS):
+        seen["tasks"] = tasks
+        return [retention.TaskPlan(task, 0) for task in tasks]
+
+    async def fake_run_task(sessions, task, now, *, targets=None, batch_size=500):
+        return retention.TaskResult(task, targets)
+
+    monkeypatch.setattr(retention, "plan", fake_plan)
+    monkeypatch.setattr(retention, "run_task", fake_run_task)
+
+    class _Plain:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    results = asyncio.run(
+        retention.run_all(lambda: _Plain(), NOW, tasks=retention.TASKS[:3])
+    )
+    assert seen["tasks"] == retention.TASKS[:3]
+    assert [r.task for r in results] == list(retention.TASKS[:3])
+
+
+# ---------------------------------------------------------------- 신규 3종 배치 재시도
+
+
+def _mysql_error(code: int) -> OperationalError:
+    return OperationalError("(statement hidden)", {}, Exception(code, "(message)"))
+
+
+class _BatchSessions:
+    """배치 트랜잭션을 흉내 낸다. commit_errors 에 넣은 오류는 그 차례의 커밋에서 난다(그 배치는 되돌려진다)."""
+
+    def __init__(self, commit_errors=()):
+        self.commit_errors = list(commit_errors)
+        self.commits = 0
+        self.rollbacks = 0
+
+    def __call__(self):
+        outer = self
+
+        class _Tx:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                if exc_type is not None:
+                    outer.rollbacks += 1
+                    return False
+                error = outer.commit_errors.pop(0) if outer.commit_errors else None
+                if error is not None:
+                    outer.rollbacks += 1
+                    raise error
+                outer.commits += 1
+                return False
+
+        class _Db:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            def begin(self):
+                return _Tx()
+
+        return _Db()
+
+
+def _scripted_runner(monkeypatch, task, script):
+    """script: 배치 시도마다 (picked, changed) 또는 던질 오류."""
+    calls = []
+
+    async def runner(db, now, batch_size):
+        calls.append(now)
+        step = script[len(calls) - 1]
+        if isinstance(step, Exception):
+            raise step
+        return (*step, 0)
+
+    monkeypatch.setitem(retention._RUNNERS, task, runner)
+    return calls
+
+
+@pytest.mark.parametrize("task", retention.AUTH_TASKS)
+@pytest.mark.parametrize("code", [1205, 1213])
+def test_auth_batch_retries_lock_errors_and_counts_once(monkeypatch, task, code):
+    calls = _scripted_runner(monkeypatch, task, [_mysql_error(code), (2, 2)])
+    sessions = _BatchSessions()
+    result = asyncio.run(retention.run_task(sessions, task, NOW, batch_size=5))
+    assert (result.processed, result.batches, result.error_code) == (2, 1, None)
+    assert len(calls) == 2 and set(calls) == {NOW}  # 같은 기준 시각으로 다시 고른다
+    assert (sessions.commits, sessions.rollbacks) == (1, 1)
+
+
+def test_auth_batch_counts_only_after_its_commit_succeeds(monkeypatch):
+    task = retention.TASK_LOGIN_THROTTLE_PURGE
+    calls = _scripted_runner(monkeypatch, task, [(3, 3), (3, 3)])
+    # 첫 시도는 DELETE 까지 했지만 커밋에서 교착 → 되돌려졌으니 세지 않는다
+    sessions = _BatchSessions(commit_errors=[_mysql_error(1213)])
+    result = asyncio.run(retention.run_task(sessions, task, NOW, batch_size=5))
+    assert (result.processed, result.batches, result.error_code) == (3, 1, None)
+    assert len(calls) == 2
+
+
+def test_auth_batch_gives_up_after_three_attempts(monkeypatch):
+    task = retention.TASK_PASSWORD_RESET_CODE_PURGE
+    calls = _scripted_runner(monkeypatch, task, [(5, 5), *[_mysql_error(1213)] * 3])
+    result = asyncio.run(retention.run_task(_BatchSessions(), task, NOW, batch_size=5))
+    # 앞 배치(5)는 확정 · 둘째 배치는 세 번 다 실패 → PARTIAL(기존 계약)
+    assert (result.processed, result.batches, result.error_code) == (
+        5,
+        1,
+        "OperationalError",
+    )
+    assert len(calls) == 4
+    assert cli._result_status(result) == "PARTIAL"
+
+
+def test_auth_batch_failing_from_the_start_is_fail(monkeypatch):
+    task = retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE
+    calls = _scripted_runner(monkeypatch, task, [_mysql_error(1205)] * 3)
+    result = asyncio.run(retention.run_task(_BatchSessions(), task, NOW))
+    assert (result.processed, result.error_code) == (0, "OperationalError")
+    assert len(calls) == 3
+    assert cli._result_status(result) == "FAIL"
+
+
+@pytest.mark.parametrize("code", [1062, 2013, 1146])
+def test_auth_batch_does_not_retry_other_errors(monkeypatch, code):
+    task = retention.TASK_LOGIN_THROTTLE_PURGE
+    calls = _scripted_runner(monkeypatch, task, [_mysql_error(code), (1, 1)])
+    result = asyncio.run(retention.run_task(_BatchSessions(), task, NOW))
+    assert result.error_code == "OperationalError" and len(calls) == 1
+
+
+@pytest.mark.parametrize("task", retention.TASKS[:2])
+def test_existing_tasks_keep_no_retry(monkeypatch, task):
+    calls = _scripted_runner(monkeypatch, task, [_mysql_error(1213), (1, 1)])
+    result = asyncio.run(retention.run_task(_BatchSessions(), task, NOW))
+    assert (result.processed, result.error_code) == (0, "OperationalError")
+    assert len(calls) == 1

@@ -73,9 +73,16 @@
 | `window_started_at` | DATETIME(6) NOT NULL · 색인 | 집계 창(1일) 시작. 창이 지나 다시 틀리면 0 부터 |
 | `locked_until` | DATETIME(6) NULL | 20번째 실패 때 `window_started_at + 1일`. 그 전까지 맞는 코드도 429 |
 
-- 파기(세진 후속 PR): `password_reset_codes` 는 `created_at <= now - 1일`, `password_reset_verify_throttles` 는
+- 파기(STEP 18 구현 · 11/30 PM 확정 · 운영 반영 전 — `docs/data_retention_operations.md` §9): `password_reset_code_purge` 는
+  `created_at <= now - 1일`(사용 · 만료 무관 — API 가 만료 시각을 고친 옛 행도), `password_reset_verify_throttle_purge` 는
   `window_started_at < now - 1일 AND (locked_until IS NULL OR locked_until < now)`(정확히 1일인 순간은 아직 집계 중이라 `<`).
 - 탈퇴하면 그 이메일의 행을 지운다. 탈퇴 **뒤에** 들어온 ②는 「없는 이메일」로 새 행을 남긴다(설계대로, 위 파기 기준으로 지워진다).
+- ②의 확인 실패 행 확보(STEP 18 보완, PM 승인 11/30): 행을 `INSERT IGNORE` 로 확보 · 커밋한 뒤 회원 행 → 그 행을 잠근다. 그 사이 정기 파기 ·
+  탈퇴가 행을 지웠으면 그 트랜잭션에서는 INSERT 하지 않고 되돌린 뒤 확보부터 다시 한다(최대 `VERIFY_ROW_ATTEMPTS` = 3번 · 회원 행 잠금과
+  탈퇴 여부도 다시). 잠그는 순서(회원 행 → 확인 실패 행 → 코드 행) · 기준 시각(함수 시작 때 하나) · 실패 집계 · 증표 발급은 그대로이고 다시
+  하지 않는다. 세 번 다 지워지면 되돌린 뒤 `ResetVerifyRowUnavailableError` — API 는 처리하지 않아 기존 내부 오류(500)다(실패 · 증표는 쓰지
+  않았다. 확보 단계의 `INSERT IGNORE` 는 따로 커밋되므로 그 초기 행은 생겼다가 지워질 수 있다). 고치기 전에는 가입되지 않은 이메일의 동시
+  확인 2개가 교착(1213 → 500)했다(세진 11/30 격리 MySQL 재현).
 
 ## 6. 메일 설정(운영 배포 때)
 

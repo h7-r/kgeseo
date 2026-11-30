@@ -1,6 +1,6 @@
-"""개인정보 · 보안 데이터 보존 기간 파기 v0.2 (1차 · 내부 서비스 · 운영 CLI `scripts.purge_retention_data` 전용).
+"""개인정보 · 보안 데이터 보존 기간 파기 v0.3 (내부 서비스 · 운영 CLI `scripts.purge_retention_data` 전용).
 
-HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdrawal_v0.2.md` §10(PM 최종 결정 11/25 · 11/26)을 따른다.
+HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdrawal_v0.2.md` §10(PM 최종 결정 11/25 · 11/26 · 11/30)을 따른다.
 시각은 모두 UTC naive(저장 형식 그대로)다. 기준 시각 `now` 는 실행마다 한 번 정해 모든 작업 · 배치에 같이 쓴다
 (CLI 는 이 PC 시계와 DB 서버 시계 중 **이른 쪽**을 쓴다 — `scripts.purge_retention_data`).
 
@@ -9,31 +9,48 @@ HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdr
 | `inquiry_ip` | `inquiries.client_ip` 가 있고 `created_at <= now − 30일` | `client_ip` 만 NULL(축약 보관 없음 · 나머지 열 유지) |
 | `audit_log_purge` | `TIMESTAMPADD(YEAR, 1, created_at) <= now` 인 감사 기록(IP · UA 유무 무관) | 행 삭제(WD-09 · `target_id` 도 함께) |
 | `inquiry_purge` | `now >= INQUIRY_PURGE_AT` 이고 DB 서버 시계도 그 시각을 지났을 때만 · `created_at < INQUIRY_PURGE_AT` 인 문의 전부(상태 무관) | 행 삭제 · 답변은 FK CASCADE |
+| `login_throttle_purge` | `window_started_at < now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until < now`) | 행 삭제(이메일 · IP 키 모두) |
+| `password_reset_code_purge` | `created_at <= now − 1일`(사용 · 만료 여부 무관) | 행 삭제 |
+| `password_reset_verify_throttle_purge` | `window_started_at < now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until < now`) | 행 삭제 |
 
 - 감사 기록 1년은 달력 기준이다. MySQL `TIMESTAMPADD(YEAR, 1, …)` 은 2/29 를 다음 해 2/28 로 옮긴다(말일 규칙).
   감사 기록 표에는 FK · 트리거가 없어(들어오는 것도 나가는 것도) 행 삭제가 다른 표로 번지지 않는다.
 - `inquiry_purge` 는 기준 시각(2027-01-01 00:00 KST) 전이면 건너뛴다(다른 작업은 그대로 한다). DELETE 문장도 DB 서버
   시계(`UTC_TIMESTAMP()`)가 기준 시각을 지났는지 다시 본다 — 넘겨받은 `now` 만 믿지 않는다. 기준 시각 정각 · 이후에
   접수된 문의는 대상이 아니다(2027년 이후 문의 보존 정책은 추후 결정).
-- 아직 없는 표(비밀번호 재설정 코드 등) · `login_throttles` 정리는 이 판에 없다(신규 인증 PR 검토 뒤).
+- 신규 인증 데이터 3종(11/30 PM 확정)의 경계는 인증 서비스의 판정과 맞춘다. 남기는 행은 서비스가 아직 쓰는 행이고, 지우는 행은
+  서비스가 다음 요청 때 어차피 새 집계로 되돌리는 행이다(지워도 로그인 · 재설정 판정이 바뀌지 않는다).
+  - 로그인 실패 집계는 15분 창 · 잠금은 길어야 창 시작 + 30분이라 1일 기준이 둘 다 덮는다. 잠금 조건은 방어용이다.
+  - 코드 확인 실패 집계는 `now − window_started_at > 1일` 일 때 새 창으로 바뀐다 — 정확히 1일인 순간은 아직 같은 창이라 `<` 로 남긴다.
+  - 재설정 코드의 하루 발송 한도는 `created_at > now − 1일` 을 센다 — 정확히 1일 된 행은 이미 세지 않으므로 `<=` 로 지운다.
+    코드 · 증표는 길어야 생성 뒤 25분이라 살아 있는 코드 · 증표는 대상이 아니다. API 가 만료 시각을 고친 옛 행도 `created_at` 기준으로 지운다.
+  - 보존 기간은 이 모듈의 정책 상수다(인증 서비스 내부 상수를 가져다 쓰지 않는다 — 어긋나지 않는지는 시험이 본다).
 
 [배치] 한 번에 `batch_size` 건씩 따로 트랜잭션으로 처리한다. 대상 키를 잠금 없이 고른 뒤, UPDATE · DELETE 문장이 그 키와
 **같은 조건을 다시 확인**한다(그 사이 바뀐 행 · 이미 처리한 행은 건드리지 않는다). 배치가 실패하면 그 배치만 롤백되고, 앞서
 커밋한 배치는 남는다 — 결과는 실패(`error_code`)로 보고한다. 여러 번 실행해도 이미 처리한 행은 대상이 아니다(0건).
+신규 인증 3종만, 배치가 MySQL 1205(잠금 대기 초과) · 1213(교착)으로 되돌려지면 새 트랜잭션에서 대상을 다시 골라 최대
+`AUTH_BATCH_ATTEMPTS` 번까지 한다(되돌린 배치는 남긴 것이 없어 두 번 세지 않는다). 다른 오류 · 마지막 실패는 그대로 실패로 보고한다.
+기존 3종은 다시 하지 않는다(동작 그대로).
 
-[기록] 결과 · 로그에는 작업 이름 · 건수 · 배치 수 · 오류 종류 이름만 남긴다. 이메일 · 본문 · IP · User-Agent 는 읽지도 싣지도 않는다.
+[계획] 대상 건수는 읽기 전용 트랜잭션 하나로 센다. dry-run 은 작업 전부(고르지 않은 작업도 `NOT_SELECTED` 로 건수 표시)를,
+execute 는 고른 작업만 센다 — 운영 스케줄이 고른 작업 밖의 표는 조회조차 하지 않는다.
+
+[기록] 결과 · 로그에는 작업 이름 · 건수 · 배치 수 · 오류 종류 이름만 남긴다. 이메일 · 본문 · IP · User-Agent · 키 해시 ·
+코드 · 증표는 읽지도 싣지도 않는다(신규 3종은 기본 키만 고른다).
 """
 
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, func, literal_column, select, text, update
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import and_, delete, func, literal_column, or_, select, text, update
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.account_data import AdminAuditLog
+from app.models.account_data import AdminAuditLog, LoginThrottle
 from app.models.inquiry import Inquiry, InquiryReply
+from app.models.password_reset import PasswordResetCode, PasswordResetVerifyThrottle
 from app.services.local_auth import utc_now
 
 logger = logging.getLogger(__name__)
@@ -48,7 +65,25 @@ INQUIRY_PURGE_AT = datetime(2026, 12, 31, 15, 0, 0)
 TASK_INQUIRY_IP = "inquiry_ip"
 TASK_AUDIT_LOG_PURGE = "audit_log_purge"
 TASK_INQUIRY_PURGE = "inquiry_purge"
-TASKS = (TASK_INQUIRY_IP, TASK_AUDIT_LOG_PURGE, TASK_INQUIRY_PURGE)
+# 신규 인증 데이터 3종(11/30 PM 확정 — 이름 · 기준을 바꾸면 운영 service 의 --tasks 도 바꿔야 한다)
+TASK_LOGIN_THROTTLE_PURGE = "login_throttle_purge"
+TASK_PASSWORD_RESET_CODE_PURGE = "password_reset_code_purge"
+TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE = "password_reset_verify_throttle_purge"
+AUTH_TASKS = (
+    TASK_LOGIN_THROTTLE_PURGE,
+    TASK_PASSWORD_RESET_CODE_PURGE,
+    TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE,
+)
+TASKS = (TASK_INQUIRY_IP, TASK_AUDIT_LOG_PURGE, TASK_INQUIRY_PURGE, *AUTH_TASKS)
+
+# 신규 인증 데이터 보존 기간(PM 정책 값 — 인증 서비스의 집계 창 · 한도 기간 이상이어야 한다, 시험으로 확인)
+LOGIN_THROTTLE_RETENTION = timedelta(days=1)
+PASSWORD_RESET_CODE_RETENTION = timedelta(days=1)
+PASSWORD_RESET_VERIFY_THROTTLE_RETENTION = timedelta(days=1)
+
+# 신규 인증 3종의 배치 재시도: MySQL 잠금 대기 초과 · 교착만, 처음 시도를 포함해 최대 3번
+AUTH_BATCH_ATTEMPTS = 3
+RETRYABLE_MYSQL_ERRORS = frozenset({1205, 1213})
 
 SKIP_BEFORE_PURGE_AT = "before_purge_at"
 
@@ -89,6 +124,51 @@ def inquiry_purge_condition():
 
 def purge_is_due(now: datetime) -> bool:
     return now >= INQUIRY_PURGE_AT
+
+
+def login_throttle_purge_condition(now: datetime):
+    """집계 창이 1일 넘게 지났고 잠금도 끝난 로그인 실패 집계(이메일 · IP 키 모두)."""
+    return and_(
+        LoginThrottle.window_started_at < now - LOGIN_THROTTLE_RETENTION,
+        or_(LoginThrottle.locked_until.is_(None), LoginThrottle.locked_until < now),
+    )
+
+
+def password_reset_code_purge_condition(now: datetime):
+    """생성 후 1일이 지난 재설정 코드 행(사용 · 만료 · 안내 기록 행 모두)."""
+    return PasswordResetCode.created_at <= now - PASSWORD_RESET_CODE_RETENTION
+
+
+def password_reset_verify_throttle_purge_condition(now: datetime):
+    """1일 집계 창이 끝났고 잠금도 끝난 코드 확인 실패 집계."""
+    return and_(
+        PasswordResetVerifyThrottle.window_started_at
+        < now - PASSWORD_RESET_VERIFY_THROTTLE_RETENTION,
+        or_(
+            PasswordResetVerifyThrottle.locked_until.is_(None),
+            PasswordResetVerifyThrottle.locked_until < now,
+        ),
+    )
+
+
+# 신규 인증 3종: (표, 기본 키 열, 조건). 기본 키만 골라 지운다 — 해시 등 다른 열은 읽지 않는다
+_AUTH_PURGES = {
+    TASK_LOGIN_THROTTLE_PURGE: (
+        LoginThrottle,
+        LoginThrottle.key_hash,
+        login_throttle_purge_condition,
+    ),
+    TASK_PASSWORD_RESET_CODE_PURGE: (
+        PasswordResetCode,
+        PasswordResetCode.id,
+        password_reset_code_purge_condition,
+    ),
+    TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE: (
+        PasswordResetVerifyThrottle,
+        PasswordResetVerifyThrottle.key_hash,
+        password_reset_verify_throttle_purge_condition,
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -133,27 +213,34 @@ async def _count_purge_replies(db: AsyncSession) -> int:
     )
 
 
-async def plan(db: AsyncSession, now: datetime) -> list[TaskPlan]:
-    """작업별 대상 건수(읽기만). MySQL 이면 읽기 전용 트랜잭션으로 센다."""
-    if db.bind.dialect.name == "mysql":
-        # 다음 트랜잭션 하나에만 적용된다 — 이 세션의 첫 문장이어야 한다
-        await db.execute(text("SET TRANSACTION READ ONLY"))
-    plans = [
-        TaskPlan(TASK_INQUIRY_IP, await _count(db, Inquiry, inquiry_ip_condition(now))),
-        TaskPlan(
-            TASK_AUDIT_LOG_PURGE,
-            await _count(db, AdminAuditLog, audit_log_purge_condition(now)),
-        ),
-    ]
-    # 종료 파기는 실행할 수 없는 때(종료 시각 전)에도 대상 건수를 센다 — 건수와 건너뛴 사유를 따로 보인다
-    plans.append(
-        TaskPlan(
-            TASK_INQUIRY_PURGE,
+async def _plan_one(db: AsyncSession, task: str, now: datetime) -> TaskPlan:
+    if task == TASK_INQUIRY_IP:
+        return TaskPlan(task, await _count(db, Inquiry, inquiry_ip_condition(now)))
+    if task == TASK_AUDIT_LOG_PURGE:
+        return TaskPlan(
+            task, await _count(db, AdminAuditLog, audit_log_purge_condition(now))
+        )
+    if task == TASK_INQUIRY_PURGE:
+        # 종료 파기는 실행할 수 없는 때(종료 시각 전)에도 대상 건수를 센다 — 건수와 건너뛴 사유를 따로 보인다
+        return TaskPlan(
+            task,
             await _count(db, Inquiry, inquiry_purge_target_condition()),
             skipped=None if purge_is_due(now) else SKIP_BEFORE_PURGE_AT,
             replies=await _count_purge_replies(db),
         )
-    )
+    model, _, condition = _AUTH_PURGES[task]
+    return TaskPlan(task, await _count(db, model, condition(now)))
+
+
+async def plan(db: AsyncSession, now: datetime, tasks=TASKS) -> list[TaskPlan]:
+    """고른 작업(기본 전부)의 대상 건수(읽기만 · 정해진 순서). MySQL 이면 읽기 전용 트랜잭션 하나로 센다.
+
+    고르지 않은 작업의 표는 조회하지 않는다 — execute 는 고른 작업만, dry-run 은 전부를 넘긴다."""
+    chosen = check_tasks(tasks)
+    if db.bind.dialect.name == "mysql":
+        # 다음 트랜잭션 하나에만 적용된다 — 이 세션의 첫 문장이어야 한다
+        await db.execute(text("SET TRANSACTION READ ONLY"))
+    plans = [await _plan_one(db, task, now) for task in chosen]
     await db.rollback()
     return plans
 
@@ -237,11 +324,69 @@ async def _purge_inquiries(
     return len(keys), result.rowcount, replies
 
 
+def _auth_purge_runner(task: str):
+    model, key, condition = _AUTH_PURGES[task]
+
+    async def run(
+        db: AsyncSession, now: datetime, batch_size: int
+    ) -> tuple[int, int, int]:
+        keys = (
+            await db.scalars(
+                select(key).where(condition(now)).order_by(key).limit(batch_size)
+            )
+        ).all()
+        if not keys:
+            return 0, 0, 0
+        # 고른 뒤 인증 요청이 그 행을 새 집계로 바꿨으면(창 재시작) 조건 재확인에서 빠진다 · 이미 지워졌으면 0 행
+        result = await db.execute(
+            delete(model)
+            .where(key.in_(keys), condition(now))
+            .execution_options(synchronize_session=False)
+        )
+        return len(keys), result.rowcount, 0
+
+    return run
+
+
 _RUNNERS = {
     TASK_INQUIRY_IP: _clear_inquiry_ip,
     TASK_AUDIT_LOG_PURGE: _purge_audit_logs,
     TASK_INQUIRY_PURGE: _purge_inquiries,
+    **{task: _auth_purge_runner(task) for task in AUTH_TASKS},
 }
+
+
+def _mysql_error_code(error: OperationalError) -> int | None:
+    args = getattr(error.orig, "args", None)
+    return args[0] if args and isinstance(args[0], int) else None
+
+
+async def _run_batch(
+    sessions: async_sessionmaker[AsyncSession],
+    task: str,
+    runner,
+    now: datetime,
+    batch_size: int,
+) -> tuple[int, int, int]:
+    """배치 하나 = 트랜잭션 하나(커밋까지 마친 뒤에 돌려준다). 신규 인증 3종만 1205 · 1213 이면 새 트랜잭션에서 다시 한다."""
+    attempts = AUTH_BATCH_ATTEMPTS if task in AUTH_TASKS else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            async with sessions() as db, db.begin():
+                return await runner(db, now, batch_size)
+        except OperationalError as error:
+            if (
+                attempt == attempts
+                or _mysql_error_code(error) not in RETRYABLE_MYSQL_ERRORS
+            ):
+                raise
+            logger.warning(
+                "retention batch retry: task=%s attempt=%d error=%s",
+                task,
+                attempt,
+                _mysql_error_code(error),
+            )
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 async def run_task(
@@ -259,8 +404,10 @@ async def run_task(
     processed = batches = replies = 0
     try:
         while True:
-            async with sessions() as db, db.begin():
-                picked, changed, deleted_replies = await runner(db, now, batch_size)
+            # 커밋까지 끝난 배치만 센다(되돌린 배치는 건수에 넣지 않는다)
+            picked, changed, deleted_replies = await _run_batch(
+                sessions, task, runner, now, batch_size
+            )
             if not picked:
                 break
             batches += 1
@@ -302,13 +449,14 @@ async def run_all(
     """고른 작업(기본 전부)을 차례로 한다. 한 작업이 실패해도 다음 작업은 한다(결과에 실패가 남는다).
 
     고르지 않은 작업은 결과에 없다 — 운영 스케줄은 검토한 작업만 이름으로 고정해 부른다(후속 PR 의 새 작업이
-    배포만으로 자동 실행되지 않게).
+    배포만으로 자동 실행되지 않게). 대상 건수도 고른 작업만 센다(고르지 않은 표는 조회하지 않는다). 그 계획 단계가
+    실패하면 고른 작업 전부가 실패다(작업별 격리 없음 — 기존 계약).
     """
     check_batch_size(batch_size)
     chosen = check_tasks(tasks)
     try:
         async with sessions() as db:
-            plans = {p.task: p for p in await plan(db, now)}
+            plans = {p.task: p for p in await plan(db, now, chosen)}
     except SQLAlchemyError as error:
         code = type(error).__name__
         logger.error("retention planning failed: error=%s", code)

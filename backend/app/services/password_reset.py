@@ -53,6 +53,8 @@ MAX_VERIFY_FAILURES_PER_DAY = 20
 VERIFY_WINDOW = timedelta(days=1)
 # 다 쓴 · 지난 코드 행은 하루가 지나면 지운다(시간당 발송 수를 세는 데만 남겨 둔다)
 ROW_RETENTION = timedelta(days=1)
+# ② 의 확인 실패 행 확보를 몇 번까지 하는가 — 확보한 뒤 잠그기 전에 정기 파기 · 탈퇴가 그 행을 지우면 처음부터 다시 한다
+VERIFY_ROW_ATTEMPTS = 3
 
 MAIL_SUBJECT = "[왜곡] 비밀번호 재설정 코드"
 SOCIAL_MAIL_SUBJECT = "[왜곡] 비밀번호 찾기 안내"
@@ -74,6 +76,13 @@ class ResetVerifyLockedError(Exception):
 
 class InvalidResetTokenError(Exception):
     """재설정 증표가 없거나 · 만료됐거나 · 이미 썼다."""
+
+
+class ResetVerifyRowUnavailableError(RuntimeError):
+    """② 가 확인 실패 행을 정해진 횟수 안에 잡지 못했다(확보할 때마다 잠그기 전에 지워졌다). 되돌린 뒤 던진다.
+
+    API 는 처리하지 않는다 — 기존 내부 오류 경로(500) 그대로(PM 승인 11/30). 실패 집계 · 코드 · 증표는 쓰지 않았다
+    (확보 단계의 INSERT IGNORE 는 따로 커밋되므로 그 초기 행은 생겼다가 지워졌을 수 있다)."""
 
 
 class NoLocalPasswordError(Exception):
@@ -313,21 +322,33 @@ async def verify_reset_code(db: AsyncSession, email: str, code: str) -> str:
 
     now = utc_now()
     key = verify_throttle_key(email)
-    # 확인 실패 행을 먼저 만들어 커밋해 둔다(있으면 그대로). 없는 열쇠를 FOR UPDATE 로 읽고 INSERT 하면 같은 이메일의 첫 동시 요청끼리
-    # 간격 잠금이 엇갈려 교착(1213 → 500)이 났다(세진 11/27, 4개 동시 8회 중 7회). 있는 행을 잠그면 차례로 줄을 선다
-    await db.execute(
-        insert(PasswordResetVerifyThrottle)
-        .values(key_hash=key, failed_count=0, window_started_at=now)
-        .prefix_with("IGNORE", dialect="mysql")
-        .prefix_with("OR IGNORE", dialect="sqlite")
-    )
-    await db.commit()
-    # 잠그는 순서: 회원 행 → 확인 실패 행 → 코드 행. 탈퇴(회원 행 → 확인 실패 행 삭제)와 같게 —
-    # 엇갈리면 같은 계정에서 둘이 겹칠 때 교착(1213)으로 한쪽이 500 을 받는다(미르 · 세진 11/27 리뷰)
-    found = await _member_with_local_password(db, email)
-    throttle = await db.get(
-        PasswordResetVerifyThrottle, key, with_for_update=True, populate_existing=True
-    )
+    for _attempt in range(VERIFY_ROW_ATTEMPTS):
+        # 확인 실패 행을 먼저 만들어 커밋해 둔다(있으면 그대로). 없는 열쇠를 FOR UPDATE 로 읽고 INSERT 하면 같은 이메일의 첫 동시 요청끼리
+        # 간격 잠금이 엇갈려 교착(1213 → 500)이 났다(세진 11/27, 4개 동시 8회 중 7회). 있는 행을 잠그면 차례로 줄을 선다
+        await db.execute(
+            insert(PasswordResetVerifyThrottle)
+            .values(key_hash=key, failed_count=0, window_started_at=now)
+            .prefix_with("IGNORE", dialect="mysql")
+            .prefix_with("OR IGNORE", dialect="sqlite")
+        )
+        await db.commit()
+        # 잠그는 순서: 회원 행 → 확인 실패 행 → 코드 행. 탈퇴(회원 행 → 확인 실패 행 삭제)와 같게 —
+        # 엇갈리면 같은 계정에서 둘이 겹칠 때 교착(1213)으로 한쪽이 500 을 받는다(미르 · 세진 11/27 리뷰)
+        found = await _member_with_local_password(db, email)
+        throttle = await db.get(
+            PasswordResetVerifyThrottle,
+            key,
+            with_for_update=True,
+            populate_existing=True,
+        )
+        if throttle is not None:
+            break
+        # 커밋한 뒤 잠그기 전에 정기 파기(창이 끝난 행) · 탈퇴가 그 행을 지웠다. 없는 키를 잠근 이 트랜잭션에서는 INSERT 하지 않는다 —
+        # 같은 이메일의 동시 요청과 간격 잠금이 엇갈려 교착(1213)이 다시 난다(세진 11/30 격리 MySQL 재현). 되돌려 회원 행 잠금 ·
+        # 간격 잠금을 놓고, 행 확보부터 다시 한다(회원 상태도 다시 본다). 이 단계에서는 실패 집계 · 코드 · 증표를 쓰지 않는다
+        await db.rollback()
+    else:
+        raise ResetVerifyRowUnavailableError
     if _is_locked(throttle, now):
         error = _locked_error(throttle, now)
         await db.rollback()
