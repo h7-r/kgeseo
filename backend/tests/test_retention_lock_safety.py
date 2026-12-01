@@ -438,6 +438,29 @@ def test_cli_cleanup_failures_do_not_hide_results(cli_run, monkeypatch):
     assert SECRET not in out + err
 
 
+def test_cli_release_failure_with_invalidate_failure_does_not_claim_disposal(cli_run):
+    """작업은 정상 완료 · RELEASE_LOCK 실패(NULL) · 잠금 연결 폐기(invalidate)도 실패(PM 리뷰 12/01): 종료 4 · 작업 줄 · 확정 건수 그대로 ·
+    RELEASE_FAILED 사유 유지 · [CLEANUP] 줄 · 「폐기하지 못했다 · 해제는 아직 확인되지 않았다」 안내. 「연결은 버렸습니다」 라고 단정하지 않는다."""
+    go, lock, _ = cli_run
+    lock["release"] = None
+    lock["invalidate_error"] = RuntimeError(SECRET)
+    code, out, err, _ = go({LOGIN: [(1, 1), (0, 0)]})
+    assert code == cli.EXIT_DB_ERROR
+    assert f"  task={LOGIN} status=OK targets=5 processed=1 batches=1 error=None" in out
+    assert f"  task={CODE} status=OK" in out and f"  task={VERIFY} status=OK" in out
+    assert "[LOCK] status=RELEASE_FAILED reason=release_not_held" in err
+    assert "[CLEANUP] status=FAILED step=lock_connection_invalidate" in err
+    assert "잠금 연결을 폐기하지 못했습니다" in err
+    assert "잠금 해제는 아직 확인되지 않았습니다" in err
+    assert "연결은 버렸습니다" not in err
+    assert lock["events"][-2:] == [
+        "invalidate",
+        "close",
+    ]  # 폐기를 시도했다(그리고 실패)
+    for leaked in (SECRET, str(LOCK_OWNER)):
+        assert leaked not in out + err
+
+
 def test_cli_invalidate_failure_after_loss_keeps_reason_and_results(cli_run):
     go, lock, _ = cli_run
     lock["checks"] = [(LOCK_OWNER, LOCK_OWNER)] * 2 + [(LOCK_OWNER + 1, LOCK_OWNER)]

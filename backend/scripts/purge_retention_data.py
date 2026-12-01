@@ -302,8 +302,11 @@ class _RunLock:
         return problems
 
 
-def _lock_lines(lock: _RunLock, finished: bool) -> list[str]:
-    """실행 수준 잠금 줄(작업 줄과 따로). finished: 고른 작업이 모두 OK · SKIPPED 로 끝났는가."""
+def _lock_lines(
+    lock: _RunLock, finished: bool, cleanup: list[str] | tuple[str, ...] = ()
+) -> list[str]:
+    """실행 수준 잠금 줄(작업 줄과 따로). finished: 고른 작업이 모두 OK · SKIPPED 로 끝났는가.
+    cleanup: `_RunLock.close()` 등이 돌려준 정리 실패 단계 — 잠금 연결 폐기에 실패했으면 「버렸다」고 말하지 않는다."""
     lines = []
     done = "고른 작업의 처리는 모두 끝났습니다(작업 줄 참고) — 다시 실행할 필요는 없습니다."
     not_done = "끝나지 않은 작업이 있습니다(작업 줄의 PARTIAL · FAIL · NOT_RUN)."
@@ -319,9 +322,18 @@ def _lock_lines(lock: _RunLock, finished: bool) -> list[str]:
             "이미 커밋한 배치는 작업 줄의 건수 그대로입니다."
         )
     if lock.release:
+        if "lock_connection_invalidate" in cleanup:
+            # 폐기 실패 — 잠금이 풀렸다고 단정하지 않는다(PM 리뷰 12/01)
+            connection = (
+                "(잠금 연결을 폐기하지 못했습니다 — [CLEANUP] 줄 참고. 잠금 해제는 아직 확인되지 않았습니다. "
+                "스크립트가 끝나 물리적 연결이 닫히면 서버가 그 잠금을 해제합니다)"
+            )
+        else:
+            connection = "(연결은 버렸습니다 — 끊긴 연결의 잠금은 서버가 풉니다)"
         lines.append(
             f"[LOCK] status=RELEASE_FAILED reason={lock.release} — 잠금 해제를 확인하지 못했습니다"
-            "(연결은 버렸습니다 — 끊긴 연결의 잠금은 서버가 풉니다). "
+            + connection
+            + ". "
             + (done if finished else not_done)
         )
     return lines
@@ -428,7 +440,7 @@ async def _run(args: argparse.Namespace) -> int:
         for item in results
         if _result_status(item) in ("PARTIAL", "FAIL", "NOT_RUN")
     ]
-    for line in _lock_lines(lock, finished=not failed):
+    for line in _lock_lines(lock, finished=not failed, cleanup=cleanup):
         print(line, file=sys.stderr)
     if failed:
         reason = (
