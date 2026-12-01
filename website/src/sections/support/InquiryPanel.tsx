@@ -4,6 +4,7 @@ import { FONT } from "@/lib/style";
 import { QUERY, ROUTES, useSiteNavigate, withQuery } from "@/navigation/routes";
 import { COLOR, SHADOW } from "@/styles/tokens";
 import { SUPPORT_EMAIL } from "@/data/contact";
+import { useServicePhase } from "@/services/siteStatus";
 
 import InquiryField from "./InquiryField";
 import PanelHeading from "./PanelHeading";
@@ -11,11 +12,14 @@ import { ACTIVE_TAB_BACKGROUND, labelStyle } from "./supportStyles";
 import { IS_INQUIRY_API_READY, receiptMessage, useInquiryForm, type InquiryReceipt } from "./useInquiryForm";
 
 export default function InquiryPanel() {
+  // 시험운영이 끝나면 접수를 닫고 메일만 안내한다(미르 12/1 — 서버도 410 으로 닫는다)
+  const isEnded = useServicePhase() === "ended";
+  if (isEnded) return <InquiryByEmail isClosed />;
   return IS_INQUIRY_API_READY ? <InquiryForm /> : <InquiryByEmail />;
 }
 
-/** 문의 서버 전 — 「준비 중」과 공식 메일 안내 */
-function InquiryByEmail() {
+/** 메일 안내 — 문의 서버 전에는 「준비 중」, 시험운영 종료 뒤에는 「운영 종료」 */
+function InquiryByEmail({ isClosed = false }: { isClosed?: boolean }) {
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
   const copyAddress = async () => {
     try {
@@ -30,17 +34,23 @@ function InquiryByEmail() {
     <>
       <PanelHeading
         title="1:1 문의하기"
-        description="지금은 메일로 문의를 받고 있습니다. 보내 주시면 확인 후 답변드리겠습니다."
+        description={
+          isClosed
+            ? "시험운영이 끝나 메일로만 문의를 받습니다. 보내 주시면 확인 후 답변드리겠습니다."
+            : "지금은 메일로 문의를 받고 있습니다. 보내 주시면 확인 후 답변드리겠습니다."
+        }
       />
       <div style={{ display: "flex", gap: "40px", width: "100%", alignItems: "flex-start" }}>
         <div style={{ ...inquiryCardStyle, flex: "1 0 0", minWidth: 0, gap: "22px" }}>
-          <span style={pendingChipStyle}>준비 중</span>
+          <span style={pendingChipStyle}>{isClosed ? "운영 종료" : "준비 중"}</span>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <span style={{ fontFamily: FONT.body, fontWeight: 700, fontSize: "22px", color: COLOR.lightText }}>
-              1:1 문의 접수 화면을 준비하고 있습니다
+              {isClosed ? "시험운영 종료로 1:1 문의 접수를 닫았습니다" : "1:1 문의 접수 화면을 준비하고 있습니다"}
             </span>
             <span style={{ fontFamily: FONT.body, fontSize: "16px", lineHeight: 1.6, color: COLOR.lightTextMuted }}>
-              그동안 문의는 아래 메일로 보내 주세요. 평균 1~2영업일 안에 답변드립니다.
+              {isClosed
+                ? "문의는 아래 메일(개인정보 보호책임자 연락처)로 보내 주세요."
+                : "그동안 문의는 아래 메일로 보내 주세요. 평균 1~2영업일 안에 답변드립니다."}
             </span>
           </div>
           <div style={emailBoxStyle}>

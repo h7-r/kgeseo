@@ -3,6 +3,7 @@
 import { apiOrigin } from "../../shared/deploymentUrls";
 import { isPlayDeviceBlocked, renderPcOnlyNotice } from "../../shared/playDevicePolicy";
 import { isLoginGateEnabled, passLoginGate } from "../../shared/playLoginGate";
+import { guardApiAfterServiceEnd, passServiceGate, showServiceEndedOverlay } from "../../shared/servicePeriod";
 import { canCreateWebGl, showGraphicsFailure, watchGraphicsFailure } from "../../shared/graphicsFailure";
 import { startMeasureProbe } from "../../shared/measureProbe";
 import { LOW_QUALITY_TEXTURE_MAX, capDecodedImages } from "../../shared/lowQualityDecode";
@@ -17,7 +18,12 @@ startMeasureProbe("naju");
 const container = document.getElementById("root");
 if (!container) throw new Error("#root 가 없다");
 
-const isBlocked = isPlayDeviceBlocked({ allowOverride: import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEVICE_OVERRIDE === "1" });
+// 플레이 도중 410 service_ended(시험운영 종료)를 받으면 안내를 덮고 그 뒤 API(자동 저장 · 진행 · NPC · 베타 기록)를 멈춘다 — 베타 기록보다 먼저 건다
+guardApiAfterServiceEnd(window, () => showServiceEndedOverlay(document, SITE_URL));
+
+const isBlocked = isPlayDeviceBlocked({
+  allowOverride: import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEVICE_OVERRIDE === "1",
+});
 // 베타 기록(로그인한 계정 · 참여 코드가 있을 때만 — 로그인 안 했으면 /me 확인 뒤 스스로 멈춘다)
 bootBeta("naju", { blocked: isBlocked });
 if (isBlocked) {
@@ -29,15 +35,18 @@ if (isBlocked) {
   // 플레이 도중의 끊김 · 연결 생성 실패 — 검은 화면 대신 안내
   watchGraphicsFailure();
   // 로그인하지 않았으면 로그인 안내(미르 11/11) — /naju01/ 을 직접 열어도 같다
-  void passLoginGate(container, loginGateOptions()).then((isPassed) => {
-    // 처음이면 그래픽 품질을 먼저 묻는다 — 3D 를 받기 전에(고른 값이 바로 적용된다)
-    if (isPassed)
-      void askQualityOnce({ dev: import.meta.env.DEV }).then(() => {
-        // 저사양 모드 — 모형 속 큰 그림을 풀 때 줄인다. 게임 모듈이 그림을 읽기 전에 건다
-        if (resolveQuality().mode === "low") capDecodedImages(LOW_QUALITY_TEXTURE_MAX);
-        return import("./boot");
-      });
-  });
+  // 시험운영이 끝났으면(미르 12/1) 로그인을 묻기 전에 종료 안내만
+  void passServiceGate(container, loginGateOptions())
+    .then((isOpen) => isOpen && passLoginGate(container, loginGateOptions()))
+    .then((isPassed) => {
+      // 처음이면 그래픽 품질을 먼저 묻는다 — 3D 를 받기 전에(고른 값이 바로 적용된다)
+      if (isPassed)
+        void askQualityOnce({ dev: import.meta.env.DEV }).then(() => {
+          // 저사양 모드 — 모형 속 큰 그림을 풀 때 줄인다. 게임 모듈이 그림을 읽기 전에 건다
+          if (resolveQuality().mode === "low") capDecodedImages(LOW_QUALITY_TEXTURE_MAX);
+          return import("./boot");
+        });
+    });
 }
 
 function loginGateOptions() {
@@ -49,7 +58,11 @@ function loginGateOptions() {
     origin = "";
   }
   return {
-    enabled: isLoginGateEnabled({ prod: env.PROD, requireLogin: env.VITE_REQUIRE_LOGIN, allowGuestPlay: env.VITE_ALLOW_GUEST_PLAY }),
+    enabled: isLoginGateEnabled({
+      prod: env.PROD,
+      requireLogin: env.VITE_REQUIRE_LOGIN,
+      allowGuestPlay: env.VITE_ALLOW_GUEST_PLAY,
+    }),
     apiOrigin: origin,
     siteUrl: SITE_URL,
   };

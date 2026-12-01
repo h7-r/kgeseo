@@ -39,12 +39,14 @@ import ErrorPage from "@/pages/ErrorPage";
 import HomePage from "@/pages/HomePage";
 import SocialCallbackPage from "@/pages/SocialCallbackPage";
 import { getSessionUser, useSessionChecking, useSessionUser } from "@/services/session";
-import { useMaintenanceRedirect } from "@/services/siteStatus";
+import { useSiteStatusRedirect } from "@/services/siteStatus";
+import ServiceEndPage from "@/pages/ServiceEndPage";
+import ServiceEndBanner from "@/layout/ServiceEndBanner";
 import WithdrawnNotice from "@/sections/myPage/WithdrawnNotice";
 
-/** 관리자가 점검 모드를 켜면 사이트 화면을 점검 화면으로 보낸다(관리자 주소 · 게임은 예외). */
-function MaintenanceGate() {
-  useMaintenanceRedirect();
+/** 시험운영이 끝나면 닫힌 화면을 종료 안내로, 관리자가 점검 모드를 켜면 점검 화면으로 보낸다(관리자 주소 · 게임은 예외). */
+function SiteStatusGate() {
+  useSiteStatusRedirect();
   return null;
 }
 
@@ -67,7 +69,7 @@ export default function App() {
       {/* 쪽 전환 바깥에 둬야 화면을 옮겨도 3D 배경이 다시 만들어지지 않는다. */}
       {isMobile ? <MobileBackdrop /> : <SiteBackdrop />}
       <ReadProgressBar />
-      <MaintenanceGate />
+      <SiteStatusGate />
       <WithdrawnNotice />
       {isMobile ? <MobileHeader /> : <HeaderLayer />}
       <VideoModal />
@@ -75,6 +77,7 @@ export default function App() {
       {/* 모바일에서 연 안내가 창 크기 변경으로 데스크톱이 돼도 닫히지 않게 늘 둔다(열린 것이 없으면 그리지 않는다) */}
       <GameStartGuide />
       <MobilePlayNotice />
+      <ServiceEndBanner />
       <PageFrame>
         <Routes>
           <Route path={ROUTES.home} element={<HomePage />} />
@@ -120,6 +123,7 @@ export default function App() {
           <Route path={ROUTES.serverError} element={<ErrorPage kind="500" />} />
           <Route path={ROUTES.maintenance} element={<ErrorPage kind="503" />} />
           <Route path={ROUTES.offline} element={<ErrorPage kind="offline" />} />
+          <Route path={ROUTES.serviceEnd} element={<ServiceEndPage />} />
           <Route path="*" element={<ErrorPage kind="404" />} />
         </Routes>
       </PageFrame>

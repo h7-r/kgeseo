@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { openGameTransition } from "@/app/siteState";
 import { IS_MOBILE_PLAY_READY, openGameStartGuide, openMobilePlayNotice } from "@/mobile/gameStartStore";
 import { isMobileLayout } from "@/mobile/layoutMode";
+import { currentServicePhase } from "@/services/servicePhase";
 import { confirmServerSession, getSessionUser } from "@/services/session";
 
 export const ROUTES = {
@@ -30,6 +31,8 @@ export const ROUTES = {
   serverError: "/error/500",
   maintenance: "/maintenance",
   offline: "/offline",
+  // 시험운영 종료 안내(미르 12/1) — 예고 기간에는 예정 안내, 1/1 부터는 종료 · 파기 안내
+  serviceEnd: "/service-end",
   admin: "/admin",
   // 네이버 개발자센터·백엔드에 redirect_uri 로 등록된 주소라 한글 그대로 둔다. 바꾸면 양쪽 등록도 같이 바꿔야 한다.
   socialCallback: "/로그인/콜백",
@@ -63,6 +66,7 @@ const PAGE_TITLES: Readonly<Partial<Record<string, string>>> = {
   [ROUTES.serverError]: "일시적인 오류",
   [ROUTES.maintenance]: "점검 중",
   [ROUTES.offline]: "인터넷 연결 없음",
+  [ROUTES.serviceEnd]: "시험운영 종료 안내",
   [ROUTES.socialCallback]: "로그인",
 };
 
@@ -121,6 +125,11 @@ export function safeNextPath(value: string | null): string | null {
  * 게임 주소가 없으면 게임 소개로 보낸다.
  */
 export async function launchGame(navigate: (path: NavPath) => void): Promise<void> {
+  // 시험운영이 끝났으면 게임을 열지 않는다(서버도 410 으로 닫는다) — 로그인 뒤 /play · 마이페이지 시작 단추도 이 길을 지난다
+  if (currentServicePhase() === "ended") {
+    navigate(ROUTES.serviceEnd);
+    return;
+  }
   // 모바일 버전 준비 중 — 게임 문서를 열지 않는다(로그인 뒤 /play · 마이페이지 시작 단추도 이 길을 지난다)
   if (!IS_MOBILE_PLAY_READY && isMobileLayout()) {
     openMobilePlayNotice();
@@ -154,6 +163,11 @@ export function useSiteNavigate() {
     (target: NavTarget) => {
       if (target !== START_GAME) {
         navigate(target);
+        return;
+      }
+      // 시험운영이 끝났으면 로그인으로 보내지 않고 종료 안내로
+      if (currentServicePhase() === "ended") {
+        navigate(ROUTES.serviceEnd);
         return;
       }
       // 모바일 버전 준비 중 — 로그인하지 않았어도 로그인 화면으로 보내지 않고 안내부터(로그인시킨 뒤에 막지 않게)
