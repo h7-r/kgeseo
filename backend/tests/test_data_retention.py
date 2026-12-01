@@ -662,6 +662,11 @@ THROTTLE_BOUNDARIES = [
 ]
 
 
+# 코드 확인 실패 집계만: PM 11/30 통일로 ② 의 UPSERT 와 같은 경계(정확히 1일 · 잠금 끝 = now 포함)를 지운다.
+# 로그인 실패 집계는 기존 경계(`<` · `<`) 그대로다. 위 표의 「지우는가」는 로그인 기준이다
+VERIFY_INCLUSIVE = {"exactly_day", "old_lock_ends_now"}
+
+
 def _pad(name: str, width: int) -> str:
     return f"{name:<{width}}"[:width]
 
@@ -690,7 +695,9 @@ def test_auth_throttle_purge_condition_boundaries(auth_sqlite, table):
     auth_sqlite.commit()
     picked = auth_sqlite.scalars(select(model.key_hash).where(condition(NOW))).all()
     assert sorted(k.strip() for k in picked) == sorted(
-        name for name, *_, doomed in THROTTLE_BOUNDARIES if doomed
+        name
+        for name, *_, doomed in THROTTLE_BOUNDARIES
+        if doomed or (table == "verify" and name in VERIFY_INCLUSIVE)
     )
 
 

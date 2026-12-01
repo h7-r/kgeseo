@@ -798,8 +798,9 @@ def test_migration_downgrade_then_upgrade():
 
 # ---------------------------------------------------------------- 확인 실패 행이 확인 도중 사라질 때(정기 파기 · 탈퇴, STEP 18)
 #
-# ② 는 확인 실패 행을 INSERT IGNORE 로 먼저 만들어 커밋한 뒤 회원 행 → 그 행을 잠근다. 그 사이 정기 파기(창이 끝난 행) · 탈퇴가 행을
-# 지우면 잠금 읽기가 빈손이 된다. 회원 조회를 감싸 「초기 INSERT IGNORE 커밋 직후」에 삭제를 끼워 넣어 그 순간을 만든다.
+# ② 는 확인 실패 행을 UPSERT 로 먼저 확보해 커밋한 뒤 회원 행 → 그 행을 잠근다(PM · 해랑 11/30 — 예전엔 INSERT IGNORE). UPSERT 는 창이
+# 끝난 행을 새 창으로 되돌리므로 그 뒤 실제 정기 파기 조건으로는 지워지지 않는다. 그 사이 탈퇴처럼 조건 없이 지우면 잠금 읽기가 빈손이 된다.
+# 회원 조회를 감싸 「초기 UPSERT 커밋 직후」에 삭제를 끼워 넣어 그 순간을 만든다. 시험 전용 강제 삭제(force_delete_verify_row)는 정기 파기가 아니다.
 # 수정 뒤에는 다시 확보하는 흐름이 생기므로, 두 요청을 맞추는 장치는 상대가 오지 않으면 SOFT_WAIT 뒤 혼자 지나간다(멈추지 않는다).
 
 RACE_CODE = "246810"
@@ -924,8 +925,21 @@ async def purge_verify_row(sessions, email: str, *, force: bool = False) -> int:
         ).rowcount
 
 
+async def force_delete_verify_row(sessions, email: str) -> int:
+    """시험 전용 강제 DELETE(정기 파기 아님 — 탈퇴처럼 조건 없이). 그 이메일의 해시 키 한 행에만. 지운 행 수."""
+    return await purge_verify_row(sessions, email, force=True)
+
+
+async def real_purge_then_force_delete(sessions, email: str) -> int:
+    """초기 UPSERT 커밋 직후: 실제 파기 조건으로는 0 건임을 확인한 뒤(새 창) 강제 DELETE 로 행을 없앤다."""
+    assert (
+        await purge_verify_row(sessions, email) == 0
+    )  # 실제 정기 파기 조건 — UPSERT 가 새 창으로 되돌렸다
+    return await force_delete_verify_row(sessions, email)
+
+
 def hook_member_lookup(monkeypatch, action):
-    """② 의 회원 조회(초기 INSERT IGNORE 커밋 직후) 앞에 action(요청별 호출 차례)을 끼운다. 요청별 호출 수를 돌려준다."""
+    """② 의 회원 조회(초기 UPSERT 커밋 직후) 앞에 action(요청별 호출 차례)을 끼운다. 요청별 호출 수를 돌려준다."""
     original = password_reset._member_with_local_password
     calls: dict[object, int] = {}
 
@@ -971,46 +985,59 @@ def test_verify_row_purged_before_the_request_starts_fresh(monkeypatch):
     mysql_run(scenario)
 
 
-def test_purge_waits_for_a_verify_holding_the_row_and_skips_it(monkeypatch):
-    """확인 선행: ② 가 행을 잠근 채 실패를 세는 동안 파기는 기다리고, 그 사이 새 창으로 바뀐 행은 조건 재확인에서 빠진다."""
+def test_upsert_refreshes_the_window_so_purge_completes_without_waiting(monkeypatch):
+    """UPSERT 선행(예전 「파기가 확인 요청의 행 잠금을 기다린다」의 바뀐 모습): 창이 끝난 행(실패 7)을 ② 의 초기 UPSERT 가 새 창으로
+    되돌리고 커밋한다. ② 가 그 행을 FOR UPDATE 로 쥔 채 실패를 세는 동안 실제 정기 파기를 돌리면 — 새 창은 후보가 아니어서 그 행 잠금을
+    기다리지 않고 끝난다(processed=0 · error 없음). ② 는 갱신된 창에서 실패 정확히 1, 창은 UPSERT 가 연 그대로.
+    파기가 후보를 먼저 고른 뒤 UPSERT 가 갱신하는 순서(DELETE 조건 재확인 · 잠금 대기)는
+    test_password_reset_verify_upsert_mysql 의 test_purge_picks_the_row_then_the_upsert_refreshes_it ·
+    test_purge_picked_before_upsert_waits_for_the_verify_lock_then_skips 가 본다."""
     original = password_reset._fail_verify
-    pending = {}
+    seen = {}
 
     async def scenario(sessions):
         email = f"vf{uuid4().hex[:8]}@example.com"
         await seed_verify_member(sessions, email, password_hash="(test)")
         await seed_expired_verify_row(sessions, email, failed=7)
 
-        async def fail_with_purge_waiting(throttle, db, email_arg, now):
-            pending["purge"] = asyncio.create_task(
+        async def fail_while_purge_runs(throttle, db, email_arg, now):
+            seen["now"] = now
+            # 이 요청은 확인 실패 행을 FOR UPDATE 로 쥐고 있다 — 파기가 그 잠금을 기다린다면 여기서 제한 시간에 걸린다
+            seen["purge"] = await asyncio.wait_for(
                 retention.run_task(
                     sessions,
                     retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE,
                     utc_now(),
-                )
+                ),
+                RACE_LIMIT,
             )
-            # 파기가 대상을 고르고 DELETE 에서 이 요청의 행 잠금을 기다리게
-            await asyncio.sleep(0.5)
-            assert not pending["purge"].done()
+            seen["row_during"] = await verify_row(sessions, email)
             await original(throttle, db, email_arg, now)
 
-        monkeypatch.setattr(password_reset, "_fail_verify", fail_with_purge_waiting)
+        monkeypatch.setattr(password_reset, "_fail_verify", fail_while_purge_runs)
         outcome = await asyncio.wait_for(
             verify_outcome(sessions, email, "000000"), RACE_LIMIT
         )
-        purged = await asyncio.wait_for(pending["purge"], RACE_LIMIT)
         assert is_invalid(outcome)
-        assert (purged.processed, purged.error_code) == (0, None)  # 새 창이라 남긴다
+        purged = seen["purge"]
+        assert (purged.processed, purged.error_code) == (0, None)
+        # 파기가 도는 동안(② 커밋 전) 이미 UPSERT 가 되돌린 새 창이었다
+        assert seen["row_during"] == (0, seen["now"])
         failed, started = await verify_row(sessions, email)
-        assert failed == 1 and started > utc_now() - timedelta(minutes=1)
+        assert (
+            failed == 1 and started == seen["now"]
+        )  # 갱신된 창 그대로 · 실패 정확히 1
 
     mysql_run(scenario)
 
 
 @pytest.mark.parametrize("member", [True, False], ids=["member", "stranger"])
 @pytest.mark.parametrize("correct", [True, False], ids=["right_code", "wrong_code"])
-def test_verify_row_deleted_after_the_initial_insert(monkeypatch, member, correct):
-    """초기 INSERT IGNORE 커밋 뒤 · 잠금 읽기 전에 정기 파기가 행을 지운다(요청 하나)."""
+def test_verify_row_force_deleted_after_the_initial_upsert(
+    monkeypatch, member, correct
+):
+    """초기 UPSERT 커밋 뒤 · 잠금 읽기 전에 시험 전용 강제 DELETE 가 행을 지운다(요청 하나 · 정기 파기 아님).
+    UPSERT 뒤 행은 새 창이라 실제 파기 조건으로는 지워지지 않음을 먼저 확인한다. 행 유실 → 재확보 경로의 목적은 그대로."""
     clock_calls = []
     real_clock = password_reset.utc_now
 
@@ -1028,11 +1055,11 @@ def test_verify_row_deleted_after_the_initial_insert(monkeypatch, member, correc
         await seed_expired_verify_row(sessions, email)
         deleted = []
 
-        async def purge_first_time(call):
+        async def force_delete_first_time(call):
             if call == 1:
-                deleted.append(await purge_verify_row(sessions, email))
+                deleted.append(await real_purge_then_force_delete(sessions, email))
 
-        calls = hook_member_lookup(monkeypatch, purge_first_time)
+        calls = hook_member_lookup(monkeypatch, force_delete_first_time)
         monkeypatch.setattr(password_reset, "utc_now", counting_clock)
         outcome = await asyncio.wait_for(
             verify_outcome(sessions, email, RACE_CODE if correct else "000000"),
@@ -1059,11 +1086,12 @@ def test_verify_row_deleted_after_the_initial_insert(monkeypatch, member, correc
 
 
 @pytest.mark.parametrize("member", [True, False], ids=["member", "stranger"])
-def test_same_email_verifies_after_the_row_vanished_never_500(monkeypatch, member):
-    """같은 이메일의 틀린 코드 둘이 동시에: 둘 다 초기 INSERT IGNORE 를 커밋한 뒤 행이 지워지고, 둘 다 잠금 읽기를 지난 뒤 실패를 센다.
+def test_same_email_verifies_after_the_row_force_deleted_never_500(monkeypatch, member):
+    """같은 이메일의 틀린 코드 둘이 동시에: 둘 다 초기 UPSERT 를 커밋한 뒤 시험 전용 강제 DELETE 로 행이 사라지고(정기 파기 아님 —
+    실제 파기 조건으로는 0 건임을 먼저 확인), 둘 다 잠금 읽기를 지난 뒤 실패를 센다.
 
-    고치기 전에는 없는 키를 잠근 두 트랜잭션이 각자 INSERT 해 교착(1213) · 중복 키가 났다(가입되지 않은 이메일 — 회원 행 잠금이 없어
-    둘이 나란히 간다). 고친 뒤에는 둘 다 401 이고 실패는 정확히 2."""
+    재확보를 고치기 전에는 없는 키를 잠근 두 트랜잭션이 각자 INSERT 해 교착(1213) · 중복 키가 났다(가입되지 않은 이메일 — 회원 행 잠금이
+    없어 둘이 나란히 간다). 지금은 둘 다 401 이고 실패는 정확히 2."""
     original_fail = password_reset._fail_verify
     met = {"lookup": [], "fail": []}
 
@@ -1077,22 +1105,24 @@ def test_same_email_verifies_after_the_row_vanished_never_500(monkeypatch, membe
                 )
             await seed_expired_verify_row(sessions, email)
             lookup_gate, fail_gate = SoftBarrier(2), SoftBarrier(2)
-            purge_lock, purged = asyncio.Lock(), []
+            delete_lock, deleted = asyncio.Lock(), []
 
-            async def purge_once_both_inserted(call):
+            async def force_delete_once_both_upserted(call):
                 if call != 1:
                     return
-                await lookup_gate.wait()  # 둘 다 초기 INSERT IGNORE 커밋을 마쳤다
-                async with purge_lock:
-                    if not purged:
-                        purged.append(await purge_verify_row(sessions, email))
+                await lookup_gate.wait()  # 둘 다 초기 UPSERT 커밋을 마쳤다
+                async with delete_lock:
+                    if not deleted:
+                        deleted.append(
+                            await real_purge_then_force_delete(sessions, email)
+                        )
 
             async def fail_together(throttle, db, email_arg, now):
                 # 둘 다 잠금 읽기를 지났다(고친 뒤엔 행 잠금 때문에 혼자 온다)
                 await fail_gate.wait()
                 await original_fail(throttle, db, email_arg, now)
 
-            hook_member_lookup(monkeypatch, purge_once_both_inserted)
+            hook_member_lookup(monkeypatch, force_delete_once_both_upserted)
             monkeypatch.setattr(password_reset, "_fail_verify", fail_together)
             outcomes = await asyncio.wait_for(
                 asyncio.gather(
@@ -1103,7 +1133,7 @@ def test_same_email_verifies_after_the_row_vanished_never_500(monkeypatch, membe
             )
             met["lookup"].append(lookup_gate.met)
             met["fail"].append(fail_gate.met)
-            assert purged == [1]
+            assert deleted == [1]  # 강제 DELETE 한 번(실제 파기는 0 건이었다)
             assert all(is_invalid(o) for o in outcomes), [
                 f"{type(o).__name__}:{getattr(getattr(o, 'orig', None), 'args', ('',))[0]}"
                 for o in outcomes
@@ -1118,7 +1148,7 @@ def test_same_email_verifies_after_the_row_vanished_never_500(monkeypatch, membe
 
 @pytest.mark.parametrize("correct", [True, False], ids=["right_code", "wrong_code"])
 def test_withdrawal_removes_the_row_during_verify(monkeypatch, correct):
-    """초기 INSERT IGNORE 커밋 뒤 탈퇴가 끝나면(확인 실패 행 · 코드 행 삭제) ② 는 「없는 이메일」로 답하고 새 행에 실패 1."""
+    """초기 UPSERT 커밋 뒤 탈퇴가 끝나면(확인 실패 행 · 코드 행 삭제) ② 는 「없는 이메일」로 답하고 새 행에 실패 1."""
 
     async def scenario(sessions):
         email = f"wd{uuid4().hex[:8]}@example.com"
@@ -1164,7 +1194,7 @@ def test_withdrawal_removes_the_row_during_verify(monkeypatch, correct):
 def test_verify_row_keeps_vanishing(monkeypatch, deletions):
     """시험 전용: 초기 확보 때마다 행을 지운다. 두 번 지우면 세 번째에 확보하고(두 번째 성공을 가정하지 않는다),
     세 번 다 지우면 한도 초과 — 되돌린 뒤 처리하지 않은 내부 오류로 끝나고(API 는 기존 500 경로) 실패 · 증표는 쓰지 않는다.
-    초기 INSERT IGNORE 는 따로 커밋되므로 한도 초과 때도 DB 에 쓰기는 있었다 — 남은 행이 없음을 따로 본다."""
+    초기 UPSERT 는 따로 커밋되므로 한도 초과 때도 DB 에 쓰기는 있었다 — 남은 행이 없음을 따로 본다."""
 
     async def scenario(sessions):
         email = f"kv{deletions}{uuid4().hex[:8]}@example.com"

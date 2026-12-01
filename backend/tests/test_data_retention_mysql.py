@@ -814,6 +814,11 @@ THROTTLE_CASES = [
 ]
 
 
+# 코드 확인 실패 집계만: PM 11/30 통일로 ② 의 UPSERT 와 같은 경계(정확히 1일 · 잠금 끝 = now 포함)를 지운다.
+# 로그인 실패 집계는 기존 경계 그대로다. THROTTLE_CASES 의 「지우는가」는 로그인 기준이다
+VERIFY_INCLUSIVE = {"exactly_day", "old_lock_ends_now"}
+
+
 @pytest.mark.parametrize(
     "task",
     [
@@ -841,8 +846,14 @@ def test_mysql_auth_throttle_purge_boundaries_and_batches(task, batch_size):
                 for name, started, locked, _ in THROTTLE_CASES
             ),
         )
-        doomed = {fake_hash(n) for n, *_, d in THROTTLE_CASES if d}
-        kept = {fake_hash(n) for n, *_, d in THROTTLE_CASES if not d}
+        inclusive = task == retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE
+        deletes = {
+            n
+            for n, *_, d in THROTTLE_CASES
+            if d or (inclusive and n in VERIFY_INCLUSIVE)
+        }
+        doomed = {fake_hash(n) for n in deletes}
+        kept = {fake_hash(n) for n, *_ in THROTTLE_CASES if n not in deletes}
         result = await retention.run_task(sessions, task, NOW, batch_size=batch_size)
         assert (result.processed, result.error_code) == (len(doomed), None)
         # 올림(빈 조회는 배치로 세지 않는다)

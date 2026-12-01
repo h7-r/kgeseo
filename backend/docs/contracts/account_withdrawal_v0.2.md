@@ -278,7 +278,7 @@
     건수 · 오류 종류 이름만. 종료 코드 0 · 2(바꾸지 않음) · 3(다른 실행 중 · 바꾸지 않음) · 4(DB 오류).
   - **선행 조건이 아닌 것**: 비밀번호 찾기 기능 · 새 마이그레이션. 이 1차만으로 운영 등록할 수 있다.
   - **후속 PR 범위 → STEP 18 구현(11/30, 운영 반영 전)**: `login_throttle_purge`(④) · `password_reset_code_purge`(`created_at <= 기준 − 1일`) ·
-    `password_reset_verify_throttle_purge`(`window_started_at < 기준 − 1일` 그리고 잠금 없음 · 끝남). 같은 CLI 의 작업 4~6번(기존 3종 뒤).
+    `password_reset_verify_throttle_purge`(`window_started_at <= 기준 − 1일` 그리고 잠금 없음 · 끝남(`<= 기준`) — ②의 UPSERT 와 같은 조건, PM 11/30 통일). 같은 CLI 의 작업 4~6번(기존 3종 뒤).
     기존 3종의 조건 · 종료 코드 · 배치 · 출력은 그대로. 신규 3종만 배치가 1205 · 1213 이면 새 트랜잭션에서 최대 3번. `--execute` 는 고른 작업의
     표만 센다 · 지운다(운영 스케줄은 신규 표를 조회하지 않는다) · dry-run 은 6종 전부를 센다. 새 마이그레이션 없음. 운영 스케줄이 `--tasks` 로
     고정돼 있어 배포만으로는 새 작업이 돌지 않는다 — PM 이 dry-run 을 확인한 뒤 `--tasks` 에 더한다(운영 절차 문서 §9).
@@ -286,6 +286,9 @@
     지우면, 없는 키를 잠근 트랜잭션이 INSERT 해 같은 이메일의 동시 요청끼리 교착(1213 → 500)이 났다(격리 MySQL 재현: 가입되지 않은 이메일 ·
     동시 2개). `verify_reset_code` 의 초기 확보 단계만 최대 3번(없으면 되돌리고 확보부터 다시 · 회원 행 잠금 · 상태도 다시)으로 고쳤다.
     한도를 넘으면 되돌린 뒤 기존 내부 오류(500) 경로 — 실패 집계 · 코드 · 증표는 쓰지 않는다(`password_reset_v0.1.md` §5).
+    이어 초기 확보를 `INSERT IGNORE` 에서 UPSERT 로 바꿨다(PM · 해랑 최종 합의 11/30): 창이 끝난 행은 확보 때 새 창으로 되돌려져 파기 대상에서
+    빠진다. 탈퇴는 여전히 그 행을 지울 수 있어 위 재확보(최대 3번)는 그대로 둔다. 코드 확인 실패 집계의 파기 조건은 UPSERT 와 같게 `<=` · `<=` 로
+    맞췄다(PM 11/30 — 정확히 1일 경계를 둘이 같게). 로그인 실패 집계 · 재설정 코드의 파기 조건은 그대로. 한도를 넘으면 기존 500(PM 최종 승인).
   - **운영 등록(PM 운영 확인 보고 11/26)**: #213 운영 배포 뒤 systemd `waegok-retention-purge.service` · `.timer` 등록(매일 04:10 KST ·
     `Persistent=true` · RDS 자동 백업 03:00~03:30 KST 뒤), 환경변수는 `EnvironmentFile=/srv/waegok/.env`(셸에서 `source` 하지 않는다 —
     `CORS_ORIGINS` JSON 이 깨질 수 있다), 시험 실행 정상 종료. 운영 dry-run: `inquiry_ip` 0 · `audit_log_purge` 0 · `inquiry_purge` 문의 1 ·

@@ -11,7 +11,7 @@ HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdr
 | `inquiry_purge` | `now >= INQUIRY_PURGE_AT` 이고 DB 서버 시계도 그 시각을 지났을 때만 · `created_at < INQUIRY_PURGE_AT` 인 문의 전부(상태 무관) | 행 삭제 · 답변은 FK CASCADE |
 | `login_throttle_purge` | `window_started_at < now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until < now`) | 행 삭제(이메일 · IP 키 모두) |
 | `password_reset_code_purge` | `created_at <= now − 1일`(사용 · 만료 여부 무관) | 행 삭제 |
-| `password_reset_verify_throttle_purge` | `window_started_at < now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until < now`) | 행 삭제 |
+| `password_reset_verify_throttle_purge` | `window_started_at <= now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until <= now`) | 행 삭제 |
 
 - 감사 기록 1년은 달력 기준이다. MySQL `TIMESTAMPADD(YEAR, 1, …)` 은 2/29 를 다음 해 2/28 로 옮긴다(말일 규칙).
   감사 기록 표에는 FK · 트리거가 없어(들어오는 것도 나가는 것도) 행 삭제가 다른 표로 번지지 않는다.
@@ -21,7 +21,9 @@ HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdr
 - 신규 인증 데이터 3종(11/30 PM 확정)의 경계는 인증 서비스의 판정과 맞춘다. 남기는 행은 서비스가 아직 쓰는 행이고, 지우는 행은
   서비스가 다음 요청 때 어차피 새 집계로 되돌리는 행이다(지워도 로그인 · 재설정 판정이 바뀌지 않는다).
   - 로그인 실패 집계는 15분 창 · 잠금은 길어야 창 시작 + 30분이라 1일 기준이 둘 다 덮는다. 잠금 조건은 방어용이다.
-  - 코드 확인 실패 집계는 `now − window_started_at > 1일` 일 때 새 창으로 바뀐다 — 정확히 1일인 순간은 아직 같은 창이라 `<` 로 남긴다.
+  - 코드 확인 실패 집계는 ② 의 초기 UPSERT 가 `window_started_at <= now − 1일` 그리고 잠금이 없거나 끝났으면(`locked_until <= now`)
+    새 창으로 되돌린다(PM · 해랑 11/30). 파기도 같은 조건이다(PM 11/30 통일 — 정확히 1일 · 잠금 끝 = now 포함): 파기가 지우는 행은 ② 도 새 창으로
+    되돌리는 행이라, 어느 쪽이 먼저 와도 결과(새 창 · 실패 1)가 같다. 걸린 잠금(`locked_until > now`)은 어느 쪽도 건드리지 않는다.
   - 재설정 코드의 하루 발송 한도는 `created_at > now − 1일` 을 센다 — 정확히 1일 된 행은 이미 세지 않으므로 `<=` 로 지운다.
     코드 · 증표는 길어야 생성 뒤 25분이라 살아 있는 코드 · 증표는 대상이 아니다. API 가 만료 시각을 고친 옛 행도 `created_at` 기준으로 지운다.
   - 보존 기간은 이 모듈의 정책 상수다(인증 서비스 내부 상수를 가져다 쓰지 않는다 — 어긋나지 않는지는 시험이 본다).
@@ -140,13 +142,15 @@ def password_reset_code_purge_condition(now: datetime):
 
 
 def password_reset_verify_throttle_purge_condition(now: datetime):
-    """1일 집계 창이 끝났고 잠금도 끝난 코드 확인 실패 집계."""
+    """1일 집계 창이 끝났고(정확히 1일 포함) 잠금도 끝난(잠금 끝 = now 포함) 코드 확인 실패 집계.
+
+    ② 의 초기 UPSERT 가 새 창으로 되돌리는 조건(`password_reset.verify_window_expired`)과 같다(PM 11/30 통일 — 같은지는 시험이 본다)."""
     return and_(
         PasswordResetVerifyThrottle.window_started_at
-        < now - PASSWORD_RESET_VERIFY_THROTTLE_RETENTION,
+        <= now - PASSWORD_RESET_VERIFY_THROTTLE_RETENTION,
         or_(
             PasswordResetVerifyThrottle.locked_until.is_(None),
-            PasswordResetVerifyThrottle.locked_until < now,
+            PasswordResetVerifyThrottle.locked_until <= now,
         ),
     )
 

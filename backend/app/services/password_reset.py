@@ -15,13 +15,16 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import math
 import secrets
 from datetime import datetime, timedelta
 from typing import NoReturn
 from uuid import uuid4
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import and_, case, delete, or_, select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -39,6 +42,11 @@ from app.services.local_auth import (
 from app.services.mailer import Mail
 from app.services.registration_input_policy import validate_registration_password
 from app.services.user_session import WithdrawnAccountError
+
+logger = logging.getLogger(__name__)
+
+# ② 가 확인 실패 행을 정해진 횟수 안에 잡지 못했을 때 남기는 운영 경고(고정 이름 · 시도 횟수만 — 이메일 · IP · 코드 · 증표 · 키 해시 없음)
+VERIFY_ROW_UNAVAILABLE_EVENT = "password_reset_verify_row_unavailable"
 
 CODE_LIFETIME = timedelta(minutes=15)
 TOKEN_LIFETIME = timedelta(minutes=10)
@@ -82,7 +90,7 @@ class ResetVerifyRowUnavailableError(RuntimeError):
     """② 가 확인 실패 행을 정해진 횟수 안에 잡지 못했다(확보할 때마다 잠그기 전에 지워졌다). 되돌린 뒤 던진다.
 
     API 는 처리하지 않는다 — 기존 내부 오류 경로(500) 그대로(PM 승인 11/30). 실패 집계 · 코드 · 증표는 쓰지 않았다
-    (확보 단계의 INSERT IGNORE 는 따로 커밋되므로 그 초기 행은 생겼다가 지워졌을 수 있다)."""
+    (확보 단계의 UPSERT 는 따로 커밋되므로 그 초기 행은 생겼다가(또는 새 창으로 되돌려졌다가) 지워졌을 수 있다)."""
 
 
 class NoLocalPasswordError(Exception):
@@ -117,25 +125,105 @@ def verify_throttle_key(email: str) -> str:
     return _sha256(f"password-reset-verify:{normalize_email(email)}")
 
 
-def _count_verify_failure(
-    throttle: PasswordResetVerifyThrottle | None,
-    db: AsyncSession,
-    email: str,
-    now: datetime,
-) -> PasswordResetVerifyThrottle:
-    """코드 확인 실패 하나. 가입된 이메일이든 아니든 같은 일(행 하나 쓰기 + 커밋)을 해서 걸린 시간으로 갈리지 않게 한다."""
-    if not isinstance(throttle, PasswordResetVerifyThrottle):
-        throttle = PasswordResetVerifyThrottle(
-            key_hash=verify_throttle_key(email), failed_count=0, window_started_at=now
+def verify_window_expired(now: datetime):
+    """확인 실패 집계를 새 창으로 되돌려도 되는가(PM · 프론트 확정 11/30 — 초기 UPSERT 전용).
+
+    창이 1일 이상 지났고(정확히 1일 포함) 잠금이 없거나 끝났을 때(`locked_until <= now`)만. 진행 중인 잠금은
+    창이 오래됐어도 풀지 않는다 — 잠금 시간이 바뀌어도 걸려 있는 잠금이 풀리지 않게."""
+    throttle = PasswordResetVerifyThrottle
+    return and_(
+        throttle.window_started_at <= now - VERIFY_WINDOW,
+        or_(throttle.locked_until.is_(None), throttle.locked_until <= now),
+    )
+
+
+def verify_row_upsert(dialect: str, key: str, now: datetime):
+    """② 의 초기 행 확보: 없으면 failed_count=0 · 새 창으로 만들고, 있으면 `verify_window_expired` 일 때만
+    세 값(failed_count=0 · locked_until=NULL · window_started_at=now)을 되돌린다. 아니면 세 값 모두 그대로.
+
+    MySQL `ON DUPLICATE KEY UPDATE` 는 대입을 왼쪽부터 하고 뒤 대입은 앞에서 바꾼 값을 본다. 그래서 조건이 보는
+    두 열을 마지막에 바꾼다 — failed_count → locked_until → window_started_at. locked_until 을 NULL 로 바꾼 뒤의
+    window_started_at 판정도 조건이 참이었을 때만 그 값이 되므로 결과가 같다(시험으로 고정)."""
+    table = PasswordResetVerifyThrottle.__table__
+    fresh = {
+        "key_hash": key,
+        "failed_count": 0,
+        "window_started_at": now,
+        "locked_until": None,
+    }
+    expired = verify_window_expired(now)
+    if dialect == "mysql":
+        return (
+            mysql_insert(table)
+            .values(**fresh)
+            .on_duplicate_key_update(
+                [
+                    (
+                        "failed_count",
+                        case((expired, 0), else_=table.c.failed_count),
+                    ),
+                    (
+                        "locked_until",
+                        case((expired, None), else_=table.c.locked_until),
+                    ),
+                    (
+                        "window_started_at",
+                        case((expired, now), else_=table.c.window_started_at),
+                    ),
+                ]
+            )
         )
-        db.add(throttle)
-    elif now - throttle.window_started_at > VERIFY_WINDOW:
+    if dialect == "sqlite":
+        # SQLite 의 DO UPDATE SET 은 모두 바꾸기 전 값으로 판정한다 — 조건은 WHERE 하나로
+        return (
+            sqlite_insert(table)
+            .values(**fresh)
+            .on_conflict_do_update(
+                index_elements=[table.c.key_hash],
+                set_={
+                    "failed_count": 0,
+                    "locked_until": None,
+                    "window_started_at": now,
+                },
+                where=expired,
+            )
+        )
+    raise NotImplementedError(dialect)
+
+
+def _window_ended_and_unlocked(
+    throttle: PasswordResetVerifyThrottle, now: datetime
+) -> bool:
+    """창이 끝났고(정확히 1일 포함) 잠금도 없거나 끝났는가(잠금 끝 = now 포함) — Python 쪽 판정.
+
+    SQL 쪽 `verify_window_expired`(초기 UPSERT) · `data_retention.password_reset_verify_throttle_purge_condition`(정기 파기)과
+    같은 정책이다(PM 11/30 통일). 실행 함수를 하나로 합치지 않고, 경계값 시험이 세 판정의 결과가 같은지 본다."""
+    return throttle.window_started_at <= now - VERIFY_WINDOW and (
+        throttle.locked_until is None or throttle.locked_until <= now
+    )
+
+
+def _count_verify_failure(
+    throttle: PasswordResetVerifyThrottle, now: datetime
+) -> PasswordResetVerifyThrottle:
+    """코드 확인 실패 하나. 가입된 이메일이든 아니든 같은 일(행 하나 쓰기 + 커밋)을 해서 걸린 시간으로 갈리지 않게 한다.
+
+    부르는 곳은 `verify_reset_code` 의 행 확보 뒤뿐이다 — 그때 확인 실패 행은 언제나 있다(FOR UPDATE 로 쥔 행). 예전의 「행 없음 → 새로 만듦」
+    분기는 그래서 지웠다(PM 승인 11/30).
+    창 초기화는 해랑 리뷰(11/30)대로 방어용으로 남기되 UPSERT · 파기와 같은 조건(`_window_ended_and_unlocked`)으로 맞췄다. 같은 `now` 의
+    초기 UPSERT 가 이미 되돌렸으므로 지금 흐름에서는 닿지 않는다 — 닿으면 정상으로 넘기지 않고 경고를 남긴다(값 · 키는 싣지 않는다).
+    걸린 잠금은 `_is_locked` 가 먼저 거절하고, 이 조건도 잠금이 끝난 행만 되돌리므로 진행 중인 잠금을 풀지 않는다."""
+    if _window_ended_and_unlocked(throttle, now):
+        logger.warning("password_reset_verify_window_reset_after_upsert")
         throttle.failed_count = 0
         throttle.window_started_at = now
         throttle.locked_until = None
     throttle.failed_count += 1
     if throttle.failed_count >= MAX_VERIFY_FAILURES_PER_DAY:
-        throttle.locked_until = throttle.window_started_at + VERIFY_WINDOW
+        lock_end = throttle.window_started_at + VERIFY_WINDOW
+        # 이미 더 늦게 끝나는 잠금이 있으면 줄이지 않는다(지금 흐름에서는 걸린 잠금이 여기 오지 않는다 — 방어)
+        if throttle.locked_until is None or throttle.locked_until < lock_end:
+            throttle.locked_until = lock_end
     return throttle
 
 
@@ -156,13 +244,13 @@ def _is_locked(throttle: PasswordResetVerifyThrottle | None, now: datetime) -> b
 
 
 async def _fail_verify(
-    throttle: PasswordResetVerifyThrottle | None,
+    throttle: PasswordResetVerifyThrottle,
     db: AsyncSession,
     email: str,
     now: datetime,
 ) -> NoReturn:
     """실패를 세고 커밋한 뒤 알맞은 오류를 던진다 — 이번 실패로 잠겼으면 잠금 안내(다음에 할 일)를 바로 보인다(미르 11/27)."""
-    throttle = _count_verify_failure(throttle, db, email, now)
+    throttle = _count_verify_failure(throttle, now)
     locked = _is_locked(throttle, now)
     error = _locked_error(throttle, now) if locked else None
     await db.commit()
@@ -323,14 +411,11 @@ async def verify_reset_code(db: AsyncSession, email: str, code: str) -> str:
     now = utc_now()
     key = verify_throttle_key(email)
     for _attempt in range(VERIFY_ROW_ATTEMPTS):
-        # 확인 실패 행을 먼저 만들어 커밋해 둔다(있으면 그대로). 없는 열쇠를 FOR UPDATE 로 읽고 INSERT 하면 같은 이메일의 첫 동시 요청끼리
-        # 간격 잠금이 엇갈려 교착(1213 → 500)이 났다(세진 11/27, 4개 동시 8회 중 7회). 있는 행을 잠그면 차례로 줄을 선다
-        await db.execute(
-            insert(PasswordResetVerifyThrottle)
-            .values(key_hash=key, failed_count=0, window_started_at=now)
-            .prefix_with("IGNORE", dialect="mysql")
-            .prefix_with("OR IGNORE", dialect="sqlite")
-        )
+        # 확인 실패 행을 먼저 만들어 커밋해 둔다. 없는 열쇠를 FOR UPDATE 로 읽고 INSERT 하면 같은 이메일의 첫 동시 요청끼리
+        # 간격 잠금이 엇갈려 교착(1213 → 500)이 났다(세진 11/27, 4개 동시 8회 중 7회). 있는 행을 잠그면 차례로 줄을 선다.
+        # UPSERT(PM · 해랑 11/30): 창이 끝난 행은 여기서 새 창으로 되돌린다 — 정기 파기 대상에서 빠져, 커밋 뒤 잠그기 전에
+        # 파기가 지우는 일이 없어진다. 탈퇴는 여전히 지울 수 있어 아래 재확보는 그대로 둔다. 재시도도 같은 문장이다
+        await db.execute(verify_row_upsert(db.bind.dialect.name, key, now))
         await db.commit()
         # 잠그는 순서: 회원 행 → 확인 실패 행 → 코드 행. 탈퇴(회원 행 → 확인 실패 행 삭제)와 같게 —
         # 엇갈리면 같은 계정에서 둘이 겹칠 때 교착(1213)으로 한쪽이 500 을 받는다(미르 · 세진 11/27 리뷰)
@@ -348,6 +433,9 @@ async def verify_reset_code(db: AsyncSession, email: str, code: str) -> str:
         # 간격 잠금을 놓고, 행 확보부터 다시 한다(회원 상태도 다시 본다). 이 단계에서는 실패 집계 · 코드 · 증표를 쓰지 않는다
         await db.rollback()
     else:
+        logger.warning(
+            "%s attempts=%d", VERIFY_ROW_UNAVAILABLE_EVENT, VERIFY_ROW_ATTEMPTS
+        )
         raise ResetVerifyRowUnavailableError
     if _is_locked(throttle, now):
         error = _locked_error(throttle, now)
