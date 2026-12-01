@@ -4,6 +4,7 @@ import { useMouseParallax } from "@/hooks/motion";
 import { prefersReducedMotion } from "@/lib/motionPreference";
 import { FONT, gradientText } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useServicePhase, useStartLabel } from "@/services/siteStatus";
 import { COLOR, GRADIENT } from "@/styles/tokens";
 
 import HeroVideoFrame from "./HeroVideoFrame";
@@ -13,7 +14,8 @@ const HeroVideo = lazy(() => import("@/sections/home/HeroVideo"));
 
 const DESCRIPTION = "지역의 전설 속으로 들어가 지워진 기록을 되찾는 1인칭 방탈출 어드벤처";
 // 호버하면 글자가 하나씩 차례로 튀어 오른다 — 글자마다 칸을 나눈다.
-const PLAY_LABEL = [..."플레이하기"];
+/** 글자를 한 칸씩 쪼갠다 — 칸이 inline-block 이라 빈칸은 줄지 않는 공백으로 바꿔야 보인다 */
+const splitLabel = (label: string) => [...label.replace(/ /g, "\u00a0")];
 
 // 예고편이 어떤 이유로든 끝을 알리지 못해도 이 뒤에는 끝 화면을 띄운다(영상은 약 17초).
 const TRAILER_SAFETY_MS = 40000;
@@ -40,6 +42,9 @@ export default function Hero({ top = 173, height }: HeroProps) {
   const [phase, setPhase] = useState<HeroPhase>(isStill ? "end" : "trailer");
   const isEnded = phase === "end";
   const startGame = () => navigate(START_GAME);
+  const playLabel = splitLabel(useStartLabel("플레이하기"));
+  // 종료 뒤엔 안내로 가는 단추라 재생 삼각형을 뗀다
+  const isServiceEnded = useServicePhase() === "ended";
   const [canReplay, setCanReplay] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const reveal = useCallback(() => setPhase("end"), []);
@@ -140,11 +145,13 @@ export default function Hero({ top = 173, height }: HeroProps) {
         style={{ ...playButtonStyle, cursor: "pointer", position: "relative", zIndex: 1 }}
         onClick={startGame}
       >
-        <svg width="22" height="26" viewBox="0 0 12 14" aria-hidden="true" style={playIconStyle}>
-          <path d="M1 1.2v11.6L11 7z" fill="currentColor" />
-        </svg>
+        {!isServiceEnded && (
+          <svg width="22" height="26" viewBox="0 0 12 14" aria-hidden="true" style={playIconStyle}>
+            <path d="M1 1.2v11.6L11 7z" fill="currentColor" />
+          </svg>
+        )}
         <span className="button__label hero__play-label">
-          {PLAY_LABEL.map((char, index) => (
+          {playLabel.map((char, index) => (
             <span key={index} className="hero__play-char" style={{ "--i": index } as CSSProperties}>
               {char}
             </span>

@@ -115,3 +115,46 @@ test("예고 띠 · 안내 글 — 12월 31일까지 할 일과 문의 메일(�
   assert.equal(text.SERVICE_END_CONTACT.email, SUPPORT_EMAIL);
   assert.equal(SUPPORT_EMAIL, "support@k-escape.com");
 });
+
+test("종료 뒤 머리띠 — 플레이 · 로그인 단추 대신 「시험운영 종료 안내」 하나(미르 12/1)", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { default: Header } = await server.ssrLoadModule("/src/layout/Header.tsx");
+  const noop = () => {};
+  const render = (isServiceEnded, user = null) =>
+    renderToStaticMarkup(
+      createElement(Header, {
+        activeId: "home",
+        user,
+        isServiceEnded,
+        onServiceEnd: noop,
+        onAccountClick: noop,
+        onPlay: noop,
+        onSignOut: noop,
+        onSearch: noop,
+        onMenuNavigate: noop,
+      }),
+    );
+
+  const open = render(false);
+  assert.match(open, /플레이/);
+  assert.match(open, /로그인 · 회원가입/);
+  assert.doesNotMatch(open, /시험운영 종료 안내/);
+
+  // 열린 탭에 옛 로그인 정보가 남아 있어도 계정 · 로그아웃 단추는 감춘다
+  for (const user of [null, { name: "해랑" }]) {
+    const ended = render(true, user);
+    assert.match(ended, /시험운영 종료 안내/);
+    assert.doesNotMatch(ended, /플레이/);
+    assert.doesNotMatch(ended, /로그인 · 회원가입|로그아웃|해랑/);
+  }
+});
+
+test("종료 뒤 본문 「게임 시작」 단추는 숨기지 않고 글자만 「종료 안내 보기」(미르 12/1)", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const Label = () => status.useStartLabel("지금 플레이하기");
+  assert.equal(renderToStaticMarkup(createElement(Label)), "지금 플레이하기");
+  phase.markServiceEnded();
+  assert.equal(renderToStaticMarkup(createElement(Label)), "종료 안내 보기");
+});

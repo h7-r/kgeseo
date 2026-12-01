@@ -14,6 +14,7 @@ import {
 import { measureSectionPositions } from "@/navigation/sectionGeometry";
 import { SUB_NAV_HEIGHT, getSubMenu, itemLabel } from "@/navigation/subMenus";
 import { signOut, useSessionChecking, useSessionUser } from "@/services/session";
+import { useServicePhase } from "@/services/siteStatus";
 
 import Header, { type HeaderMenuId } from "./Header";
 import {
@@ -52,6 +53,7 @@ export default function HeaderLayer() {
   const user = useSessionUser();
   // 새 탭은 서버 답이 올 때까지 계정 자리를 비운다 — 「로그인 · 회원가입」이 잠깐 보였다 이름으로 바뀌지 않게
   const isCheckingSession = useSessionChecking();
+  const isServiceEnded = useServicePhase() === "ended";
   const navigate = useNavigate();
   const { pathname: path } = useLocation();
   const menu = getSubMenu(path);
@@ -102,6 +104,7 @@ export default function HeaderLayer() {
   // 로그인 안 했으면 로그인부터 — 마치면 게임으로 바로 잇는다(useSiteNavigate).
   const siteNavigate = useSiteNavigate();
   const handlePlay = useCallback(() => siteNavigate(START_GAME), [siteNavigate]);
+  const handleServiceEnd = useCallback(() => navigate(ROUTES.serviceEnd), [navigate]);
   const handleSignOut = useCallback(() => {
     signOut();
     navigate(ROUTES.home);
@@ -122,6 +125,8 @@ export default function HeaderLayer() {
           activeId={activeMenuFor(path)}
           user={user}
           isCheckingSession={isCheckingSession}
+          isServiceEnded={isServiceEnded}
+          onServiceEnd={handleServiceEnd}
           onAccountClick={handleAccountClick}
           onPlay={handlePlay}
           onSignOut={handleSignOut}

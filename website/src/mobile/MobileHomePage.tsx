@@ -11,6 +11,7 @@ import yeosuPhoto from "@/assets/images/imgBg2.webp";
 import { NAJU_FILM } from "@/data/videos";
 import { FONT, gradientText } from "@/lib/style";
 import { ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useStartLabel } from "@/services/siteStatus";
 import { useSessionUser } from "@/services/session";
 import { COLOR, GRADIENT } from "@/styles/tokens";
 
@@ -158,7 +159,7 @@ export default function MobileHomePage() {
           </p>
           <div style={buttonRowStyle}>
             <button type="button" style={primaryButtonStyle} onClick={() => navigate(START_GAME)}>
-              플레이하기
+              {useStartLabel("플레이하기")}
             </button>
             <button type="button" style={secondaryButtonStyle} onClick={() => navigate(ROUTES.about)}>
               게임 소개
@@ -263,7 +264,7 @@ export default function MobileHomePage() {
         </div>
         <div style={buttonRowStyle}>
           <button type="button" style={primaryButtonStyle} onClick={() => navigate(START_GAME)}>
-            지금 플레이하기
+            {useStartLabel("지금 플레이하기")}
           </button>
         </div>
       </Section>
@@ -300,7 +301,7 @@ export default function MobileHomePage() {
         </ul>
         <div style={{ ...buttonRowStyle, justifyContent: "center" }}>
           <button type="button" style={primaryButtonStyle} onClick={() => navigate(START_GAME)}>
-            지금 시작하기
+            {useStartLabel("지금 시작하기")}
           </button>
         </div>
         {!user && (

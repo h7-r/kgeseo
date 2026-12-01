@@ -21,6 +21,9 @@ interface HeaderProps {
   user: SessionUser | null;
   /** 서버에 로그인 여부를 묻는 중 — 계정 단추의 글자를 비워 둔다 */
   isCheckingSession?: boolean;
+  /** 시험운영 종료 뒤 — 플레이 · 계정 단추 대신 종료 안내 단추 하나(미르 12/1) */
+  isServiceEnded?: boolean;
+  onServiceEnd: () => void;
   onAccountClick: () => void;
   onPlay: () => void;
   onSignOut: () => void;
@@ -38,6 +41,8 @@ function Header({
   activeId,
   user,
   isCheckingSession = false,
+  isServiceEnded = false,
+  onServiceEnd,
   onAccountClick,
   onPlay,
   onSignOut,
@@ -127,60 +132,69 @@ function Header({
 
       <div style={rightGroupStyle}>
         <HeaderSearch size={22} onSubmit={onSearch} />
-        <button type="button" className="button" style={playPillStyle} onClick={onPlay}>
-          <svg width="11" height="13" viewBox="0 0 12 14" aria-hidden="true" style={{ flexShrink: 0 }}>
-            <path d="M1 1.2v11.6L11 7z" fill="currentColor" />
-          </svg>
-          <span className="button__label">플레이</span>
-        </button>
-        <button
-          type="button"
-          className="button"
-          style={pillStyle}
-          onClick={onAccountClick}
-          title={user ? `${user.name} 님 · 마이페이지` : undefined}
-          aria-label={user ? `${user.name} 님, 마이페이지로 이동` : undefined}
-        >
-          {user ? (
-            <span className="button__label" style={userLabelStyle}>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-                style={{ flexShrink: 0, opacity: 0.85 }}
-              >
-                <circle cx="8" cy="5.2" r="2.9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <path
-                  d="M2.6 14c.6-2.9 2.8-4.4 5.4-4.4s4.8 1.5 5.4 4.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span style={{ fontWeight: 700 }}>{user.name}</span>
-              {/* 한글 글자 몸이 영문 대문자보다 커서 같은 크기면 「님」이 더 커 보인다. */}
-              <span style={{ fontWeight: 500, opacity: 0.8, fontSize: "0.88em" }}>님</span>
-            </span>
-          ) : (
-            <span className="button__label" style={isCheckingSession ? { visibility: "hidden" } : undefined}>
-              로그인 · 회원가입
-            </span>
-          )}
-        </button>
-        {user && (
-          <button
-            type="button"
-            className="text-link"
-            onClick={(event) => {
-              event.stopPropagation();
-              onSignOut();
-            }}
-            style={signOutStyle}
-          >
-            로그아웃
+        {isServiceEnded ? (
+          // 보이는데 눌러서 막히면 고장처럼 보여서 아예 바꿔 둔다
+          <button type="button" className="button" style={endPillStyle} onClick={onServiceEnd}>
+            <span className="button__label">시험운영 종료 안내</span>
           </button>
+        ) : (
+          <>
+            <button type="button" className="button" style={playPillStyle} onClick={onPlay}>
+              <svg width="11" height="13" viewBox="0 0 12 14" aria-hidden="true" style={{ flexShrink: 0 }}>
+                <path d="M1 1.2v11.6L11 7z" fill="currentColor" />
+              </svg>
+              <span className="button__label">플레이</span>
+            </button>
+            <button
+              type="button"
+              className="button"
+              style={pillStyle}
+              onClick={onAccountClick}
+              title={user ? `${user.name} 님 · 마이페이지` : undefined}
+              aria-label={user ? `${user.name} 님, 마이페이지로 이동` : undefined}
+            >
+              {user ? (
+                <span className="button__label" style={userLabelStyle}>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                    style={{ flexShrink: 0, opacity: 0.85 }}
+                  >
+                    <circle cx="8" cy="5.2" r="2.9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                    <path
+                      d="M2.6 14c.6-2.9 2.8-4.4 5.4-4.4s4.8 1.5 5.4 4.4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span style={{ fontWeight: 700 }}>{user.name}</span>
+                  {/* 한글 글자 몸이 영문 대문자보다 커서 같은 크기면 「님」이 더 커 보인다. */}
+                  <span style={{ fontWeight: 500, opacity: 0.8, fontSize: "0.88em" }}>님</span>
+                </span>
+              ) : (
+                <span className="button__label" style={isCheckingSession ? { visibility: "hidden" } : undefined}>
+                  로그인 · 회원가입
+                </span>
+              )}
+            </button>
+            {user && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSignOut();
+                }}
+                style={signOutStyle}
+              >
+                로그아웃
+              </button>
+            )}
+          </>
         )}
       </div>
     </nav>
@@ -304,3 +318,6 @@ const playPillStyle: CSSProperties = {
   background: "rgba(47,66,123,0.18)",
   boxShadow: "0px 0px 24px 0px rgba(50,82,150,0.16)",
 };
+
+// 「로그인」 알약과 같은 꼴 — 글자가 한글이라 본문 글꼴로, 대문자 변환은 끈다
+const endPillStyle: CSSProperties = { ...pillStyle, fontFamily: FONT.body, textTransform: "none" };

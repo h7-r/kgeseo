@@ -5,6 +5,7 @@ import { useScrollToSection } from "@/layout/headerScroll";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { FONT, gradientText } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
 import { COLOR, GRADIENT, SHADOW } from "@/styles/tokens";
 
@@ -89,7 +90,7 @@ export default function CaseFile() {
 
         <div style={{ display: "flex", gap: "16px" }}>
           <button type="button" className="button" style={filledButtonStyle} onClick={() => navigate(START_GAME)}>
-            <span className="button__label">지금 플레이하기</span>
+            <span className="button__label">{useStartLabel("지금 플레이하기")}</span>
           </button>
           <button type="button" className="button" style={outlineButtonStyle} onClick={() => scrollToSection("angam")}>
             <span className="button__label">첫 사건 보기</span>
