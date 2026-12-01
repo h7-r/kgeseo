@@ -5,7 +5,7 @@ from datetime import timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -122,9 +122,24 @@ async def find_save(db: AsyncSession, user_id: str) -> GamePlaySave | None:
 
 
 async def stored_revision(db: AsyncSession, user_id: str) -> int:
-    """지금 DB 에 있는 저장본의 번호. 없으면 0(첫 저장으로 다시 시도하면 된다)."""
-    stored = await find_save(db, user_id)
-    return stored.revision if stored else 0
+    """지금 DB 에 있는 저장본의 번호. 없으면 0(첫 저장으로 다시 시도하면 된다).
+
+    충돌 응답용 — 부르기 전에 rollback 해 **새 트랜잭션**에서 읽는다(REPEATABLE READ 는 트랜잭션의 첫 일반 SELECT 때 스냅숏을
+    잡으므로, 같은 트랜잭션에서 읽으면 인증 때 잡힌 옛 번호가 나온다 — INT-002). ORM 객체가 아니라 열 값만 읽어 세션에 남은
+    옛 객체를 쓰지 않는다."""
+    revision = await db.scalar(
+        select(GamePlaySave.revision).where(
+            GamePlaySave.app_user_id == user_id, GamePlaySave.slot == DEFAULT_SLOT
+        )
+    )
+    return revision or 0
+
+
+def save_conflict(revision: int) -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        detail={"code": "save_conflict", "revision": revision},
+    )
 
 
 async def list_providers(db: AsyncSession, user_id: str) -> list[str]:
@@ -410,14 +425,10 @@ async def write_game_save(
     user_id = user.id
     await ensure_member(db, user_id)
     now = utc_now()
-    save = await find_save(db, user_id)
-    # 다른 창이 먼저 저장했으면 덮어쓰지 않고 최신값을 알려 준다.
-    if (save.revision if save else 0) != body.revision:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail={"code": "save_conflict", "revision": save.revision if save else 0},
-        )
-    if save is None:
+    # 다른 창이 먼저 저장했으면 덮어쓰지 않고 최신값을 알려 준다(INT-002, 12/01).
+    # 저장 행을 미리 읽어 비교하지 않는다 — 일반 SELECT 는 인증 때 잡힌 스냅숏의 옛 번호를 보여 두 창이 함께 통과했다.
+    if body.revision == 0:
+        # 첫 저장: (app_user_id, slot) UNIQUE 가 판정한다. 이미 저장본이 있거나 다른 창이 먼저 넣었으면 INSERT 가 막힌다
         save = GamePlaySave(
             id=str(uuid4()),
             app_user_id=user_id,
@@ -430,23 +441,43 @@ async def write_game_save(
             updated_at=now,
         )
         db.add(save)
-    else:
-        save.revision += 1
-        save.schema_version = body.schema_version
-        save.stage = body.stage
-        save.state_json = body.state
-        save.updated_at = now
-    try:
-        await db.commit()
-    except IntegrityError as error:
-        # 두 창이 저장본 없는 상태에서 동시에 첫 저장 — 먼저 들어간 쪽의 번호를 알려 줘야 재시도가 한 번에 된다
+        try:
+            await db.commit()
+        except IntegrityError as error:
+            # 먼저 들어간 쪽의 번호를 알려 줘야 재시도가 한 번에 된다
+            await db.rollback()
+            raise save_conflict(await stored_revision(db, user_id)) from error
+        return to_save_response(save)
+    # 이어 저장: 회원 · 슬롯 · 보낸 번호가 모두 맞는 행만 한 문장으로 고친다. UPDATE 는 최신 커밋 행을 보고(잠금 읽기),
+    # 다른 창이 그 행을 고치는 중이면 커밋을 기다린 뒤 조건을 다시 본다 — 번호가 바뀌었으면 0 행
+    result = await db.execute(
+        update(GamePlaySave)
+        .where(
+            GamePlaySave.app_user_id == user_id,
+            GamePlaySave.slot == DEFAULT_SLOT,
+            GamePlaySave.revision == body.revision,
+        )
+        .values(
+            revision=GamePlaySave.revision + 1,
+            schema_version=body.schema_version,
+            stage=body.stage,
+            state_json=body.state,
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
         await db.rollback()
-        revision = await stored_revision(db, user_id)
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail={"code": "save_conflict", "revision": revision},
-        ) from error
-    return to_save_response(save)
+        raise save_conflict(await stored_revision(db, user_id))
+    await db.commit()
+    # 방금 쓴 값 그대로 답한다 — 커밋 뒤 다시 읽으면 그 사이 다른 창의 저장을 돌려줄 수 있다
+    return GameSaveResponse(
+        revision=body.revision + 1,
+        schema_version=body.schema_version,
+        stage=body.stage,
+        state=body.state,
+        updated_at=now,
+    )
 
 
 @router.delete(

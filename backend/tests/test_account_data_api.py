@@ -1,12 +1,12 @@
 """세션 · 게임 저장 · 관리자 API 의 접근 통제. 실제 DB 동작은 tests/test_account_data_mysql.py 가 본다."""
 
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.main import app
-from app.models.account_data import GamePlaySave
 from app.models.app_user import AppUser
 from app.services.user_session import SESSION_COOKIE, current_user
 from tests.conftest import expires_on_rollback
@@ -114,9 +114,9 @@ def test_me_social_only_member_has_no_local_provider(client, db_session):
 def test_first_save_race_reports_the_revision_that_won(client, db_session):
     """저장본 없이 두 창이 동시에 첫 저장 → UNIQUE 충돌 쪽은 0 이 아니라 먼저 들어간 번호를 받아야 재시도가 한 번에 된다(점검 L22)."""
     as_user(db_session=db_session)
-    winner = GamePlaySave(revision=1)
-    # scalar 차례: ① 회원 행 잠금 확인 ② 쓰기 전 조회(없음) ③ 충돌 뒤 재조회(상대가 넣은 revision 1)
-    db_session.scalar_result = [None, None, winner]
+    # scalar 차례: ① 회원 행 잠금 확인 ② 충돌 뒤 재조회(상대가 넣은 revision 1, 열 값)
+    # (INT-002 12/01: 쓰기 전 조회가 없어지고 재조회는 ORM 객체가 아니라 revision 열만 읽는다 — 차례만 바뀌고 단언은 그대로)
+    db_session.scalar_result = [None, 1]
     db_session.commit_error = unique_violation()
     response = client.put("/api/v1/me/game-save", json=SAVE, headers=SAME_ORIGIN)
     assert response.status_code == 409
@@ -127,7 +127,7 @@ def test_first_save_race_reports_the_revision_that_won(client, db_session):
 def test_first_save_race_without_a_row_left_says_zero(client, db_session):
     """충돌했는데 재조회에도 행이 없으면(상대가 바로 지웠음) 0 — 첫 저장으로 다시 하면 된다."""
     as_user(db_session=db_session)
-    db_session.scalar_result = [None, None, None]
+    db_session.scalar_result = [None, None]
     db_session.commit_error = unique_violation()
     response = client.put("/api/v1/me/game-save", json=SAVE, headers=SAME_ORIGIN)
     assert response.status_code == 409
@@ -137,11 +137,33 @@ def test_first_save_race_without_a_row_left_says_zero(client, db_session):
 
 def test_save_write_refuses_stale_revision(client, db_session):
     as_user()
+    # 조건부 UPDATE(회원 · 슬롯 · revision)가 맞는 행 없음 → 0 행(INT-002 12/01 — 대역 결과만 더함, 단언은 그대로)
+    db_session.execute_result = SimpleNamespace(rowcount=0)
     response = client.put(
         "/api/v1/me/game-save", json={**SAVE, "revision": 3}, headers=SAME_ORIGIN
     )
     assert response.status_code == 409
     assert response.json()["detail"] == {"code": "save_conflict", "revision": 0}
+
+
+def test_continued_save_is_one_conditional_update_on_member_slot_and_revision(
+    client, db_session
+):
+    """이어 저장(INT-002 12/01)은 저장 행을 미리 읽지 않고, 회원 · 슬롯 · 보낸 revision 이 모두 맞을 때만 한 문장으로 고친다.
+    응답은 방금 쓴 값(revision + 1)이다."""
+    as_user()
+    db_session.execute_result = SimpleNamespace(rowcount=1)
+    body = {**SAVE, "revision": 3, "state": {"x": 2}}
+    response = client.put("/api/v1/me/game-save", json=body, headers=SAME_ORIGIN)
+    assert response.status_code == 200, response.text
+    assert response.json()["revision"] == 4 and response.json()["state"] == {"x": 2}
+    assert db_session.added == [] and db_session.commit_count == 1
+    (statement,) = db_session.execute_calls
+    where = str(statement.whereclause.compile(compile_kwargs={"literal_binds": True}))
+    assert "game_play_saves.app_user_id = 'user-1'" in where
+    assert "game_play_saves.slot = 0" in where
+    assert "game_play_saves.revision = 3" in where
+    assert db_session.scalar_calls[1:] == []  # 회원 확인 뒤 저장 행을 읽지 않는다
 
 
 def test_save_write_refuses_oversized_state(client):

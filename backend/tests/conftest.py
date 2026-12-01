@@ -33,6 +33,8 @@ class FakeAsyncSession:
         self.rollback_count = 0
         self.commit_error: Exception | None = None
         self.execute_error: Exception | None = None
+        # execute() 가 돌려줄 결과(예: `SimpleNamespace(rowcount=0)`). 기본 None — 지금까지와 같다
+        self.execute_result: Any = None
         # AsyncSession 과 같은 이름의 빈 상태(바꾸던 객체 없음 · 세션 캐시 없음) — 로그인 실패 기록이 확인한다
         self.new: set[Any] = set()
         self.dirty: set[Any] = set()
@@ -67,10 +69,11 @@ class FakeAsyncSession:
         self.operation_log.append("scalars")
         return _Rows(self.scalars_result)
 
-    async def execute(self, statement: Any) -> None:
+    async def execute(self, statement: Any) -> Any:
         self.execute_calls.append(statement)
         if self.execute_error is not None:
             raise self.execute_error
+        return self.execute_result
 
     async def commit(self) -> None:
         self.commit_count += 1
