@@ -18,12 +18,12 @@ export const ADMIN_ROLE = "admin";
 
 export const fetchMe = (signal?: AbortSignal) => adminGet<AdminMe>("/api/v1/me", signal);
 
-export type LoginFailure = "invalid" | "locked" | "input" | "offline" | "server";
+/** serviceEnded: 시험운영 종료 뒤(세진 12/1) — 관리자 + 비밀번호 맞음만 200, 나머지는 모두 같은 410 service_ended */
+export type LoginFailure = "invalid" | "locked" | "input" | "offline" | "server" | "serviceEnded";
 
 /** 422 는 서버 code(invalid_email · invalid_password · invalid_input)를 그대로 싣는다 — 어느 칸의 문구로 보일지는 화면이 정한다(lib/loginInput.ts) */
 export type LoginResult =
-  | { ok: true }
-  | { ok: false; failure: LoginFailure; status: number; retryAfterSeconds?: number; code?: string };
+  { ok: true } | { ok: false; failure: LoginFailure; status: number; retryAfterSeconds?: number; code?: string };
 
 const UNREACHABLE: readonly number[] = [502, 503, 504];
 
@@ -58,6 +58,7 @@ export async function loginWithPassword(email: string, password: string): Promis
   }
   const { status } = response;
   if (status === 401) return { ok: false, failure: "invalid", status };
+  if (status === 410 && errorCode(body) === "service_ended") return { ok: false, failure: "serviceEnded", status };
   if (status === 429 && errorCode(body) === "login_locked") {
     return {
       ok: false,

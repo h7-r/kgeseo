@@ -48,7 +48,10 @@ test("검색 결과는 그 탭으로 간다", () => {
 
 test("점검 중에도 고객센터 · 약관은 열리고, 점검 화면은 관리자 문구를 보인다", () => {
   const status = read("services/siteStatus.ts");
-  assert.match(status, /OPEN_DURING_MAINTENANCE[^=]*=\s*\[ROUTES\.maintenance, ROUTES\.support, ROUTES\.terms\]/);
+  assert.match(
+    status,
+    /OPEN_DURING_MAINTENANCE[^=]*=\s*\[\s*ROUTES\.maintenance,\s*ROUTES\.support,\s*ROUTES\.terms,\s*ROUTES\.serviceEnd,?\s*\]/,
+  );
   assert.match(status, /OPEN_DURING_MAINTENANCE\.includes\(pathname\)/);
   const errorPage = read("pages/ErrorPage.tsx");
   assert.match(errorPage, /useMaintenanceMessage\(kind === "503"\)/);

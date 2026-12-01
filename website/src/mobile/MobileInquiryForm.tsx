@@ -5,6 +5,7 @@ import { FONT } from "@/lib/style";
 import type { FieldName } from "@/lib/validation";
 import { QUERY, ROUTES, useSiteNavigate, withQuery } from "@/navigation/routes";
 import { INQUIRY_TYPES, receiptMessage, useInquiryForm } from "@/sections/support/useInquiryForm";
+import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
 
 import { bodyTextStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle } from "./mobileStyles";
@@ -16,6 +17,27 @@ import { bodyTextStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle } fr
 export default function MobileInquiryForm() {
   const navigate = useSiteNavigate();
   const { user, receipt, receiptCount, isSending, sendError, submit, startAnother, fieldProps } = useInquiryForm();
+  const isEnded = useServicePhase() === "ended";
+
+  // 시험운영이 끝나면 접수를 닫고 메일만 안내한다(미르 12/1 — 서버도 410 으로 닫는다)
+  if (isEnded) {
+    return (
+      <div style={{ ...cardStyle, marginTop: 16, display: "grid", gap: 12 }}>
+        <strong style={{ fontFamily: FONT.body, fontSize: "18px", color: COLOR.textBright }}>
+          시험운영 종료로 1:1 문의 접수를 닫았습니다
+        </strong>
+        <p style={{ ...bodyTextStyle, fontSize: "14px", margin: 0 }}>
+          문의는 아래 메일(개인정보 보호책임자 연락처)로 보내 주세요.
+        </p>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          style={{ ...primaryButtonStyle, textDecoration: "none", textAlign: "center" }}
+        >
+          {SUPPORT_EMAIL}
+        </a>
+      </div>
+    );
+  }
 
   if (receipt) {
     return (

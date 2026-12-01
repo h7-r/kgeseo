@@ -180,11 +180,11 @@ export function endLocalSession() {
 
 type MeAnswer = { kind: "signedIn"; user: SessionUser } | { kind: "signedOut" } | { kind: "unreachable" };
 
-/** GET /me. 쿠키가 살아 있으면 사용자, 401 이면 signedOut, 못 닿거나 다른 오류면 unreachable. */
+/** GET /me. 쿠키가 살아 있으면 사용자, 401 · 410(시험운영 종료 — 일반 회원은 닫힌다) 이면 signedOut, 못 닿거나 다른 오류면 unreachable. */
 async function askServer(): Promise<MeAnswer> {
   try {
     const response = await fetch(apiUrl("/api/v1/me"), { credentials: "include", cache: "no-store" });
-    if (response.status === 401) return { kind: "signedOut" };
+    if (response.status === 401 || response.status === 410) return { kind: "signedOut" };
     if (!response.ok) return { kind: "unreachable" };
     const me = (await response.json()) as MeBody;
     return {

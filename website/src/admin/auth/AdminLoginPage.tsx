@@ -25,6 +25,9 @@ function loginMessage(result: FailedLogin): string {
       return "이메일 또는 비밀번호가 올바르지 않습니다.";
     case "locked":
       return lockedLoginMessage(result.retryAfterSeconds);
+    // 서버는 일반 회원 · 틀린 비밀번호를 가르지 않고 같은 410 을 준다(관리자 계정이 드러나지 않게) — 문구도 둘을 함께 말한다
+    case "serviceEnded":
+      return "시험운영이 종료되어 관리자 계정만 로그인할 수 있습니다. 관리자라면 이메일과 비밀번호를 다시 확인해 주세요.";
     case "offline":
       return "서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요.";
     default:
