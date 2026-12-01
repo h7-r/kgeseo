@@ -19,10 +19,15 @@
   status=NOT_SELECTED 로 건수만 보이고, --execute 에서는 건수도 세지 않고(그 표를 조회하지 않는다) 실행하지 않는다. 운영 스케줄은
   반드시 --tasks 로 검토한 작업만 부른다 — 후속 PR 이 새 작업을 더해도 배포만으로 자동 실행되지 않는다.
 - --execute 는 DB 잠금(`GET_LOCK`, 대상 DB 별 이름)을 잡고 한다. 다른 실행(스케줄 · 수동)이 잡고 있으면 바로 끝낸다(종료 코드 3).
-- 출력에는 DB 이름 · 기준 시각 · 작업 이름 · 건수 · 배치 수 · 오류 종류 이름만 나온다(본문 · 이메일 · IP · UA · 접속 정보는 없다).
+  잠금을 얻다 오류가 나면(`GET_LOCK` = NULL · 예외) 아무것도 바꾸지 않고 종료 코드 4(`[LOCK] status=ACQUIRE_FAILED`).
+  잠금을 쥔 연결에서 각 작업 시작 전 · 배치 시도마다 · 모든 작업 뒤 잠금을 아직 쥐고 있는지 본다(STEP 19). 잃었으면 남은 배치 · 작업을 하지 않고
+  (시작 못 한 작업은 status=NOT_RUN) 종료 코드 4 와 `[LOCK]` 줄로 알린다. 다시 잡지 않는다. 이미 커밋한 배치의 건수는 작업 줄에 그대로 나온다.
+  잠금 해제가 확인되지 않으면(`RELEASE_LOCK` 0 · NULL · 예외) 작업 줄은 그대로 내고 종료 코드 4(`[LOCK] status=RELEASE_FAILED`).
+- 출력에는 DB 이름 · 기준 시각 · 작업 이름 · 건수 · 배치 수 · 오류 종류 이름 · 고정 사유 코드만 나온다(본문 · 이메일 · IP · UA · 키 해시 ·
+  접속 정보 · SQL 오류 원문 · 연결 ID 는 없다).
 - 종료 코드: 0 = 정상(확인만 · 파기 · 대상 없음), 2 = 잘못된 사용 · 확인 실패(바꾸지 않음), 3 = 다른 실행이 진행 중(바꾸지 않음),
-  4 = DB 오류(실패한 배치는 롤백 · 그 전 배치는 이미 확정 — 작업 줄의 status=PARTIAL(일부 처리) · FAIL(처리 0) 과
-  processed 를 본다. 같은 명령으로 다시 실행하면 남은 것만 처리한다).
+  4 = DB 오류 · 잠금 오류(실패한 배치는 롤백 · 그 전 배치는 이미 확정 — 작업 줄의 status=PARTIAL(일부 처리) · FAIL(처리 0) ·
+  NOT_RUN(시작 안 함) 과 processed 를 보고, `[LOCK]` 줄로 잠금 문제를 본다. 대응은 운영 문서 §7).
 """
 
 import argparse
@@ -118,6 +123,9 @@ def _plan_line(item: retention.TaskPlan, selected: bool = True) -> str:
 def _result_status(item: retention.TaskResult) -> str:
     if item.skipped:
         return "SKIPPED"
+    if item.lock_lost and not item.error_code:
+        # 실행 잠금을 잃어 시작하지 못한 고른 작업
+        return "NOT_RUN"
     if item.error_code:
         # 앞 묶음이 이미 확정됐으면 부분 실패, 하나도 못 했으면 실패
         return "PARTIAL" if item.processed or item.replies_deleted else "FAIL"
@@ -131,6 +139,11 @@ def _result_line(item: retention.TaskResult) -> str:
             f"  task={item.task} status={status} {_counts(item.targets, None)} "
             f"changed=0 {_skip_note(item.skipped)}"
         )
+    if status == "NOT_RUN":
+        return (
+            f"  task={item.task} status={status} {_counts(item.targets, None)} "
+            f"processed=0 batches=0 reason={item.lock_lost}"
+        )
     extra = (
         f" replies_deleted={item.replies_deleted}"
         if item.task == retention.TASK_INQUIRY_PURGE
@@ -139,6 +152,7 @@ def _result_line(item: retention.TaskResult) -> str:
     return (
         f"  task={item.task} status={status} {_counts(item.targets, None)} "
         f"processed={item.processed} batches={item.batches}{extra} error={item.error_code}"
+        + (f" reason={item.lock_lost}" if item.lock_lost else "")
     )
 
 
@@ -170,6 +184,149 @@ async def _reference_time(sessions, configured_db: str, app_now: datetime) -> da
     return min(app_now, server_now)
 
 
+# 실행 잠금 획득 · 해제 결과(출력용 고정 코드). 유실 사유는 retention.LOCK_LOST_REASONS
+LOCK_ACQUIRE_ERROR = "lock_acquire_error"
+RELEASE_NOT_OWNER = "release_not_owner"
+RELEASE_NOT_HELD = "release_not_held"
+RELEASE_ERROR = "release_error"
+
+
+class _RunLock:
+    """--execute 의 실행 잠금(STEP 19). 잠금 세션 하나 · 그 연결 하나에서만 획득 · 확인 · 해제한다.
+
+    - 획득 직후 그 연결의 `CONNECTION_ID()` 를 기억하고, 확인마다 `IS_USED_LOCK` 과 지금 연결 ID 를 같은 세션에서 읽는다.
+    - 잃었다고 판정하면(첫 사유를 그대로 유지) 다시 잡지 않고, 그 세션으로 문장을 더 보내지 않으며(해제도 보내지 않는다), 확인을 다시 하지 않는다.
+    - 정상 해제(`RELEASE_LOCK` = 1)를 확인하지 못한 연결은 잠금을 쥐고 있을 수 있으므로 풀에 돌려주지 않고 버린다(invalidate).
+      `pool_pre_ping` 은 풀에서 꺼낼 때만 보는 기능이라, 실행 중인 연결의 복구를 기대하지 않는다.
+    """
+
+    def __init__(self, db, name: str) -> None:
+        self.db, self.name = db, name
+        self.connection = None  # 잠금을 잡은 연결(AsyncConnection)
+        self.owner_id: int | None = None
+        self.lost: str | None = None  # 처음 판정한 유실 사유 — 바뀌지 않는다
+        self.final_lost = False  # 모든 작업 뒤 마지막 확인에서 처음 알았는가
+        self.release: str | None = (
+            None  # 해제 실패 사유(정상이거나 보내지 않았으면 None)
+        )
+        self.discard = False  # 연결을 풀에 돌려주지 않고 버릴 것인가
+
+    async def acquire(self) -> int | None:
+        """`GET_LOCK` 반환값 그대로(1 · 0 · None). 1 이면 같은 연결의 ID 를 기억한다 — 못 읽으면 예외(파기를 시작하지 않는다)."""
+        self.connection = await self.db.connection()
+        self.discard = (
+            True  # 결과를 확인하기 전까지는 잠금을 쥐었을 수 있는 연결로 본다
+        )
+        got = (
+            await self.db.execute(
+                text("SELECT GET_LOCK(:name, 0)"), {"name": self.name}
+            )
+        ).scalar()
+        if got == 0:
+            self.discard = False  # 아무것도 쥐지 않았다 — 연결은 정상
+        if got != 1:
+            return got
+        owner = (await self.db.execute(text("SELECT CONNECTION_ID()"))).scalar()
+        if not isinstance(owner, int) or isinstance(owner, bool):
+            raise CheckFailed("잠금 연결을 확인하지 못했습니다.")
+        self.owner_id = owner
+        return 1
+
+    def _lose(self, reason: str):
+        if self.lost is None:
+            self.lost = reason
+        raise retention.RunLockLost(self.lost)
+
+    async def check(self) -> None:
+        """아직 이 연결이 잠금을 쥐고 있으면 그냥 돌아온다. 아니면 RunLockLost(사유). 잃은 뒤에는 DB 에 묻지 않는다."""
+        if self.lost is not None:
+            raise retention.RunLockLost(self.lost)
+        try:
+            holder, current = (
+                await self.db.execute(
+                    text("SELECT IS_USED_LOCK(:name), CONNECTION_ID()"),
+                    {"name": self.name},
+                )
+            ).one()
+        except Exception:
+            # 확인할 수 없으면 잃은 것으로 본다(fail closed) — 원래 연결이 살아 잠금을 쥐고 있을 수도 있어 연결은 버린다
+            self._lose(retention.LOCK_CONNECTION_LOST)
+        if current != self.owner_id:
+            self._lose(retention.LOCK_CONNECTION_CHANGED)
+        if holder is None:
+            self._lose(retention.LOCK_RELEASED)
+        if holder != self.owner_id:
+            self._lose(retention.LOCK_TAKEN)
+
+    async def final_check(self) -> None:
+        """모든 작업 뒤 해제 전 마지막 확인 — 여기서 처음 잃은 것을 알면 final_lost(작업 결과는 바꾸지 않는다)."""
+        if self.lost is not None:
+            return
+        try:
+            await self.check()
+        except retention.RunLockLost:
+            self.final_lost = True
+
+    async def release_lock(self) -> None:
+        """잃지 않았을 때만 같은 연결에서 해제한다. 1 이 아니면(0 · NULL · 예외) 사유만 남긴다 — 예외를 밖으로 내지 않는다."""
+        if self.lost is not None:
+            return
+        try:
+            got = (
+                await self.db.execute(
+                    text("SELECT RELEASE_LOCK(:name)"), {"name": self.name}
+                )
+            ).scalar()
+        except Exception:
+            self.release = RELEASE_ERROR
+            return
+        if got == 1:
+            self.discard = False  # 정상 해제를 확인했다 — 연결을 풀에 돌려줘도 된다
+        elif got == 0:
+            self.release = RELEASE_NOT_OWNER
+        else:
+            self.release = RELEASE_NOT_HELD
+
+    async def close(self) -> list[str]:
+        """잠금 세션을 닫는다. 버릴 연결은 먼저 invalidate. 실패한 단계 이름만 돌려준다(결과 · 사유를 가리지 않게)."""
+        problems: list[str] = []
+        if self.discard and self.connection is not None:
+            try:
+                await self.connection.invalidate()
+            except Exception:
+                problems.append("lock_connection_invalidate")
+        try:
+            await self.db.close()
+        except Exception:
+            problems.append("lock_session_close")
+        return problems
+
+
+def _lock_lines(lock: _RunLock, finished: bool) -> list[str]:
+    """실행 수준 잠금 줄(작업 줄과 따로). finished: 고른 작업이 모두 OK · SKIPPED 로 끝났는가."""
+    lines = []
+    done = "고른 작업의 처리는 모두 끝났습니다(작업 줄 참고) — 다시 실행할 필요는 없습니다."
+    not_done = "끝나지 않은 작업이 있습니다(작업 줄의 PARTIAL · FAIL · NOT_RUN)."
+    if lock.final_lost:
+        lines.append(
+            f"[LOCK] status=LOST_AFTER_LAST_BATCH reason={lock.lost} — 모든 작업 뒤 확인에서 실행 잠금을 잃은 것을 알았습니다. "
+            "마지막 배치 동안 다른 실행과 겹쳤을 수 있으니 다른 실행이 있었는지 확인하세요. "
+            + (done if finished else not_done)
+        )
+    elif lock.lost:
+        lines.append(
+            f"[LOCK] status=LOST reason={lock.lost} — 실행 잠금을 잃어 남은 배치 · 작업을 하지 않았습니다. "
+            "이미 커밋한 배치는 작업 줄의 건수 그대로입니다."
+        )
+    if lock.release:
+        lines.append(
+            f"[LOCK] status=RELEASE_FAILED reason={lock.release} — 잠금 해제를 확인하지 못했습니다"
+            "(연결은 버렸습니다 — 끊긴 연결의 잠금은 서버가 풉니다). "
+            + (done if finished else not_done)
+        )
+    return lines
+
+
 async def _run(args: argparse.Namespace) -> int:
     from app.core.config import settings
     from app.db import session as session_module
@@ -188,6 +345,12 @@ async def _run(args: argparse.Namespace) -> int:
     app_now = retention.current_time()
     sessions = session_module.AsyncSessionLocal
     mode = "EXECUTE" if args.execute else "DRY-RUN"
+    lock: _RunLock | None = None
+    results: list[retention.TaskResult] | None = None
+    cleanup: list[str] = []
+    unexpected: str | None = (
+        None  # 결과를 받은 뒤 난 예기치 못한 오류(종류 이름) — 결과는 그대로 내고 종료 4
+    )
     try:
         try:
             # 실행 기준 시각 — 여기서 한 번만 정한다
@@ -204,42 +367,86 @@ async def _run(args: argparse.Namespace) -> int:
             print("[DRY-RUN] changed_total=0 (읽기 전용 — 바꾸지 않았습니다)")
             print("파기하려면 --execute --confirm <DB 이름>.")
             return EXIT_OK
-        lock = LOCK_PREFIX + configured_db[: 64 - len(LOCK_PREFIX)]
-        async with sessions() as lock_db:
-            got = (
-                await lock_db.execute(text("SELECT GET_LOCK(:name, 0)"), {"name": lock})
-            ).scalar()
-            if got != 1:
-                print(
-                    "다른 파기 실행이 진행 중입니다(DB 잠금). 아무것도 바꾸지 않았습니다.",
-                    file=sys.stderr,
-                )
-                return EXIT_BUSY
-            try:
-                results = await retention.run_all(
-                    sessions, now, batch_size=args.batch_size, tasks=args.tasks
-                )
-            finally:
-                await lock_db.execute(
-                    text("SELECT RELEASE_LOCK(:name)"), {"name": lock}
-                )
-                await lock_db.rollback()
+        lock = _RunLock(
+            sessions(), LOCK_PREFIX + configured_db[: 64 - len(LOCK_PREFIX)]
+        )
+        try:
+            got = await lock.acquire()
+        except Exception as error:
+            print(
+                f"[LOCK] status=ACQUIRE_FAILED reason={LOCK_ACQUIRE_ERROR} error={type(error).__name__} — "
+                "실행 잠금을 얻지 못했습니다. 아무것도 바꾸지 않았습니다.",
+                file=sys.stderr,
+            )
+            return EXIT_DB_ERROR
+        if got == 0:
+            print(
+                "다른 파기 실행이 진행 중입니다(DB 잠금). 아무것도 바꾸지 않았습니다.",
+                file=sys.stderr,
+            )
+            return EXIT_BUSY
+        if got != 1:
+            # NULL — 다른 실행 때문이 아니라 잠금을 얻다 오류가 났다(D7)
+            print(
+                f"[LOCK] status=ACQUIRE_FAILED reason={LOCK_ACQUIRE_ERROR} — 실행 잠금을 얻지 못했습니다. "
+                "아무것도 바꾸지 않았습니다.",
+                file=sys.stderr,
+            )
+            return EXIT_DB_ERROR
+        results = await retention.run_all(
+            sessions,
+            now,
+            batch_size=args.batch_size,
+            tasks=args.tasks,
+            lock_check=lock.check,
+        )
+        await lock.final_check()
+        await lock.release_lock()
     # 메시지에는 SQL · 값 · 접속 정보가 섞일 수 있어 종류 이름만 낸다
     except Exception as error:
         print(f"[FAIL] DB 오류: {type(error).__name__}", file=sys.stderr)
-        return EXIT_DB_ERROR
+        if results is None:
+            return EXIT_DB_ERROR
+        unexpected = type(error).__name__
     finally:
-        await session_module.engine.dispose()
+        # 정리 실패가 결과 · 유실 사유를 가리지 않게 — 실패한 단계 이름만 모은다
+        if lock is not None:
+            cleanup += await lock.close()
+        try:
+            await session_module.engine.dispose()
+        except Exception:
+            cleanup.append("engine_dispose")
+        for step in cleanup:
+            print(f"[CLEANUP] status=FAILED step={step}", file=sys.stderr)
     for item in results:
         print(_result_line(item))
     for task in retention.TASKS:
         if task not in args.tasks:
             print(f"  task={task} status=NOT_SELECTED changed=0")
     failed = [
-        f"{item.task}({_result_status(item)})" for item in results if item.error_code
+        f"{item.task}({_result_status(item)})"
+        for item in results
+        if _result_status(item) in ("PARTIAL", "FAIL", "NOT_RUN")
     ]
+    for line in _lock_lines(lock, finished=not failed):
+        print(line, file=sys.stderr)
     if failed:
-        print(f"[FAIL] 실패한 작업: {', '.join(failed)}", file=sys.stderr)
+        reason = (
+            "잠금 유실로 중단" if lock.lost and not lock.final_lost else "실패한 작업"
+        )
+        print(f"[FAIL] {reason}: {', '.join(failed)}", file=sys.stderr)
+        return EXIT_DB_ERROR
+    if lock.lost or lock.release:
+        print(
+            "[FAIL] 실행 잠금 문제(위 [LOCK] 줄) — 작업 처리는 끝났습니다.",
+            file=sys.stderr,
+        )
+        return EXIT_DB_ERROR
+    if unexpected:
+        print(
+            "[FAIL] 결과를 받은 뒤 오류가 났습니다(위 종류 이름) — 작업 줄을 확인하세요.",
+            file=sys.stderr,
+        )
         return EXIT_DB_ERROR
     print("[OK] 파기를 마쳤습니다.")
     return EXIT_OK

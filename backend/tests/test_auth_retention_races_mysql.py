@@ -823,8 +823,10 @@ class BatchGate:
         self.lock_owner = None  # 배치 직후 IS_USED_LOCK 을 읽는 함수
         original = retention._run_batch
 
-        async def wrapped(sessions, task, runner, now, batch_size):
-            out = await original(sessions, task, runner, now, batch_size)
+        async def wrapped(sessions, task, runner, now, batch_size, lock_check=None):
+            # STEP 19: CLI 는 lock_check 를 넘긴다(배치 시도마다 잠금 확인) — 그대로 전한다
+            extra = {"lock_check": lock_check} if lock_check is not None else {}
+            out = await original(sessions, task, runner, now, batch_size, **extra)
             name = asyncio.current_task().get_name()
             owner = await self.lock_owner() if self.lock_owner else None
             self.log.append((name, out[1], owner))
@@ -888,14 +890,14 @@ def test_get_lock_second_run_exits_3_and_changes_nothing(
     mysql_run(scenario)
 
 
-def test_get_lock_connection_loss_lets_a_second_run_overlap(
+def test_get_lock_connection_loss_stops_the_run_before_any_overlap(
     monkeypatch,
     cli_on_test_db,  # noqa: F811 — 위에서 가져온 fixture
     capsys,
 ):
-    """잠금 연결 유실: A 가 배치 1 을 마친 뒤 멈춘 동안 시험이 A 의 잠금 연결(시험 계정 자기 연결)만 KILL 한다.
-    잠금이 풀리고 B 가 잡는다. A 는 이를 모른 채 남은 배치를 계속한다(실제 동시 실행). 조건 재확인으로 잘못 지운 행은 없다.
-    기록: 각 실행의 종료 코드 · 배치 · 처리 건수 · 그때 잠금 주인 · 출력."""
+    """잠금 연결 유실: A 가 배치 1 을 마친 뒤 멈춘 동안 시험이 A 의 잠금 연결(시험 계정 자기 연결)만 KILL 한다. 잠금이 풀리고 B 가 잡는다.
+    STEP 19 전에는 A 가 이를 모른 채 B 보유 중에 배치 5개를 더 했다(종료 4 · 결과 줄 없음). 이제 A 는 다음 배치 시도 전 확인에서 잃은 것을 알고
+    멈춘다 — B 보유 중 A 의 배치 0 · A 의 커밋 1건 보존 · 종료 4 · [LOCK] LOST · 결과 줄 출력. B 가 남은 대상을 끝낸다. 잘못 지운 행 없음."""
     gate = BatchGate(monkeypatch)
 
     async def scenario(sessions):
@@ -974,6 +976,15 @@ def test_get_lock_connection_loss_lets_a_second_run_overlap(
         assert released and b_holder not in (None, holder)
         assert remaining == kept  # 잘못 지운 행 없음 · 대상은 모두 지워졌다
         assert sum(p for p, _ in a_batches + b_batches) == len(doomed)  # 중복 집계 없음
+        # STEP 19: A 는 잃은 뒤 배치를 하나도 하지 않았다(B 보유 중 겹침 0) · 커밋한 1건은 결과 줄에 남는다
+        assert a_batches == [(1, holder)] and overlap == []
+        assert code_a == cli.EXIT_DB_ERROR and code_b == cli.EXIT_OK
+        reason = retention.LOCK_CONNECTION_LOST
+        assert (
+            f"  task={LOGIN_TASK} status=PARTIAL targets=6 processed=1 batches=1 "
+            f"error=RunLockLost reason={reason}" in out.out
+        )
+        assert f"[LOCK] status=LOST reason={reason}" in out.err
 
     mysql_run(scenario)
 

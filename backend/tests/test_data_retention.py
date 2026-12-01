@@ -183,8 +183,24 @@ class _Row:
         return self.values[0]
 
 
+LOCK_OWNER = 4242  # 가짜 잠금 연결 ID(출력에 나오면 안 된다)
+
+
+class _FakeLockConnection:
+    def __init__(self, lock_state):
+        self.lock_state = lock_state
+
+    async def invalidate(self):
+        self.lock_state.setdefault("events", []).append("invalidate")
+        if isinstance(self.lock_state.get("invalidate_error"), Exception):
+            raise self.lock_state["invalidate_error"]
+
+
 class _IdentitySession:
-    """`SELECT DATABASE(), UTC_TIMESTAMP(6)` 와 실행 잠금(GET_LOCK · RELEASE_LOCK)에만 답하는 가짜 세션."""
+    """`SELECT DATABASE(), UTC_TIMESTAMP(6)` 와 실행 잠금(GET_LOCK · CONNECTION_ID · IS_USED_LOCK · RELEASE_LOCK)에만 답하는 가짜 세션.
+
+    lock_state: get(GET_LOCK 반환) · release(RELEASE_LOCK 반환 — 예외면 던진다) · checks(확인마다 돌려줄 (보유자, 지금 연결) 또는 예외 목록 —
+    다 쓰면 보유 중) · owner(CONNECTION_ID 반환 또는 예외) · log(get/release 기록) · events(check · invalidate · close 기록)."""
 
     def __init__(self, database, server_now, lock_state=None):
         self.database, self.server_now = database, server_now
@@ -198,17 +214,43 @@ class _IdentitySession:
     async def __aexit__(self, *exc):
         return False
 
+    async def connection(self):
+        return _FakeLockConnection(self.lock_state)
+
+    def _answer(self, key, default):
+        value = self.lock_state.get(key, default)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
     async def execute(self, statement, params=None):
         sql = str(statement)
+        state = self.lock_state
+        if "IS_USED_LOCK" in sql:
+            state.setdefault("events", []).append("check")
+            queued = state.setdefault("checks", [])
+            answer = queued.pop(0) if queued else (LOCK_OWNER, LOCK_OWNER)
+            if isinstance(answer, Exception):
+                raise answer
+            return _Row(answer)
+        if "CONNECTION_ID()" in sql:
+            return _Row((self._answer("owner", LOCK_OWNER),))
         if "GET_LOCK" in sql or "RELEASE_LOCK" in sql:
             kind = "get" if "GET_LOCK" in sql else "release"
-            self.lock_state["log"].append((kind, params["name"]))
-            return _Row((self.lock_state["get"] if kind == "get" else 1,))
+            state["log"].append((kind, params["name"]))
+            if kind == "get":
+                return _Row((self._answer("get", 1),))
+            return _Row((self._answer("release", 1),))
         assert "SELECT DATABASE(), UTC_TIMESTAMP(6)" in sql
         return _Row((self.database, self.server_now))
 
     async def rollback(self):
         pass
+
+    async def close(self):
+        self.lock_state.setdefault("events", []).append("close")
+        if isinstance(self.lock_state.get("close_error"), Exception):
+            raise self.lock_state["close_error"]
 
 
 class _FailingSession(_IdentitySession):
@@ -255,9 +297,10 @@ def harness(monkeypatch):
             ),
         ]
 
-    async def fake_run_all(sessions_arg, now, *, batch_size, tasks):
+    async def fake_run_all(sessions_arg, now, *, batch_size, tasks, lock_check=None):
         calls["run_all"].append((now, batch_size))
         calls["tasks"].append(tasks)
+        calls.setdefault("lock_check", []).append(lock_check)
         return state["results"] or [
             retention.TaskResult(retention.TASK_INQUIRY_IP, 3, 3, 1),
             retention.TaskResult(retention.TASK_AUDIT_LOG_PURGE, 0, 0, 0),
@@ -553,13 +596,27 @@ def test_execute_takes_and_releases_the_db_lock(harness):
     assert len(lock) <= 64
 
 
-@pytest.mark.parametrize("answer", [0, None])  # 다른 실행이 잡고 있음 · 잠금 오류
-def test_busy_lock_stops_execution_without_changes(harness, answer, capsys):
+def test_busy_lock_stops_execution_without_changes(harness, capsys):
+    """GET_LOCK = 0 — 다른 실행이 잡고 있다: 종료 코드 3 · 아무것도 바꾸지 않음 · 연결은 정상 반납."""
     calls, state = harness
-    state["lock"]["get"] = answer
+    state["lock"]["get"] = 0
     assert cli.main(["--execute", "--confirm", settings.db_name]) == cli.EXIT_BUSY
     assert calls["run_all"] == []
     assert "다른 파기 실행이 진행 중" in capsys.readouterr().err
+    assert "invalidate" not in state["lock"].get("events", [])
+
+
+def test_lock_acquire_error_is_exit_4_not_busy(harness, capsys):
+    """GET_LOCK = NULL — 다른 실행 때문이 아니라 획득 오류(PM 승인 D7, 예전 종료 코드 3): 종료 코드 4 · ACQUIRE_FAILED ·
+    아무것도 바꾸지 않음 · 잠금을 쥐었는지 확신할 수 없는 연결은 버린다."""
+    calls, state = harness
+    state["lock"]["get"] = None
+    assert cli.main(["--execute", "--confirm", settings.db_name]) == cli.EXIT_DB_ERROR
+    err = capsys.readouterr().err
+    assert calls["run_all"] == []
+    assert "[LOCK] status=ACQUIRE_FAILED reason=lock_acquire_error" in err
+    assert "다른 파기 실행이 진행 중" not in err
+    assert state["lock"]["events"] == ["invalidate", "close"]
 
 
 def test_dry_run_does_not_take_the_lock(harness):

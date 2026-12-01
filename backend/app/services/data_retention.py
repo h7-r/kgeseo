@@ -35,6 +35,11 @@ HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdr
 `AUTH_BATCH_ATTEMPTS` 번까지 한다(되돌린 배치는 남긴 것이 없어 두 번 세지 않는다). 다른 오류 · 마지막 실패는 그대로 실패로 보고한다.
 기존 3종은 다시 하지 않는다(동작 그대로).
 
+[실행 잠금 확인 · STEP 19] 실행 잠금(CLI 의 GET_LOCK)은 이 모듈이 모른다. CLI 가 넘기는 `lock_check`(비동기 · 인자 없음)를 각 작업 시작 전과
+배치 시도마다(1205 · 1213 재시도 포함) 트랜잭션을 열기 전에 부른다. 잠금을 잃었으면 `RunLockLost` — 그 뒤 배치 · 작업은 시작하지 않고, 이미 커밋한
+건수는 그대로 돌려준다. 확인은 재시도 대상이 아니다(DB 오류를 잡는 `try` 밖에서 부른다). `lock_check` 를 넘기지 않으면 예전과 같다.
+배치 시작 전 확인이라 확인 직후 잠금을 잃으면 그 배치 하나는 끝까지 간다(받아들인 위험, 운영 문서 §7).
+
 [계획] 대상 건수는 읽기 전용 트랜잭션 하나로 센다. dry-run 은 작업 전부(고르지 않은 작업도 `NOT_SELECTED` 로 건수 표시)를,
 execute 는 고른 작업만 센다 — 운영 스케줄이 고른 작업 밖의 표는 조회조차 하지 않는다.
 
@@ -43,6 +48,7 @@ execute 는 고른 작업만 센다 — 운영 스케줄이 고른 작업 밖의
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -88,6 +94,32 @@ AUTH_BATCH_ATTEMPTS = 3
 RETRYABLE_MYSQL_ERRORS = frozenset({1205, 1213})
 
 SKIP_BEFORE_PURGE_AT = "before_purge_at"
+
+# 실행 잠금 유실 사유(출력용 고정 코드 — 값 · 메시지 · 연결 ID 는 싣지 않는다)
+LOCK_CONNECTION_LOST = "lock_connection_lost"
+LOCK_CONNECTION_CHANGED = "lock_connection_changed"
+LOCK_RELEASED = "lock_released"
+LOCK_TAKEN = "lock_taken"
+LOCK_LOST_REASONS = (
+    LOCK_CONNECTION_LOST,
+    LOCK_CONNECTION_CHANGED,
+    LOCK_RELEASED,
+    LOCK_TAKEN,
+)
+
+
+class RunLockLost(Exception):
+    """실행 잠금을 잃었다 — 이 실행의 남은 배치 · 작업을 하지 않는다. reason 은 `LOCK_LOST_REASONS` 중 하나."""
+
+    def __init__(self, reason: str) -> None:
+        if reason not in LOCK_LOST_REASONS:
+            raise ValueError("unknown lock-lost reason")
+        super().__init__(reason)
+        self.reason = reason
+
+
+# 보유 중이면 그냥 돌아오고, 잃었으면 RunLockLost. 서비스는 잠금 SQL · 연결을 모른다(CLI 가 만든다)
+LockCheck = Callable[[], Awaitable[None]]
 
 
 def current_time() -> datetime:
@@ -193,6 +225,8 @@ class TaskResult:
     replies_deleted: int = 0
     # 실패하면 오류 종류 이름만(메시지 · SQL · 값은 싣지 않는다). 실패 전 배치의 처리는 이미 확정됐다.
     error_code: str | None = None
+    # 실행 잠금을 잃어 이 작업이 멈췄거나(error_code="RunLockLost") 시작하지 못했으면(error_code=None) 사유 코드
+    lock_lost: str | None = None
 
 
 def check_batch_size(batch_size: int) -> None:
@@ -371,10 +405,16 @@ async def _run_batch(
     runner,
     now: datetime,
     batch_size: int,
+    lock_check: LockCheck | None = None,
 ) -> tuple[int, int, int]:
-    """배치 하나 = 트랜잭션 하나(커밋까지 마친 뒤에 돌려준다). 신규 인증 3종만 1205 · 1213 이면 새 트랜잭션에서 다시 한다."""
+    """배치 하나 = 트랜잭션 하나(커밋까지 마친 뒤에 돌려준다). 신규 인증 3종만 1205 · 1213 이면 새 트랜잭션에서 다시 한다.
+
+    시도마다(재시도 포함) 트랜잭션을 열기 전에 실행 잠금을 확인한다 — DB 오류를 잡는 `try` 밖이라 확인 실패(`RunLockLost`)는
+    재시도하지 않고 그대로 올라간다."""
     attempts = AUTH_BATCH_ATTEMPTS if task in AUTH_TASKS else 1
     for attempt in range(1, attempts + 1):
+        if lock_check is not None:
+            await lock_check()
         try:
             async with sessions() as db, db.begin():
                 return await runner(db, now, batch_size)
@@ -400,7 +440,10 @@ async def run_task(
     *,
     targets: int | None = None,
     batch_size: int = DEFAULT_BATCH_SIZE,
+    lock_check: LockCheck | None = None,
 ) -> TaskResult:
+    """작업 하나. 일반 DB 오류면 그때까지 커밋한 건수와 오류 종류를 돌려준다(다음 작업은 run_all 이 계속한다).
+    실행 잠금을 잃으면 커밋한 건수 그대로 `error_code="RunLockLost"` · `lock_lost=<사유>` 를 돌려준다(남은 배치는 하지 않는다)."""
     check_batch_size(batch_size)
     if task == TASK_INQUIRY_PURGE and not purge_is_due(now):
         return TaskResult(task, targets, skipped=SKIP_BEFORE_PURGE_AT)
@@ -409,8 +452,10 @@ async def run_task(
     try:
         while True:
             # 커밋까지 끝난 배치만 센다(되돌린 배치는 건수에 넣지 않는다)
+            # lock_check 를 넘길 때만 인자로 준다 — 넘기지 않는 기존 호출(시험의 대역 포함)은 예전 그대로
+            extra = {"lock_check": lock_check} if lock_check is not None else {}
             picked, changed, deleted_replies = await _run_batch(
-                sessions, task, runner, now, batch_size
+                sessions, task, runner, now, batch_size, **extra
             )
             if not picked:
                 break
@@ -419,6 +464,24 @@ async def run_task(
             replies += deleted_replies
             if picked < batch_size:
                 break
+    except RunLockLost as lost:
+        logger.error(
+            "retention task stopped: task=%s processed=%d batches=%d lock_lost=%s",
+            task,
+            processed,
+            batches,
+            lost.reason,
+        )
+        return TaskResult(
+            task,
+            targets,
+            processed,
+            batches,
+            None,
+            replies,
+            type(lost).__name__,
+            lock_lost=lost.reason,
+        )
     except SQLAlchemyError as error:
         code = type(error).__name__
         logger.error(
@@ -449,12 +512,17 @@ async def run_all(
     *,
     batch_size: int = DEFAULT_BATCH_SIZE,
     tasks=TASKS,
+    lock_check: LockCheck | None = None,
 ) -> list[TaskResult]:
     """고른 작업(기본 전부)을 차례로 한다. 한 작업이 실패해도 다음 작업은 한다(결과에 실패가 남는다).
 
     고르지 않은 작업은 결과에 없다 — 운영 스케줄은 검토한 작업만 이름으로 고정해 부른다(후속 PR 의 새 작업이
     배포만으로 자동 실행되지 않게). 대상 건수도 고른 작업만 센다(고르지 않은 표는 조회하지 않는다). 그 계획 단계가
     실패하면 고른 작업 전부가 실패다(작업별 격리 없음 — 기존 계약).
+
+    `lock_check` 를 넘기면 각 작업 시작 전과 배치 시도마다 실행 잠금을 확인한다. 잠금을 잃으면 그 작업은 커밋한 건수까지로 멈추고,
+    남은 고른 작업은 실행하지 않는다 — `TaskResult(task, targets, lock_lost=<사유>)`(processed 0 · error_code 없음 = 시작 안 함).
+    일반 DB 오류로 끝난 작업 뒤에는 지금처럼 다음 작업을 한다.
     """
     check_batch_size(batch_size)
     chosen = check_tasks(tasks)
@@ -465,9 +533,22 @@ async def run_all(
         code = type(error).__name__
         logger.error("retention planning failed: error=%s", code)
         return [TaskResult(task, None, error_code=code) for task in chosen]
-    return [
-        await run_task(
-            sessions, task, now, targets=plans[task].targets, batch_size=batch_size
+    results: list[TaskResult] = []
+    lost: str | None = None
+    for task in chosen:
+        targets = plans[task].targets
+        if lost is None and lock_check is not None:
+            try:
+                await lock_check()  # 작업 시작 전 — 계획 뒤 첫 작업 전에도 여기서 본다
+            except RunLockLost as error:
+                lost = error.reason
+        if lost is not None:
+            results.append(TaskResult(task, targets, lock_lost=lost))
+            continue
+        extra = {"lock_check": lock_check} if lock_check is not None else {}
+        result = await run_task(
+            sessions, task, now, targets=targets, batch_size=batch_size, **extra
         )
-        for task in chosen
-    ]
+        results.append(result)
+        lost = result.lock_lost
+    return results
