@@ -14,7 +14,7 @@ import { apiUrl } from "@/config/env";
 import { ROUTES, isAdminRoute } from "@/navigation/routes";
 import { hasServerEnded, resetServicePhase, setServerPhase, useServicePhaseState } from "@/services/servicePhase";
 
-import { phaseFromStatus, SERVICE_PERIOD, type ServicePhase } from "../../../shared/servicePeriod";
+import { phaseFromStatus, SERVICE_ENDED_TEXT, SERVICE_PERIOD, type ServicePhase } from "../../../shared/servicePeriod";
 
 export interface MaintenanceState {
   on: boolean;
@@ -66,6 +66,14 @@ const askServer = () => void readSiteStatus();
 /** 시험운영 단계를 구독한다(처음 그릴 때 서버에 묻고, 답 · 410 을 받으면 다시 그린다) */
 export function useServicePhase(): ServicePhase {
   return useServicePhaseState(askServer);
+}
+
+/**
+ * 본문 「게임 시작」 단추 글자. 종료 뒤엔 「종료 안내 보기」(미르 12/1) — 숨기면 섹션마다 빈자리가 생겨 글자만 바꾼다.
+ * 누르면 START_GAME 이 이미 종료 안내로 보낸다.
+ */
+export function useStartLabel(label: string): string {
+  return useServicePhase() === "ended" ? SERVICE_ENDED_TEXT.more : label;
 }
 
 /** 시험운영이 끝나면 닫는 화면 — 가입 · 로그인 · 비밀번호 찾기 · 마이페이지 · 게임 시작(서버도 410 으로 닫는다) */

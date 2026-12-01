@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { glossStyle } from "@/components/form/formStyles";
 import { FONT } from "@/lib/style";
 import { ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useStartLabel } from "@/services/siteStatus";
 import { signOut, type SessionUser } from "@/services/session";
 import { COLOR } from "@/styles/tokens";
 
@@ -101,7 +102,7 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
         >
           <div style={glossStyle} />
           <span className="button__label" style={{ position: "relative", ...primaryLabelStyle }}>
-            모험 시작하기
+            {useStartLabel("모험 시작하기")}
           </span>
         </button>
 

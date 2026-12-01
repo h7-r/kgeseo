@@ -22,6 +22,7 @@ import { useScrollToSection } from "@/layout/headerScroll";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { fillImageStyle, FONT, glowImageStyle, gradientText, place } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
 import { COLOR, GRADIENT, SHADOW } from "@/styles/tokens";
 
@@ -185,7 +186,7 @@ export default function RegionSelect() {
             <span className="button__label">모든 지역 보기</span>
           </button>
           <button type="button" className="button" style={filledButtonStyle} onClick={() => navigate(START_GAME)}>
-            <span className="button__label">지금 탐험하기</span>
+            <span className="button__label">{useStartLabel("지금 탐험하기")}</span>
           </button>
         </div>
 

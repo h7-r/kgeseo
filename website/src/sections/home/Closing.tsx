@@ -9,6 +9,7 @@ import { revealClass, useReveal } from "@/hooks/motion";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { fillImageStyle, FONT, glowImageStyle, gradientText } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
 import { COLOR, GRADIENT, badgePillStyle } from "@/styles/tokens";
 
@@ -106,7 +107,7 @@ export default function Closing() {
               style={startButtonStyle}
               onClick={() => navigate(START_GAME)}
             >
-              <span className="button__label">지금 시작하기</span>
+              <span className="button__label">{useStartLabel("지금 시작하기")}</span>
             </button>
           </div>
           <RotatingText

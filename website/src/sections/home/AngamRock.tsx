@@ -7,6 +7,7 @@ import { usePinnedReveal } from "@/hooks/motion";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { FONT, gradientText, place } from "@/lib/style";
 import { ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
+import { useServicePhase, useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
 import { COLOR, GRADIENT, surfaceFillStyle } from "@/styles/tokens";
 
@@ -34,6 +35,9 @@ const MISSION_SPECS: readonly MissionSpec[] = [
 /** SECRET OF ANGAM — 왼쪽은 링에 담긴 나주 사건 필름, 오른쪽은 미션 설명. 가운데 온 뒤 잠깐 멈춘다. 뒤로는 홈 배경 장면이 앙암바위 앞에 닿아 있다. */
 export default function AngamRock() {
   const navigate = useSiteNavigate();
+  const startLabel = useStartLabel("미션 시작하기");
+  // 종료 뒤엔 안내로 가는 단추라 재생 표시를 뗀다
+  const isServiceEnded = useServicePhase() === "ended";
   // 멈춰 있는 동안 오른쪽 글 덩이(.u-pin-reveal)들이 차례로 드러난다.
   const revealRef = usePinnedReveal({
     pinLength: ANGAM_PIN_LENGTH,
@@ -227,15 +231,17 @@ export default function AngamRock() {
                 whiteSpace: "nowrap",
               }}
             >
-              미션 시작하기
+              {startLabel}
             </span>
-            <img
-              loading="lazy"
-              decoding="async"
-              src={playIcon}
-              alt=""
-              style={{ width: "16px", height: "16px", display: "block" }}
-            />
+            {!isServiceEnded && (
+              <img
+                loading="lazy"
+                decoding="async"
+                src={playIcon}
+                alt=""
+                style={{ width: "16px", height: "16px", display: "block" }}
+              />
+            )}
           </button>
           <button type="button" className="button" style={previewButtonStyle} onClick={() => navigate(ROUTES.media)}>
             <span className="button__label">미리보기</span>
