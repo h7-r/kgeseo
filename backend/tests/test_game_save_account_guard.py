@@ -5,6 +5,8 @@
 이 값은 인증이 아니다 — 쓰는 대상은 늘 쿠키의 회원이고, 값은 거절에만 쓴다. 실제 DB 동작은 `test_game_save_account_guard_mysql.py`.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.main import app
@@ -64,6 +66,8 @@ def test_without_account_id_old_clients_save_as_before(client, db_session):
 
 
 def test_revision_conflict_is_unchanged_for_the_same_account(client, db_session):
+    # 조건부 UPDATE 가 맞는 행 없음 → 0 행(INT-002 12/01 — 대역 결과만 더함, 단언은 그대로)
+    db_session.execute_result = SimpleNamespace(rowcount=0)
     response = client.put(
         URL, json=body(revision=3, account_id=USER_B), headers=SAME_ORIGIN
     )
