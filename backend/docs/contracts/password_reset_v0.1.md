@@ -70,12 +70,39 @@
 |---|---|---|
 | `key_hash` | CHAR(64) PK | `sha256("password-reset-verify:" + 정규화한 이메일)` — 원문 없음 |
 | `failed_count` | INT NOT NULL | 창 안의 틀린 수. ②를 받으면 행부터 만든다(0) — 첫 동시 실패의 교착을 막는다 |
-| `window_started_at` | DATETIME(6) NOT NULL · 색인 | 집계 창(1일) 시작. 창이 지나 다시 틀리면 0 부터 |
+| `window_started_at` | DATETIME(6) NOT NULL · 색인 | 집계 창(1일) 시작 = 그 창의 **첫 확인 시도**(실패가 아니라 ②를 받은 때 — 아래 「창 정책」) |
 | `locked_until` | DATETIME(6) NULL | 20번째 실패 때 `window_started_at + 1일`. 그 전까지 맞는 코드도 429 |
 
-- 파기(세진 후속 PR): `password_reset_codes` 는 `created_at <= now - 1일`, `password_reset_verify_throttles` 는
-  `window_started_at < now - 1일 AND (locked_until IS NULL OR locked_until < now)`(정확히 1일인 순간은 아직 집계 중이라 `<`).
+- 파기(STEP 18 구현 · 11/30 PM 확정 · 운영 반영 전 — `docs/data_retention_operations.md` §9): `password_reset_code_purge` 는
+  `created_at <= now - 1일`(사용 · 만료 무관 — API 가 만료 시각을 고친 옛 행도), `password_reset_verify_throttle_purge` 는
+  `window_started_at <= now - 1일 AND (locked_until IS NULL OR locked_until <= now)` — ②의 초기 UPSERT 가 새 창으로 되돌리는 조건과 같다
+  (PM 11/30 통일: 정확히 1일 · 잠금 끝 = now 포함. 파기가 지우는 행은 ② 도 새 창으로 되돌리는 행이라 어느 쪽이 먼저든 새 창 · 실패 1로 같다).
 - 탈퇴하면 그 이메일의 행을 지운다. 탈퇴 **뒤에** 들어온 ②는 「없는 이메일」로 새 행을 남긴다(설계대로, 위 파기 기준으로 지워진다).
+- ②의 확인 실패 행 확보(STEP 18 보완, PM 승인 11/30 · UPSERT 는 PM · 해랑 최종 합의 11/30): 행을 UPSERT 로 확보 · 커밋한 뒤 회원 행 → 그 행을 잠근다.
+  UPSERT 는 없는 행을 `failed_count=0` · 새 창으로 만들고, 있는 행은 `window_started_at <= now - 1일 AND (locked_until IS NULL OR locked_until <= now)`
+  일 때만 `failed_count=0` · `locked_until=NULL` · `window_started_at=now` 로 되돌린다(아니면 세 값 그대로 — 걸린 잠금은 창이 오래됐어도 풀지 않는다).
+  MySQL 대입 순서는 failed_count → locked_until → window_started_at(조건이 보는 열을 뒤에). 되돌린 행은 같은 기준 시각의 정기 파기 대상이 아니다.
+- **창 정책(PM · 해랑 최종 합의 11/30)** — 고정 창(1일)이다. 「아무 24시간 구간에서도 실패가 20번을 넘지 않는다」는 뜻은 아니다
+  (한 창의 끝 무렵 19번 · 다음 창의 처음 19번이 이어질 수 있다).
+  - 창은 첫 실패가 아니라 **그 창의 첫 확인 시도**(②를 받은 때)에 시작한다 — 행이 없거나 창이 끝난 행이면 초기 UPSERT 가 `window_started_at = now` 로 연다.
+  - 끝난 창(`window_started_at <= now - 1일` · 잠금 없거나 끝남)은 그 확인의 **성공 · 실패와 관계없이** 새 창(실패 0)으로 되돌린다. 정확히 24시간이면
+    새 창이다(예전에는 `now - 창 > 1일` 일 때만 바꿔 정확히 24시간이면 같은 창에서 계속 셌다). 성공 때 새 창이 열리면 그 뒤 첫 실패는 성공 시각에 연
+    창에서 센다(예전에는 첫 실패 시각에 새 창을 열었다).
+  - 활성 창 안에서는 성공해도 실패 수를 지우지 않는다(행을 바꾸지 않는다).
+  - 창당 실패 한도는 20번이다. **20번째 실패에서** 잠긴다 — 잠금 끝 = 그 창 시작 + 1일(19번째까지는 401, 20번째는 429). Retry-After 는 남은 시간을
+    초로 올림(1 이상).
+  - 진행 중인 잠금(`locked_until > now`)은 창이 오래됐어도 UPSERT · 실패 집계 · 정기 파기 어느 쪽도 풀거나 줄이지 않는다. 잠긴 동안은 맞는 코드도
+    429 이고 실패도 세지 않는다.
+  - 같은 정책을 세 곳이 쓴다: 초기 UPSERT(SQL `verify_window_expired`) · 실패 집계의 방어용 초기화(Python `_window_ended_and_unlocked`, 해랑 리뷰 11/30 —
+    같은 `now` 의 UPSERT 가 먼저 되돌리므로 지금 흐름에서는 닿지 않고, 닿으면 경고 `password_reset_verify_window_reset_after_upsert`) · 정기 파기
+    (`password_reset_verify_throttle_purge`). 세 판정이 경계값마다 같은지는 시험이 본다. 기준 시각은 요청마다 함수 시작 때 한 번 정한 `now` 하나다.
+- 그 사이 행이 사라지는 경우 — 탈퇴(조건 없이 지운다), 또는 시간이 지나 정기 파기 대상이 된 행(② 의 `now` 에서는 창이 안 끝났지만 파기의 자기 기준
+  시각에서는 끝난 행 — 실제 파기로 지워진다). 그러면 그 트랜잭션에서는 INSERT 하지 않고 되돌린 뒤 확보부터 다시 한다(최대 `VERIFY_ROW_ATTEMPTS` = 3번 · 회원 행 잠금과
+  탈퇴 여부도 다시). 잠그는 순서(회원 행 → 확인 실패 행 → 코드 행) · 기준 시각(함수 시작 때 하나) · 실패 집계 · 증표 발급은 그대로이고 다시
+  하지 않는다. 세 번 다 지워지면 되돌린 뒤 `ResetVerifyRowUnavailableError` — API 는 처리하지 않아 기존 내부 오류(500)다(실패 · 증표는 쓰지
+  않았다. 확보 단계의 UPSERT 는 따로 커밋되므로 그 초기 행은 생겼다가 지워질 수 있다). 이때 운영 확인용 경고 한 줄
+  `password_reset_verify_row_unavailable attempts=3` 을 남긴다(이메일 · IP · 코드 · 증표 · 키 해시 없음 — 새 API 오류 계약은 없다, PM 최종 승인). 고치기 전에는 가입되지 않은 이메일의 동시
+  확인 2개가 교착(1213 → 500)했다(세진 11/30 격리 MySQL 재현).
 
 ## 6. 메일 설정(운영 배포 때)
 

@@ -36,6 +36,7 @@ from app.services import (
     password_reset,
     user_session,
 )
+from app.services import data_retention as retention
 from app.services.local_auth import utc_now
 from app.services.request_rate_limit import (
     SlidingWindowLimiter,
@@ -791,5 +792,442 @@ def test_migration_downgrade_then_upgrade():
             tables = (await connection.execute(text("SHOW TABLES"))).scalars().all()
             assert "password_reset_codes" in tables
             assert "password_reset_verify_throttles" in tables
+
+    mysql_run(scenario)
+
+
+# ---------------------------------------------------------------- 확인 실패 행이 확인 도중 사라질 때(정기 파기 · 탈퇴, STEP 18)
+#
+# ② 는 확인 실패 행을 UPSERT 로 먼저 확보해 커밋한 뒤 회원 행 → 그 행을 잠근다(PM · 해랑 11/30 — 예전엔 INSERT IGNORE). UPSERT 는 창이
+# 끝난 행을 새 창으로 되돌리므로 그 뒤 실제 정기 파기 조건으로는 지워지지 않는다. 그 사이 탈퇴처럼 조건 없이 지우면 잠금 읽기가 빈손이 된다.
+# 회원 조회를 감싸 「초기 UPSERT 커밋 직후」에 삭제를 끼워 넣어 그 순간을 만든다. 시험 전용 강제 삭제(force_delete_verify_row)는 정기 파기가 아니다.
+# 수정 뒤에는 다시 확보하는 흐름이 생기므로, 두 요청을 맞추는 장치는 상대가 오지 않으면 SOFT_WAIT 뒤 혼자 지나간다(멈추지 않는다).
+
+RACE_CODE = "246810"
+RACE_LIMIT = 30.0  # 초 — 동시성 시험 하나의 전체 제한 시간
+SOFT_WAIT = 2.0  # 초
+
+
+class SoftBarrier:
+    """n 개가 모두 오면 함께 지나간다. 다 오지 않으면 SOFT_WAIT 뒤 혼자 지나간다 — 만났는지는 met 에 남긴다."""
+
+    def __init__(self, n: int) -> None:
+        self.n, self.arrived, self.met = n, 0, False
+        self.event = asyncio.Event()
+
+    async def wait(self) -> None:
+        self.arrived += 1
+        if self.arrived >= self.n:
+            self.met = True
+            self.event.set()
+        try:
+            await asyncio.wait_for(self.event.wait(), SOFT_WAIT)
+        except TimeoutError:
+            pass
+
+
+async def seed_verify_member(
+    sessions, email: str, *, password_hash: str
+) -> tuple[str, str]:
+    """비밀번호 회원 하나와 살아 있는 코드(RACE_CODE) 하나. (회원 id, 코드 행 id)."""
+    now = utc_now()
+    user_id, row_id = str(uuid4()), str(uuid4())
+    async with sessions() as db, db.begin():
+        db.add(
+            AppUser(
+                id=user_id,
+                email=email,
+                nickname=f"경합{uuid4().hex[:6]}",
+                role="user",
+                is_test=False,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await db.flush()
+        db.add(
+            AuthIdentity(
+                id=str(uuid4()),
+                app_user_id=user_id,
+                provider="local",
+                provider_subject=email,
+                password_hash=password_hash,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        db.add(
+            PasswordResetCode(
+                id=row_id,
+                app_user_id=user_id,
+                code_hash=password_reset._code_hash(row_id, RACE_CODE),
+                failed_attempts=0,
+                created_at=now,
+                expires_at=now + password_reset.CODE_LIFETIME,
+            )
+        )
+    return user_id, row_id
+
+
+async def seed_expired_verify_row(sessions, email: str, failed: int = 3) -> None:
+    """창이 끝난(2일 전) 확인 실패 행 — 정기 파기 대상."""
+    async with sessions() as db, db.begin():
+        db.add(
+            PasswordResetVerifyThrottle(
+                key_hash=password_reset.verify_throttle_key(email),
+                failed_count=failed,
+                window_started_at=utc_now() - timedelta(days=2),
+                locked_until=None,
+            )
+        )
+
+
+async def verify_row(sessions, email: str):
+    async with sessions() as db:
+        return (
+            await db.execute(
+                select(
+                    PasswordResetVerifyThrottle.failed_count,
+                    PasswordResetVerifyThrottle.window_started_at,
+                ).where(
+                    PasswordResetVerifyThrottle.key_hash
+                    == password_reset.verify_throttle_key(email)
+                )
+            )
+        ).one_or_none()
+
+
+async def code_state(sessions, row_id: str):
+    async with sessions() as db:
+        return (
+            await db.execute(
+                select(
+                    PasswordResetCode.failed_attempts,
+                    PasswordResetCode.token_hash.is_not(None),
+                ).where(PasswordResetCode.id == row_id)
+            )
+        ).one_or_none()
+
+
+async def purge_verify_row(sessions, email: str, *, force: bool = False) -> int:
+    """정기 파기와 같은 조건(키 하나로 좁혀)으로 지운다. force 면 조건 없이(탈퇴처럼) 지운다 — 시험 전용."""
+    key = PasswordResetVerifyThrottle.key_hash == password_reset.verify_throttle_key(
+        email
+    )
+    condition = (
+        key
+        if force
+        else (key & retention.password_reset_verify_throttle_purge_condition(utc_now()))
+    )
+    async with sessions() as db, db.begin():
+        return (
+            await db.execute(delete(PasswordResetVerifyThrottle).where(condition))
+        ).rowcount
+
+
+async def force_delete_verify_row(sessions, email: str) -> int:
+    """시험 전용 강제 DELETE(정기 파기 아님 — 탈퇴처럼 조건 없이). 그 이메일의 해시 키 한 행에만. 지운 행 수."""
+    return await purge_verify_row(sessions, email, force=True)
+
+
+async def real_purge_then_force_delete(sessions, email: str) -> int:
+    """초기 UPSERT 커밋 직후: 실제 파기 조건으로는 0 건임을 확인한 뒤(새 창) 강제 DELETE 로 행을 없앤다."""
+    assert (
+        await purge_verify_row(sessions, email) == 0
+    )  # 실제 정기 파기 조건 — UPSERT 가 새 창으로 되돌렸다
+    return await force_delete_verify_row(sessions, email)
+
+
+def hook_member_lookup(monkeypatch, action):
+    """② 의 회원 조회(초기 UPSERT 커밋 직후) 앞에 action(요청별 호출 차례)을 끼운다. 요청별 호출 수를 돌려준다."""
+    original = password_reset._member_with_local_password
+    calls: dict[object, int] = {}
+
+    async def wrapped(db, email):
+        task = asyncio.current_task()
+        calls[task] = calls.get(task, 0) + 1
+        await action(calls[task])
+        return await original(db, email)
+
+    monkeypatch.setattr(password_reset, "_member_with_local_password", wrapped)
+    return calls
+
+
+async def verify_outcome(sessions, email: str, code: str):
+    """토큰 원문 · 오류 객체 중 하나(삼키지 않고 돌려준다 — 500 이 될 오류도 결과로 본다)."""
+    async with sessions() as db:
+        try:
+            return await password_reset.verify_reset_code(db, email, code)
+        except Exception as error:  # noqa: BLE001 — 시험이 종류를 본다
+            return error
+
+
+def is_invalid(outcome) -> bool:
+    return isinstance(outcome, password_reset.InvalidResetCodeError)
+
+
+def test_verify_row_purged_before_the_request_starts_fresh(monkeypatch):
+    """파기 선행: 창이 끝난 행을 정기 파기가 먼저 지우면 ② 는 새 행(실패 1)으로 센다."""
+
+    async def scenario(sessions):
+        email = f"pf{uuid4().hex[:8]}@example.com"
+        _, row_id = await seed_verify_member(sessions, email, password_hash="(test)")
+        await seed_expired_verify_row(sessions, email)
+        purged = await retention.run_task(
+            sessions, retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE, utc_now()
+        )
+        assert (purged.processed, purged.error_code) == (1, None)
+        assert is_invalid(await verify_outcome(sessions, email, "000000"))
+        failed, started = await verify_row(sessions, email)
+        assert failed == 1 and started > utc_now() - timedelta(minutes=1)
+        assert await code_state(sessions, row_id) == (1, False)
+
+    mysql_run(scenario)
+
+
+def test_upsert_refreshes_the_window_so_purge_completes_without_waiting(monkeypatch):
+    """UPSERT 선행(예전 「파기가 확인 요청의 행 잠금을 기다린다」의 바뀐 모습): 창이 끝난 행(실패 7)을 ② 의 초기 UPSERT 가 새 창으로
+    되돌리고 커밋한다. ② 가 그 행을 FOR UPDATE 로 쥔 채 실패를 세는 동안 실제 정기 파기를 돌리면 — 새 창은 후보가 아니어서 그 행 잠금을
+    기다리지 않고 끝난다(processed=0 · error 없음). ② 는 갱신된 창에서 실패 정확히 1, 창은 UPSERT 가 연 그대로.
+    파기가 후보를 먼저 고른 뒤 UPSERT 가 갱신하는 순서(DELETE 조건 재확인 · 잠금 대기)는
+    test_password_reset_verify_upsert_mysql 의 test_purge_picks_the_row_then_the_upsert_refreshes_it ·
+    test_purge_picked_before_upsert_waits_for_the_verify_lock_then_skips 가 본다."""
+    original = password_reset._fail_verify
+    seen = {}
+
+    async def scenario(sessions):
+        email = f"vf{uuid4().hex[:8]}@example.com"
+        await seed_verify_member(sessions, email, password_hash="(test)")
+        await seed_expired_verify_row(sessions, email, failed=7)
+
+        async def fail_while_purge_runs(throttle, db, email_arg, now):
+            seen["now"] = now
+            # 이 요청은 확인 실패 행을 FOR UPDATE 로 쥐고 있다 — 파기가 그 잠금을 기다린다면 여기서 제한 시간에 걸린다
+            seen["purge"] = await asyncio.wait_for(
+                retention.run_task(
+                    sessions,
+                    retention.TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE,
+                    utc_now(),
+                ),
+                RACE_LIMIT,
+            )
+            seen["row_during"] = await verify_row(sessions, email)
+            await original(throttle, db, email_arg, now)
+
+        monkeypatch.setattr(password_reset, "_fail_verify", fail_while_purge_runs)
+        outcome = await asyncio.wait_for(
+            verify_outcome(sessions, email, "000000"), RACE_LIMIT
+        )
+        assert is_invalid(outcome)
+        purged = seen["purge"]
+        assert (purged.processed, purged.error_code) == (0, None)
+        # 파기가 도는 동안(② 커밋 전) 이미 UPSERT 가 되돌린 새 창이었다
+        assert seen["row_during"] == (0, seen["now"])
+        failed, started = await verify_row(sessions, email)
+        assert (
+            failed == 1 and started == seen["now"]
+        )  # 갱신된 창 그대로 · 실패 정확히 1
+
+    mysql_run(scenario)
+
+
+@pytest.mark.parametrize("member", [True, False], ids=["member", "stranger"])
+@pytest.mark.parametrize("correct", [True, False], ids=["right_code", "wrong_code"])
+def test_verify_row_force_deleted_after_the_initial_upsert(
+    monkeypatch, member, correct
+):
+    """초기 UPSERT 커밋 뒤 · 잠금 읽기 전에 시험 전용 강제 DELETE 가 행을 지운다(요청 하나 · 정기 파기 아님).
+    UPSERT 뒤 행은 새 창이라 실제 파기 조건으로는 지워지지 않음을 먼저 확인한다. 행 유실 → 재확보 경로의 목적은 그대로."""
+    clock_calls = []
+    real_clock = password_reset.utc_now
+
+    def counting_clock():
+        clock_calls.append(1)
+        return real_clock()
+
+    async def scenario(sessions):
+        email = f"di{uuid4().hex[:8]}@example.com"
+        row_id = None
+        if member:
+            _, row_id = await seed_verify_member(
+                sessions, email, password_hash="(test)"
+            )
+        await seed_expired_verify_row(sessions, email)
+        deleted = []
+
+        async def force_delete_first_time(call):
+            if call == 1:
+                deleted.append(await real_purge_then_force_delete(sessions, email))
+
+        calls = hook_member_lookup(monkeypatch, force_delete_first_time)
+        monkeypatch.setattr(password_reset, "utc_now", counting_clock)
+        outcome = await asyncio.wait_for(
+            verify_outcome(sessions, email, RACE_CODE if correct else "000000"),
+            RACE_LIMIT,
+        )
+        assert deleted == [1]
+        row = await verify_row(sessions, email)
+        if member and correct:
+            assert isinstance(outcome, str), outcome  # 증표 하나
+            assert await code_state(sessions, row_id) == (0, True)
+        else:
+            assert is_invalid(outcome), outcome
+            assert row is not None and row[0] == 1  # 실패는 정확히 한 번
+            if member:
+                assert await code_state(sessions, row_id) == (1, False)
+        # 행을 다시 확보했다(초기 단계만 한 번 더) · 기준 시각은 함수 시작 때 하나 그대로
+        assert list(calls.values()) == [2]
+        assert len(clock_calls) == 1
+        if member and correct:
+            # 다시 만든 초기 행(count 0)이 남는다
+            assert row is not None and row[0] == 0
+
+    mysql_run(scenario)
+
+
+@pytest.mark.parametrize("member", [True, False], ids=["member", "stranger"])
+def test_same_email_verifies_after_the_row_force_deleted_never_500(monkeypatch, member):
+    """같은 이메일의 틀린 코드 둘이 동시에: 둘 다 초기 UPSERT 를 커밋한 뒤 시험 전용 강제 DELETE 로 행이 사라지고(정기 파기 아님 —
+    실제 파기 조건으로는 0 건임을 먼저 확인), 둘 다 잠금 읽기를 지난 뒤 실패를 센다.
+
+    재확보를 고치기 전에는 없는 키를 잠근 두 트랜잭션이 각자 INSERT 해 교착(1213) · 중복 키가 났다(가입되지 않은 이메일 — 회원 행 잠금이
+    없어 둘이 나란히 간다). 지금은 둘 다 401 이고 실패는 정확히 2."""
+    original_fail = password_reset._fail_verify
+    met = {"lookup": [], "fail": []}
+
+    async def scenario(sessions):
+        for round_index in range(3):
+            email = f"sv{round_index}{uuid4().hex[:8]}@example.com"
+            row_id = None
+            if member:
+                _, row_id = await seed_verify_member(
+                    sessions, email, password_hash="(test)"
+                )
+            await seed_expired_verify_row(sessions, email)
+            lookup_gate, fail_gate = SoftBarrier(2), SoftBarrier(2)
+            delete_lock, deleted = asyncio.Lock(), []
+
+            async def force_delete_once_both_upserted(call):
+                if call != 1:
+                    return
+                await lookup_gate.wait()  # 둘 다 초기 UPSERT 커밋을 마쳤다
+                async with delete_lock:
+                    if not deleted:
+                        deleted.append(
+                            await real_purge_then_force_delete(sessions, email)
+                        )
+
+            async def fail_together(throttle, db, email_arg, now):
+                # 둘 다 잠금 읽기를 지났다(고친 뒤엔 행 잠금 때문에 혼자 온다)
+                await fail_gate.wait()
+                await original_fail(throttle, db, email_arg, now)
+
+            hook_member_lookup(monkeypatch, force_delete_once_both_upserted)
+            monkeypatch.setattr(password_reset, "_fail_verify", fail_together)
+            outcomes = await asyncio.wait_for(
+                asyncio.gather(
+                    verify_outcome(sessions, email, "000000"),
+                    verify_outcome(sessions, email, "000000"),
+                ),
+                RACE_LIMIT,
+            )
+            met["lookup"].append(lookup_gate.met)
+            met["fail"].append(fail_gate.met)
+            assert deleted == [1]  # 강제 DELETE 한 번(실제 파기는 0 건이었다)
+            assert all(is_invalid(o) for o in outcomes), [
+                f"{type(o).__name__}:{getattr(getattr(o, 'orig', None), 'args', ('',))[0]}"
+                for o in outcomes
+            ]
+            assert (await verify_row(sessions, email))[0] == 2  # 둘 다 한 번씩만
+            if member:
+                assert await code_state(sessions, row_id) == (2, False)
+        assert all(met["lookup"])  # 경합 시점을 실제로 만들었다
+
+    mysql_run(scenario)
+
+
+@pytest.mark.parametrize("correct", [True, False], ids=["right_code", "wrong_code"])
+def test_withdrawal_removes_the_row_during_verify(monkeypatch, correct):
+    """초기 UPSERT 커밋 뒤 탈퇴가 끝나면(확인 실패 행 · 코드 행 삭제) ② 는 「없는 이메일」로 답하고 새 행에 실패 1."""
+
+    async def scenario(sessions):
+        email = f"wd{uuid4().hex[:8]}@example.com"
+        user_id, _ = await seed_verify_member(
+            sessions, email, password_hash=local_auth.hash_password(PASSWORD)
+        )
+        async with sessions() as db, db.begin():  # 탈퇴 전의 실패 하나(지워져야 한다)
+            db.add(
+                PasswordResetVerifyThrottle(
+                    key_hash=password_reset.verify_throttle_key(email),
+                    failed_count=1,
+                    window_started_at=utc_now(),
+                )
+            )
+
+        async def withdraw_first_time(call):
+            if call == 1:
+                async with sessions() as other:
+                    await account_withdrawal.withdraw_member(other, user_id, PASSWORD)
+
+        hook_member_lookup(monkeypatch, withdraw_first_time)
+        outcome = await asyncio.wait_for(
+            verify_outcome(sessions, email, RACE_CODE if correct else "000000"),
+            RACE_LIMIT,
+        )
+        assert is_invalid(outcome), outcome  # 맞는 코드였어도 증표는 없다
+        # 탈퇴 전 실패(1)에 더해지지 않았다
+        assert (await verify_row(sessions, email))[0] == 1
+        async with sessions() as db:
+            assert (
+                await db.scalar(
+                    select(func.count())
+                    .select_from(PasswordResetCode)
+                    .where(PasswordResetCode.app_user_id == user_id)
+                )
+                == 0
+            )
+
+    mysql_run(scenario)
+
+
+@pytest.mark.parametrize("deletions", [2, 3])
+def test_verify_row_keeps_vanishing(monkeypatch, deletions):
+    """시험 전용: 초기 확보 때마다 행을 지운다. 두 번 지우면 세 번째에 확보하고(두 번째 성공을 가정하지 않는다),
+    세 번 다 지우면 한도 초과 — 되돌린 뒤 처리하지 않은 내부 오류로 끝나고(API 는 기존 500 경로) 실패 · 증표는 쓰지 않는다.
+    초기 UPSERT 는 따로 커밋되므로 한도 초과 때도 DB 에 쓰기는 있었다 — 남은 행이 없음을 따로 본다."""
+
+    async def scenario(sessions):
+        email = f"kv{deletions}{uuid4().hex[:8]}@example.com"
+        _, row_id = await seed_verify_member(sessions, email, password_hash="(test)")
+
+        async def delete_each_time(call):
+            if call <= deletions:
+                assert await purge_verify_row(sessions, email, force=True) == 1
+
+        calls = hook_member_lookup(monkeypatch, delete_each_time)
+        outcome = await asyncio.wait_for(
+            verify_outcome(sessions, email, RACE_CODE), RACE_LIMIT
+        )
+        if deletions < password_reset.VERIFY_ROW_ATTEMPTS:
+            assert isinstance(outcome, str)
+            assert list(calls.values()) == [deletions + 1]
+            assert (await verify_row(sessions, email))[0] == 0
+            assert await code_state(sessions, row_id) == (0, True)
+            return
+        assert isinstance(outcome, password_reset.ResetVerifyRowUnavailableError)
+        assert list(calls.values()) == [password_reset.VERIFY_ROW_ATTEMPTS]
+        # 마지막 초기 행도 지워져 남은 것이 없다
+        assert await verify_row(sessions, email) is None
+        assert await code_state(sessions, row_id) == (0, False)  # 실패 · 증표 없음
+
+        # API 로는 처리하지 않은 오류 — 기존 내부 오류 경로(500). 새 요청(새 task)이라 끼운 삭제가 처음부터 다시 돈다
+        calls.clear()
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver", headers=ORIGIN
+        ) as http:
+            answer = await http.post(VERIFY, json={"email": email, "code": RACE_CODE})
+        assert answer.status_code == 500
+        assert RACE_CODE not in answer.text and email not in answer.text
 
     mysql_run(scenario)
