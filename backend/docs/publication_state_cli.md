@@ -105,7 +105,7 @@ run resume --case-id naju-angam-01 --content-version 1 --expect-fingerprint $FP 
 
 1. `run status …` — `status=` · `revision=` · 마지막 `event`(actor · reason)가 기대와 같은지.
 2. 신규 회차: suspended · blocked면 세션 생성이 409인지, published면 201인지(담당자 게스트로).
-3. 서버 재시작은 필요 없다. 로그는 Actions `server-logs`로.
+3. 서버 재시작은 필요 없다. 서버 로그는 비공개 환경(CloudShell · SSM)에서 본다 — 공개 Actions 로 로그를 내보내던 `server-logs` workflow 는 12/01 삭제했다(SEC-001).
 
 ## 7. 실패 시
 
