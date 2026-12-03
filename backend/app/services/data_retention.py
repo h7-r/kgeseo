@@ -12,6 +12,8 @@ HTTP 경로 · 자동 실행은 없다. 정책은 `docs/contracts/account_withdr
 | `login_throttle_purge` | `window_started_at < now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until < now`) | 행 삭제(이메일 · IP 키 모두) |
 | `password_reset_code_purge` | `created_at <= now − 1일`(사용 · 만료 여부 무관) | 행 삭제 |
 | `password_reset_verify_throttle_purge` | `window_started_at <= now − 1일` 그리고 (`locked_until IS NULL` 또는 `locked_until <= now`) | 행 삭제 |
+| `guest_play_purge`(12/02) | 순수 게스트 회차 `last_played_at <= now − 30일` · 회차 없는 게스트 발급 44일(`app.services.guest_play_purge`) | 회차 · 이벤트 · NPC 행(CASCADE) · 식별자 삭제, 표별 건수 |
+| `social_onboarding_purge`(12/02) | `social_onboarding_pendings.expires_at <= now − 1일`(소비 여부 무관) | 행 삭제(기본 키만 고름 · 이메일 · subject · 토큰 해시 미조회) |
 
 - 감사 기록 1년은 달력 기준이다. MySQL `TIMESTAMPADD(YEAR, 1, …)` 은 2/29 를 다음 해 2/28 로 옮긴다(말일 규칙).
   감사 기록 표에는 FK · 트리거가 없어(들어오는 것도 나가는 것도) 행 삭제가 다른 표로 번지지 않는다.
@@ -59,6 +61,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.models.account_data import AdminAuditLog, LoginThrottle
 from app.models.inquiry import Inquiry, InquiryReply
 from app.models.password_reset import PasswordResetCode, PasswordResetVerifyThrottle
+from app.models.social_onboarding_pending import SocialOnboardingPending
+from app.services import guest_play_purge
 from app.services.local_auth import utc_now
 
 logger = logging.getLogger(__name__)
@@ -82,16 +86,36 @@ AUTH_TASKS = (
     TASK_PASSWORD_RESET_CODE_PURGE,
     TASK_PASSWORD_RESET_VERIFY_THROTTLE_PURGE,
 )
-TASKS = (TASK_INQUIRY_IP, TASK_AUDIT_LOG_PURGE, TASK_INQUIRY_PURGE, *AUTH_TASKS)
+# 게스트 플레이 데이터(12/02 STEP 20-2C-3C — `app.services.guest_play_purge`). 기존 6종 뒤에 덧붙인다(순서 · 기존 6종 불변).
+# 운영 service 의 --tasks 에 넣기 전에는 스케줄로 돌지 않는다(설계 §13 — 통계 선행 · 배포 · 백필 · dry-run · PM 확인 뒤).
+TASK_GUEST_PLAY_PURGE = "guest_play_purge"
+# 소셜 온보딩 대기 행(12/02 STEP 20-2C-3D, PM 승인 「expires_at 후 1일」). 여덟째 · 앞 7종 순서 불변. --tasks 에 넣기 전에는 스케줄로 돌지 않는다.
+TASK_SOCIAL_ONBOARDING_PURGE = "social_onboarding_purge"
+TASKS = (
+    TASK_INQUIRY_IP,
+    TASK_AUDIT_LOG_PURGE,
+    TASK_INQUIRY_PURGE,
+    *AUTH_TASKS,
+    TASK_GUEST_PLAY_PURGE,
+    TASK_SOCIAL_ONBOARDING_PURGE,
+)
+# 명시해야만 실행하는 작업(12/02 STEP 20-2C-3E): CLI 의 `--execute` 에서 `--tasks` 를 생략하면 이 둘은 돌지 않는다 — 기존 6종만
+# (main 의 「생략 = 지금 있는 작업 전부」와 같은 범위). 실제 삭제는 `--tasks guest_play_purge` 처럼 이름을 적어야 한다. dry-run 은 전부 센다.
+EXPLICIT_ONLY_TASKS = (TASK_GUEST_PLAY_PURGE, TASK_SOCIAL_ONBOARDING_PURGE)
+DEFAULT_EXECUTE_TASKS = tuple(task for task in TASKS if task not in EXPLICIT_ONLY_TASKS)
 
 # 신규 인증 데이터 보존 기간(PM 정책 값 — 인증 서비스의 집계 창 · 한도 기간 이상이어야 한다, 시험으로 확인)
 LOGIN_THROTTLE_RETENTION = timedelta(days=1)
 PASSWORD_RESET_CODE_RETENTION = timedelta(days=1)
 PASSWORD_RESET_VERIFY_THROTTLE_RETENTION = timedelta(days=1)
+# 소셜 온보딩 대기 행: 만료 뒤 1일(PM 승인 정책 값 — 온보딩 서비스의 부수 정리 상수 `PENDING_RETENTION` 을 가져다 쓰지 않는다)
+SOCIAL_ONBOARDING_PENDING_RETENTION = timedelta(days=1)
 
 # 신규 인증 3종의 배치 재시도: MySQL 잠금 대기 초과 · 교착만, 처음 시도를 포함해 최대 3번
 AUTH_BATCH_ATTEMPTS = 3
 RETRYABLE_MYSQL_ERRORS = frozenset({1205, 1213})
+# 재시도하는 작업: 신규 인증 3종 + 게스트 플레이 파기 + 소셜 온보딩 파기(배치가 다시 골라 재판정하므로 멱등). 기존 3종은 그대로 한 번
+RETRYING_TASKS = (*AUTH_TASKS, TASK_GUEST_PLAY_PURGE, TASK_SOCIAL_ONBOARDING_PURGE)
 
 SKIP_BEFORE_PURGE_AT = "before_purge_at"
 
@@ -187,7 +211,18 @@ def password_reset_verify_throttle_purge_condition(now: datetime):
     )
 
 
-# 신규 인증 3종: (표, 기본 키 열, 조건). 기본 키만 골라 지운다 — 해시 등 다른 열은 읽지 않는다
+def social_onboarding_purge_condition(now: datetime):
+    """만료 시각 뒤 1일이 지난(정확히 1일 포함) 소셜 온보딩 대기 행 — 소비 여부와 관계없이 같은 기준(PM 승인).
+
+    온보딩 서비스의 부수 정리(`issue_pending` · 별도 정리 CLI `scripts.cleanup_social_onboarding_pendings`: `expires_at < 기준 − 1일` 또는
+    `consumed_at < 기준 − 1일`)와는 다른 조건이다 — 그쪽은 바꾸지 않는다. 가입 완료 · 기존 연결은 만료 전 행만 잠그고 쓰므로
+    이 대상(만료 + 1일)과 겹치지 않는다."""
+    return (
+        SocialOnboardingPending.expires_at <= now - SOCIAL_ONBOARDING_PENDING_RETENTION
+    )
+
+
+# 신규 인증 3종 + 소셜 온보딩: (표, 기본 키 열, 조건). 기본 키만 골라 지운다 — 해시 · 이메일 등 다른 열은 읽지 않는다
 _AUTH_PURGES = {
     TASK_LOGIN_THROTTLE_PURGE: (
         LoginThrottle,
@@ -204,6 +239,12 @@ _AUTH_PURGES = {
         PasswordResetVerifyThrottle.key_hash,
         password_reset_verify_throttle_purge_condition,
     ),
+    # 소셜 온보딩 대기 행 — 같은 「기본 키 골라 조건 재확인 DELETE」 러너를 쓴다(이름만 인증 3종과 함께 둔다, AUTH_TASKS 는 그대로)
+    TASK_SOCIAL_ONBOARDING_PURGE: (
+        SocialOnboardingPending,
+        SocialOnboardingPending.id,
+        social_onboarding_purge_condition,
+    ),
 }
 
 
@@ -213,6 +254,8 @@ class TaskPlan:
     targets: int | None  # 대상 건수(건너뛰는 작업도 센다)
     skipped: str | None = None
     replies: int | None = None  # inquiry_purge: 함께 지워질 답변 수
+    # 여러 표를 정리하는 작업(guest_play_purge)만: (이름, 건수) — 표별 예상 · 보호 건수. 기존 6종은 None(출력 그대로)
+    details: tuple[tuple[str, int], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +270,8 @@ class TaskResult:
     error_code: str | None = None
     # 실행 잠금을 잃어 이 작업이 멈췄거나(error_code="RunLockLost") 시작하지 못했으면(error_code=None) 사유 코드
     lock_lost: str | None = None
+    # 여러 표를 정리하는 작업만: (이름, 커밋한 배치의 표별 건수) — 기존 6종은 None
+    details: tuple[tuple[str, int], ...] | None = None
 
 
 def check_batch_size(batch_size: int) -> None:
@@ -266,6 +311,9 @@ async def _plan_one(db: AsyncSession, task: str, now: datetime) -> TaskPlan:
             skipped=None if purge_is_due(now) else SKIP_BEFORE_PURGE_AT,
             replies=await _count_purge_replies(db),
         )
+    if task == TASK_GUEST_PLAY_PURGE:
+        details = await guest_play_purge.plan_counts(db, now)
+        return TaskPlan(task, dict(details)["play_sessions"], details=details)
     model, _, condition = _AUTH_PURGES[task]
     return TaskPlan(task, await _count(db, model, condition(now)))
 
@@ -391,6 +439,10 @@ _RUNNERS = {
     TASK_AUDIT_LOG_PURGE: _purge_audit_logs,
     TASK_INQUIRY_PURGE: _purge_inquiries,
     **{task: _auth_purge_runner(task) for task in AUTH_TASKS},
+    # (고른 수, 지운 회차 수, 0, 표별 건수) — 넷째 값은 run_task 가 표별로 더한다
+    TASK_GUEST_PLAY_PURGE: guest_play_purge.purge_batch,
+    # 소셜 온보딩: 인증 3종과 같은 「기본 키 골라 조건 재확인 DELETE」 러너
+    TASK_SOCIAL_ONBOARDING_PURGE: _auth_purge_runner(TASK_SOCIAL_ONBOARDING_PURGE),
 }
 
 
@@ -411,7 +463,7 @@ async def _run_batch(
 
     시도마다(재시도 포함) 트랜잭션을 열기 전에 실행 잠금을 확인한다 — DB 오류를 잡는 `try` 밖이라 확인 실패(`RunLockLost`)는
     재시도하지 않고 그대로 올라간다."""
-    attempts = AUTH_BATCH_ATTEMPTS if task in AUTH_TASKS else 1
+    attempts = AUTH_BATCH_ATTEMPTS if task in RETRYING_TASKS else 1
     for attempt in range(1, attempts + 1):
         if lock_check is not None:
             await lock_check()
@@ -449,19 +501,31 @@ async def run_task(
         return TaskResult(task, targets, skipped=SKIP_BEFORE_PURGE_AT)
     runner = _RUNNERS[task]
     processed = batches = replies = 0
+    # 여러 표를 정리하는 작업만 표별 합계를 둔다(커밋한 배치만). 기존 6종은 None — 결과 · 출력 그대로
+    totals = (
+        dict.fromkeys(guest_play_purge.RESULT_KEYS, 0)
+        if task == TASK_GUEST_PLAY_PURGE
+        else None
+    )
+
+    def _details():
+        return None if totals is None else tuple(totals.items())
+
     try:
         while True:
             # 커밋까지 끝난 배치만 센다(되돌린 배치는 건수에 넣지 않는다)
             # lock_check 를 넘길 때만 인자로 준다 — 넘기지 않는 기존 호출(시험의 대역 포함)은 예전 그대로
             extra = {"lock_check": lock_check} if lock_check is not None else {}
-            picked, changed, deleted_replies = await _run_batch(
-                sessions, task, runner, now, batch_size, **extra
-            )
+            outcome = await _run_batch(sessions, task, runner, now, batch_size, **extra)
+            picked, changed, deleted_replies = outcome[:3]
             if not picked:
                 break
             batches += 1
             processed += changed
             replies += deleted_replies
+            if totals is not None:
+                for key, value in outcome[3].items():
+                    totals[key] += value
             if picked < batch_size:
                 break
     except RunLockLost as lost:
@@ -481,6 +545,7 @@ async def run_task(
             replies,
             type(lost).__name__,
             lock_lost=lost.reason,
+            details=_details(),
         )
     except SQLAlchemyError as error:
         code = type(error).__name__
@@ -491,11 +556,15 @@ async def run_task(
             batches,
             code,
         )
-        return TaskResult(task, targets, processed, batches, None, replies, code)
+        return TaskResult(
+            task, targets, processed, batches, None, replies, code, details=_details()
+        )
     logger.info(
         "retention task done: task=%s processed=%d batches=%d", task, processed, batches
     )
-    return TaskResult(task, targets, processed, batches, None, replies)
+    return TaskResult(
+        task, targets, processed, batches, None, replies, details=_details()
+    )
 
 
 def check_tasks(tasks) -> tuple[str, ...]:

@@ -3,8 +3,11 @@
 - 세션이 고정한 콘텐츠 버전만 쓴다. 고정 버전이 없는 레거시 세션 · 저장소에 없는 버전 · fingerprint 불일치는
   `CASE_VERSION_UNAVAILABLE`(기존 오류 체계)이다. NPC 콘텐츠는 고정 묶음에만 있다.
 - 공개 여부는 서버 세션 상태(`state_json`)로만 판정한다. 클라이언트는 퍼즐 ID 를 보내지 않는다(포커스 Object 만).
-- PlaySession 상태를 바꾸지 않는다(잠금 없음). 이벤트 한 줄(`npc_turn`)만 쓴다. 대사 · 플레이어 원문은 저장하지 않고,
+- PlaySession 게임 상태(`state_json`)를 바꾸지 않는다. 이벤트 한 줄(`npc_turn`)만 쓴다. 대사 · 플레이어 원문은 저장하지 않고,
   같은 `client_event_id` 재전송 여부를 가리려고 플레이어 메시지는 SHA-256 만 남긴다.
+- 마지막 플레이 시각(GUEST-D1, 12/02): `player_message` 턴만 확정 트랜잭션에서 이벤트 INSERT **직전에** 회차 행
+  `last_played_at` 을 조건부 UPDATE 한다(`play_activity.touch_play_session` — 이 문장이 회차 행을 배타 잠금한다. 잠금 순서는
+  auto 턴과 같은 「승인 · 게시(공유) → 세션」). auto 턴 · 재전송은 바꾸지 않는다.
 - 재전송: 같은 요청이면 저장된 결과를 돌려준다. 승인 대사는 그때의 승인 콘텐츠에서 line_id 로 다시 읽고
   (승인이 빠졌으면 null), 생성 대사는 저장하지 않았으므로 null 이다.
 - PM v0.4.7: 자동 개입 설정은 서버 기본값에 케이스 `npc.json.auto_nudge`를 덮어쓴다. 횟수 · 쿨다운은 FE가 보고한
@@ -88,6 +91,7 @@ from app.services.npc_turn import (
 )
 from app.services.object_state import resolve_effective_object_states
 from app.services.pinned_content import PinnedContentStore, resolve_session_content
+from app.services.play_activity import touch_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_question import PUZZLE_INTERACTION_TYPES
 
@@ -330,6 +334,10 @@ async def _process_npc_turn_once(
 
         record = _record(request.trigger, result)
         npc_event_id = str(uuid4())
+        created_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        if request.trigger == "player_message":
+            # 플레이어가 말을 건 턴만 활동이다(auto 는 FE 자동 요청). INSERT 의 FK 공유 잠금보다 먼저 배타 잠금을 잡는다.
+            await touch_play_session(db, play_session_id, created_at)
         db.add(
             InteractionEvent(
                 id=npc_event_id,
@@ -341,7 +349,7 @@ async def _process_npc_turn_once(
                 payload_json=payload_json,
                 result_type="replied" if result.reply is not None else "no_reply",
                 response_json=record.model_dump(mode="json"),
-                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                created_at=created_at,
             )
         )
         try:

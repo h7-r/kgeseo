@@ -50,6 +50,7 @@ from app.services.object_resolver import (
 )
 from app.services.object_state import resolve_effective_object_state
 from app.services.pinned_content import ensure_loaders_match_session
+from app.services.play_activity import touch_locked_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import load_case_runtime, normalize_answer
 from app.services.scene_progress import clear_scenes
@@ -295,6 +296,8 @@ async def process_interaction(
         if is_case_completed_now:
             play_session.completed_at = now_db
             play_session.updated_at = now_db
+        # 확정되는 상호작용은 상태가 바뀌지 않아도(오답 · 이미 조사함 등) 플레이어 활동이다 — 이벤트와 같은 시각 · 같은 commit
+        touch_locked_play_session(play_session, now_db)
 
         interaction_event = InteractionEvent(
             id=interaction_id,

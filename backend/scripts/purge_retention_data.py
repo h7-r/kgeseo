@@ -1,7 +1,7 @@
 """보존 기간이 지난 개인정보 · 보안 데이터 파기. 운영자가 명시적으로 실행하는 내부 작업 — 서버 시작 · HTTP 에는 연결하지 않는다.
 
-    python -m scripts.purge_retention_data                                     # 대상 건수만(읽기 전용 · 작업 6종 전부)
-    python -m scripts.purge_retention_data --execute --confirm <DB 이름>        # 파기(지금 있는 작업 전부)
+    python -m scripts.purge_retention_data                                     # 대상 건수만(읽기 전용 · 작업 8종 전부)
+    python -m scripts.purge_retention_data --execute --confirm <DB 이름>        # 파기(기존 6종 — 신규 2종은 --tasks 로 이름을 적어야)
     python -m scripts.purge_retention_data --execute --confirm <DB 이름> \\
         --tasks inquiry_ip,audit_log_purge,inquiry_purge                        # 고른 작업만(운영 스케줄은 이 꼴)
 
@@ -15,6 +15,8 @@
 - 기준 시각은 시작할 때 한 번 정한다: 이 PC 시계(UTC)와 DB 서버 시계(`UTC_TIMESTAMP()`) 중 **이른 쪽**. 모든 작업이 이
   값 하나를 쓰므로, 종료 파기는 두 시계가 모두 종료 시각을 지나야 열린다(종료 파기 DELETE 는 DB 서버 시계를 한 번 더 본다).
   시각을 바꾸는 옵션은 없다. DB 서버 시계를 못 읽거나, 두 시계가 5분 넘게 다르면 시작하지 않는다(종료 코드 2).
+- 신규 파기 작업 `guest_play_purge` · `social_onboarding_purge`(12/02)는 **명시해야만 실행**한다: `--execute` 에서 `--tasks` 를 생략하면
+  기존 6종만 돌고 두 작업은 status=NOT_SELECTED reason=explicit_tasks_required 로 건너뛴다(main 의 생략 범위와 같음). dry-run 은 8종 전부 센다.
 - --tasks 로 실행할 작업을 이름으로 고정한다(쉼표로 구분 · 모르는 이름 · 중복이면 종료 코드 2). 고르지 않은 작업은 dry-run 에서
   status=NOT_SELECTED 로 건수만 보이고, --execute 에서는 건수도 세지 않고(그 표를 조회하지 않는다) 실행하지 않는다. 운영 스케줄은
   반드시 --tasks 로 검토한 작업만 부른다 — 후속 PR 이 새 작업을 더해도 배포만으로 자동 실행되지 않는다.
@@ -70,7 +72,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--tasks",
         default=None,
-        help=f"실행할 작업(쉼표 구분, 없으면 전부): {','.join(retention.TASKS)}",
+        help=(
+            "실행할 작업(쉼표 구분). 없으면 dry-run 은 전부, --execute 는 기존 6종만 — "
+            f"{','.join(retention.EXPLICIT_ONLY_TASKS)} 는 이름을 적어야 실행: {','.join(retention.TASKS)}"
+        ),
     )
     args = parser.parse_args(argv)
     try:
@@ -80,7 +85,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             f"--batch-size 는 1~{retention.MAX_BATCH_SIZE} 이어야 합니다."
         ) from None
     if args.tasks is None:
-        args.tasks = retention.TASKS
+        # 생략: dry-run 은 전부 세고, execute 는 기존 6종만(신규 파기 작업은 이름을 적어야 실행 — EXPLICIT_ONLY_TASKS)
+        args.tasks = (
+            retention.DEFAULT_EXECUTE_TASKS if args.execute else retention.TASKS
+        )
     else:
         try:
             args.tasks = retention.check_tasks(
@@ -116,7 +124,24 @@ def _plan_line(item: retention.TaskPlan, selected: bool = True) -> str:
         status, note = "DRY_RUN", ""
     return (
         f"  task={item.task} status={status} {_counts(item.targets, item.replies)} "
-        f"changed=0{note}"
+        f"changed=0{note}{_details(item.details, 'expected_')}"
+    )
+
+
+def _details(details, prefix: str = "") -> str:
+    """여러 표를 정리하는 작업(guest_play_purge)만 표별 건수를 덧붙인다. 기존 6종은 빈 문자열(줄 그대로)."""
+    if not details:
+        return ""
+    return "".join(f" {prefix}{name}={count}" for name, count in details)
+
+
+def _committed_any(item: retention.TaskResult) -> bool:
+    return bool(
+        item.processed
+        or item.replies_deleted
+        or any(
+            count for name, count in item.details or () if not name.startswith("kept_")
+        )
     )
 
 
@@ -128,7 +153,7 @@ def _result_status(item: retention.TaskResult) -> str:
         return "NOT_RUN"
     if item.error_code:
         # 앞 묶음이 이미 확정됐으면 부분 실패, 하나도 못 했으면 실패
-        return "PARTIAL" if item.processed or item.replies_deleted else "FAIL"
+        return "PARTIAL" if _committed_any(item) else "FAIL"
     return "OK"
 
 
@@ -153,6 +178,7 @@ def _result_line(item: retention.TaskResult) -> str:
         f"  task={item.task} status={status} {_counts(item.targets, None)} "
         f"processed={item.processed} batches={item.batches}{extra} error={item.error_code}"
         + (f" reason={item.lock_lost}" if item.lock_lost else "")
+        + _details(item.details)
     )
 
 
@@ -434,7 +460,12 @@ async def _run(args: argparse.Namespace) -> int:
         print(_result_line(item))
     for task in retention.TASKS:
         if task not in args.tasks:
-            print(f"  task={task} status=NOT_SELECTED changed=0")
+            note = (
+                " reason=explicit_tasks_required"
+                if task in retention.EXPLICIT_ONLY_TASKS
+                else ""
+            )
+            print(f"  task={task} status=NOT_SELECTED changed=0{note}")
     failed = [
         f"{item.task}({_result_status(item)})"
         for item in results

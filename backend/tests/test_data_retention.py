@@ -570,8 +570,25 @@ def test_execute_runs_only_the_pinned_tasks(harness, capsys):
 def test_execute_without_tasks_runs_every_current_task(harness, capsys):
     calls, _ = harness
     assert cli.main(["--execute", "--confirm", settings.db_name]) == cli.EXIT_OK
-    assert calls["tasks"] == [retention.TASKS]
-    assert "NOT_SELECTED" not in capsys.readouterr().out
+    # 기존 6종 전부(main 과 같은 범위). 신규 파기 2종은 이름을 적어야만 실행한다(12/02 STEP 20-2C-3E)
+    assert calls["tasks"] == [retention.TASKS[:6]] == [retention.DEFAULT_EXECUTE_TASKS]
+    lines = capsys.readouterr().out.splitlines()
+    for task in retention.EXPLICIT_ONLY_TASKS:
+        assert (
+            f"  task={task} status=NOT_SELECTED changed=0 reason=explicit_tasks_required"
+            in lines
+        )
+    assert sum("NOT_SELECTED" in line for line in lines) == 2
+
+
+def test_new_purge_tasks_run_only_when_named(harness, capsys):
+    calls, _ = harness
+    argv = ["--execute", "--confirm", settings.db_name, "--tasks", "guest_play_purge"]
+    assert cli.main(argv) == cli.EXIT_OK
+    assert calls["tasks"] == [(retention.TASK_GUEST_PLAY_PURGE,)]
+    capsys.readouterr()
+    # dry-run 은 생략해도 8종 전부 센다(바꾸지 않는다)
+    assert cli.parse_args([]).tasks == retention.TASKS
 
 
 def test_dry_run_still_counts_tasks_that_are_not_selected(harness, capsys):
@@ -645,8 +662,12 @@ def test_auth_tasks_follow_the_existing_three_in_order():
         "login_throttle_purge",
         "password_reset_code_purge",
         "password_reset_verify_throttle_purge",
+        # 게스트 플레이 파기(12/02 STEP 20-2C-3C) — 기존 6종 뒤에 덧붙임(앞 6종 · 순서 불변)
+        "guest_play_purge",
+        # 소셜 온보딩 대기 행 파기(12/02 STEP 20-2C-3D) — 여덟째(앞 7종 · 순서 불변)
+        "social_onboarding_purge",
     )
-    assert retention.AUTH_TASKS == retention.TASKS[3:]
+    assert retention.AUTH_TASKS == retention.TASKS[3:6]
     # 운영 --tasks 문자열로 거꾸로 나열해도 순서는 TASKS 그대로
     assert retention.check_tasks(reversed(retention.TASKS)) == retention.TASKS
 

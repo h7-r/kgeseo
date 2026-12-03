@@ -226,6 +226,8 @@ async def create_play_session(
         help_used=0,
         owner_user_id=owner_user_id,
         owner_anonymous_session_id=owner_anonymous_session_id,
+        # 회차 생성도 플레이어 활동이다(GUEST-D1) — 생성 시각으로 시작한다(app.services.play_activity)
+        last_played_at=now_db,
     )
 
     # INSERT 대상으로 등록
