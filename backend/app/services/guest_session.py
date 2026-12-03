@@ -23,6 +23,8 @@ from app.services.local_auth import utc_now
 from app.services.user_session import (
     SESSION_COOKIE_OPTIONS,
     SESSION_LIFETIME,
+    WithdrawnAccountError,
+    ensure_member_for_write,
     hash_session_token,
 )
 
@@ -110,6 +112,9 @@ async def transfer_guest_to_user(
       로그인 자체는 실패시키지 않는다.
     - 로그인 요청의 DB 세션과 **따로 연 세션 · 트랜잭션**에서 한다. 같은 세션에서 rollback 하면 로그인 응답을
       만들 사용자 객체까지 만료돼 응답이 깨진다.
+    - 로그인 commit(`start_session`) 뒤 이 승계 전에 그 계정이 탈퇴했으면(STEP 22) 승계 전체를 되돌린다 — 게스트 회차 ·
+      소유 · 쿠키를 그대로 두고, 승계 기록 · 게스트 폐기도 없다. 로그인 응답은 기존대로 200 이지만 그 로그인 세션은 탈퇴가
+      이미 지웠다(새 응답 정책을 만들지 않는다 — 다음 요청이 401).
     """
     token = request.cookies.get(GUEST_COOKIE)
     if not token:
@@ -117,6 +122,9 @@ async def transfer_guest_to_user(
     try:
         async with AsyncSession(db.bind, expire_on_commit=False) as tx:
             count = await _transfer(tx, token, user_id)
+    except WithdrawnAccountError:
+        logger.warning("guest progress transfer skipped; account withdrawn")
+        return None
     except Exception:
         logger.error("guest progress transfer failed; guest session kept")
         return None
@@ -130,6 +138,8 @@ async def _transfer(tx: AsyncSession, token: str, user_id: str) -> int | None:
         guest = await find_guest_session(tx, token, for_update=True)
         if guest is None:
             return None
+        # 잠금 순서 「게스트(배타) → 회원(공유)」 — 탈퇴(요청 게스트 → 회원 배타)와 같다. 탈퇴했으면 던져 tx.begin() 이 되돌린다.
+        await ensure_member_for_write(tx, user_id)
         now = utc_now()
         moved = await tx.execute(
             update(PlaySession)

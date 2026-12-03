@@ -39,7 +39,13 @@ from app.services.object_resolver import (
     ZoneNotFoundError,
 )
 from app.services.pinned_content import PinnedContentStore
-from app.services.play_principal import require_play_origin, require_play_session_owner
+from app.services.play_principal import (
+    PlayPrincipal,
+    member_user_id,
+    play_login_required,
+    require_play_origin,
+    require_play_session_owner,
+)
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import PuzzleRuntimeError
 from app.services.session_content import (
@@ -49,6 +55,7 @@ from app.services.session_content import (
     get_pinned_content_store,
     resolve_session_loaders,
 )
+from app.services.user_session import WithdrawnAccountError
 
 router = APIRouter(
     prefix="/play-sessions",
@@ -68,6 +75,8 @@ async def create_interaction_endpoint(
     request: InteractionApiRequest,
     db: AsyncSession = Depends(get_db),
     content_store: PinnedContentStore = Depends(get_pinned_content_store),
+    # 위 dependencies 의 소유 확인과 같은 의존성(요청당 한 번) — 회원이면 쓰기 직전 탈퇴 확인에 쓴다(STEP 22)
+    principal: PlayPrincipal = Depends(require_play_session_owner),
 ) -> InteractionApiResponse | JSONResponse:
     try:
         # 레거시 세션은 기본 로더, 버전 고정 세션은 그 버전 묶음의 로더(최신으로 바꾸지 않는다).
@@ -83,7 +92,11 @@ async def create_interaction_endpoint(
             request=request,
             runtime_loader=loaders.runtime_loader,
             client_content_loader=loaders.client_content_loader,
+            member_user_id=member_user_id(principal),
         )
+    except WithdrawnAccountError as error:
+        # 인증 뒤 쓰기 직전에 탈퇴가 확인됐다 — 쿠키 주체가 없을 때와 같은 401(아무것도 쓰지 않았다)
+        raise play_login_required() from error
     except RequiredCluesMissingError as error:
         # 기존 {"detail": "<문자열>"} 구조를 유지하고 부족한 단서 개수만 덧붙인다.
         return JSONResponse(

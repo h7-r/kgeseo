@@ -8,6 +8,9 @@
 - 마지막 플레이 시각(GUEST-D1, 12/02): `player_message` 턴만 확정 트랜잭션에서 이벤트 INSERT **직전에** 회차 행
   `last_played_at` 을 조건부 UPDATE 한다(`play_activity.touch_play_session` — 이 문장이 회차 행을 배타 잠금한다. 잠금 순서는
   auto 턴과 같은 「승인 · 게시(공유) → 세션」). auto 턴 · 재전송은 바꾸지 않는다.
+- 회원 탈퇴 경합(STEP 22): 회원 주체(`member_user_id`)면 확정 트랜잭션에서 회원 행 공유 잠금으로 탈퇴 여부를 다시 본다 —
+  auto 는 세션 잠금 전, player_message 는 마지막 계산 뒤 · 활동 UPDATE 전. 탈퇴했으면 `WithdrawnAccountError`(쓰지 않음).
+  재전송 응답(1단계)은 쓰지 않으므로 확인하지 않는다.
 - 재전송: 같은 요청이면 저장된 결과를 돌려준다. 승인 대사는 그때의 승인 콘텐츠에서 line_id 로 다시 읽고
   (승인이 빠졌으면 null), 생성 대사는 저장하지 않았으므로 null 이다.
 - PM v0.4.7: 자동 개입 설정은 서버 기본값에 케이스 `npc.json.auto_nudge`를 덮어쓴다. 횟수 · 쿨다운은 FE가 보고한
@@ -94,6 +97,7 @@ from app.services.pinned_content import PinnedContentStore, resolve_session_cont
 from app.services.play_activity import touch_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_question import PUZZLE_INTERACTION_TYPES
+from app.services.user_session import ensure_member_for_write
 
 NPC_TURN_EVENT_TYPE = "npc_turn"
 MYSQL_DEADLOCK = 1213
@@ -175,6 +179,7 @@ async def _process_npc_turn_once(
     rule_config: RuleConfig = RuleConfig(),
     hint_ref_keys: HintRefKeys | None = None,
     now: datetime | None = None,
+    member_user_id: str | None = None,
 ) -> NpcTurnResponse:
     if case_access is not None and approval_source is not None:
         raise ValueError("pass either approval_source or case_access")
@@ -316,6 +321,10 @@ async def _process_npc_turn_once(
             # 공유 잠금)과 같고, 세션만 잠그는 Interaction · Hint · 표시 보고, 세션을 잠그지 않는 승인 · 게시 쓰기와
             # 순서가 엇갈리지 않는다. 위 공유 잠금 읽기는 모두 잠금 읽기라 읽기 시점(read view)을 만들지 않는다 —
             # 그래서 이벤트 조회(일반 SELECT)는 세션 잠금 뒤의 commit 을 본다.
+            # 회원이면 세션 잠금 전에 탈퇴 여부(회원 행 공유 잠금 — 역시 잠금 읽기라 읽기 시점을 만들지 않는다, STEP 22).
+            # auto 계산은 규칙 판정뿐(생성 모델을 부르지 않는다)이라 그동안 회원 공유 잠금을 쥐어도 된다.
+            if member_user_id is not None:
+                await ensure_member_for_write(db, member_user_id)
             locked = await db.get(
                 PlaySession,
                 play_session_id,
@@ -331,6 +340,10 @@ async def _process_npc_turn_once(
         ):
             access, pack_access = final, final_pack
             result = await compute(access, pack_access)
+        if not auto and member_user_id is not None:
+            # 플레이어 메시지: 마지막 계산(생성 포함) **뒤**, 활동 UPDATE · 이벤트 INSERT **전** — 느린 생성 동안 회원 잠금을
+            # 쥐지 않는다. 순서 「승인 · 게시(공유) → 회원(공유) → 세션(배타, touch) → 이벤트」. 탈퇴했으면 아무것도 쓰지 않는다.
+            await ensure_member_for_write(db, member_user_id)
 
         record = _record(request.trigger, result)
         npc_event_id = str(uuid4())

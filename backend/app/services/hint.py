@@ -62,6 +62,7 @@ from app.services.pinned_content import ensure_loaders_match_session
 from app.services.play_activity import touch_locked_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import load_case_runtime
+from app.services.user_session import ensure_member_for_write
 
 RuntimeLoader = Callable[[str], PuzzleRuntimeDefinition]
 # (case_id, puzzle_id, level) -> 원문. 정의가 없으면 None.
@@ -126,9 +127,13 @@ async def unlock_hint(
     access_policy: HintAccessPolicy,
     runtime_loader: RuntimeLoader = load_case_runtime,
     economy: HintEconomyConfig | None = None,
+    member_user_id: str | None = None,
 ) -> HintUnlockProcessResult:
+    """`member_user_id`(회원 주체일 때만)가 있으면 세션 행 잠금 전에 탈퇴 여부를 확인한다 — 상호작용과 같은 순서(STEP 22)."""
     payload_json = {"target_level": request.target_level}
     try:
+        if member_user_id is not None:
+            await ensure_member_for_write(db, member_user_id)
         play_session = await _get_play_session_for_update(db, play_session_id)
         if play_session is None:
             raise PlaySessionNotFoundError()

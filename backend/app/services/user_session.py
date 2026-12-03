@@ -79,10 +79,14 @@ def _is_withdrawn(flag) -> bool:
 
 
 async def ensure_member_for_write(db: AsyncSession, user_id: str) -> None:
-    """회원 데이터(게임 저장 · 캐릭터 · 문의)를 쓰기 전에 부른다 — 회원 행 공유 잠금 + 탈퇴 여부 확인.
+    """회원 데이터(게임 저장 · 캐릭터 · 문의 · 플레이 쓰기)를 쓰기 전에 부른다 — 회원 행 공유 잠금 + 탈퇴 여부 확인.
 
     탈퇴 트랜잭션이 저장을 지운 바로 뒤에, 그 전에 세션 확인을 마친 요청이 저장을 다시 만드는 경합을 막는다(공유 잠금이라
-    같은 회원의 쓰기끼리는 서로 막지 않는다). 탈퇴했으면 `WithdrawnAccountError`."""
+    같은 회원의 쓰기끼리는 서로 막지 않는다). 탈퇴했으면 `WithdrawnAccountError`.
+
+    플레이 쓰기(STEP 22 — 상호작용 · 힌트 · NPC 턴 · 회원 회차 생성 · 로그인 뒤 게스트 승계)는 그 쓰기의 다른 잠금(세션 · 이벤트 ·
+    회차 소유 변경)보다 **먼저**, 같은 트랜잭션에서 부른다 — 탈퇴(회원 배타 → 데이터 표)와 같은 순서로 맞췄다(검증 범위 · 한계는
+    `docs/withdrawal_game_race_design_v0.1.md` §5 · §6)."""
 
     if _is_withdrawn(await db.scalar(_active_flag(user_id, share=True))):
         raise WithdrawnAccountError

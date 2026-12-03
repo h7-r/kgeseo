@@ -72,6 +72,7 @@ async def process_external_interaction(
     *,
     runtime_loader: RuntimeLoader = load_case_runtime,
     client_content_loader: ClientContentLoader = load_case_client_content,
+    member_user_id: str | None = None,
 ) -> InteractionProcessResult:
     client_event_id = str(request.client_event_id)
 
@@ -148,6 +149,7 @@ async def process_external_interaction(
         interaction=interaction,
         runtime_loader=runtime_loader,
         client_content_loader=client_content_loader,
+        member_user_id=member_user_id,
     )
 
 
