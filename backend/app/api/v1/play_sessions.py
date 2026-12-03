@@ -64,6 +64,7 @@ from app.services.session_content import (
     get_pinned_content_store,
     resolve_session_loaders,
 )
+from app.services.user_session import WithdrawnAccountError
 
 # PlaySession 관련 API들을 묶는 Router
 #
@@ -141,7 +142,8 @@ async def create_play_session_endpoint(
             owner_guest_session_id=principal.guest_session_id,
         )
 
-    except GuestSessionInactiveError as error:
+    except (GuestSessionInactiveError, WithdrawnAccountError) as error:
+        # 게스트가 그사이 폐기 · 만료됐거나, 회원이 인증 뒤 탈퇴했다(STEP 22) — 둘 다 쿠키 주체 없음과 같은 401
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             detail=PLAY_LOGIN_REQUIRED,

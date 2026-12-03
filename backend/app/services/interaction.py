@@ -54,6 +54,7 @@ from app.services.play_activity import touch_locked_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import load_case_runtime, normalize_answer
 from app.services.scene_progress import clear_scenes
+from app.services.user_session import ensure_member_for_write
 
 RuntimeLoader = Callable[[str], PuzzleRuntimeDefinition]
 ClientContentLoader = Callable[[str], CaseClientContent]
@@ -146,9 +147,19 @@ async def process_interaction(
     *,
     runtime_loader: RuntimeLoader = load_case_runtime,
     client_content_loader: ClientContentLoader = load_case_client_content,
+    member_user_id: str | None = None,
 ) -> InteractionProcessResult:
+    """`member_user_id`(회원 주체일 때만)가 있으면 세션 행 잠금보다 먼저 회원 행을 공유 잠금하고 탈퇴 여부를 확인한다.
+
+    잠금 순서 「회원(공유) → 세션(배타) → 이벤트」 — 탈퇴(회원 배타 → 회차 → 이벤트 범위)와 같은 방향으로 맞췄다(시험한 조합은
+    설계 문서 `docs/withdrawal_game_race_design_v0.1.md` §5 · 한계는 §6).
+    탈퇴가 먼저 회원 행을 쥐었으면 기다렸다가 탈퇴를 보고 `WithdrawnAccountError`(아무것도 쓰지 않음), 이 요청이 먼저면
+    탈퇴가 이 commit 을 기다렸다가 방금 쓴 입력까지 지운다(STEP 22). 재전송 응답도 이 확인 뒤에 돌려준다.
+    """
     target_id, payload_json = _request_values(interaction)
     try:
+        if member_user_id is not None:
+            await ensure_member_for_write(db, member_user_id)
         play_session = await _get_play_session_for_update(db, play_session_id)
         if play_session is None:
             raise PlaySessionNotFoundError()

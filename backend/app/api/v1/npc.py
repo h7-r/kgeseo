@@ -34,13 +34,20 @@ from app.services.npc_turn_service import (
     process_npc_turn,
 )
 from app.services.pinned_content import PinnedContentStore
-from app.services.play_principal import require_play_origin, require_play_session_owner
+from app.services.play_principal import (
+    PlayPrincipal,
+    member_user_id,
+    play_login_required,
+    require_play_origin,
+    require_play_session_owner,
+)
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.session_content import (
     CASE_VERSION_UNAVAILABLE,
     CONTENT_VERSION_ERRORS,
     get_pinned_content_store,
 )
+from app.services.user_session import WithdrawnAccountError
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +139,8 @@ async def create_npc_turn_endpoint(
     generation: NpcGenerationConfig = Depends(get_npc_generation),
     event_loader: EventLoader = Depends(get_npc_event_loader),
     hint_ref_keys: HintRefKeys | None = Depends(get_hint_ref_keys),
+    # 위 dependencies 의 소유 확인과 같은 의존성(요청당 한 번) — 회원이면 쓰기 직전 탈퇴 확인에 쓴다(STEP 22)
+    principal: PlayPrincipal = Depends(require_play_session_owner),
 ) -> NpcTurnResponse:
     pack, pack_approval = general_pack
     try:
@@ -151,7 +160,11 @@ async def create_npc_turn_endpoint(
             generation=generation,
             event_loader=event_loader,
             hint_ref_keys=hint_ref_keys,
+            member_user_id=member_user_id(principal),
         )
+    except WithdrawnAccountError as error:
+        # 인증 뒤 쓰기 직전에 탈퇴가 확인됐다(STEP 22) — 쿠키 주체 없음과 같은 401, 이벤트 · 활동 시각 기록 없음
+        raise play_login_required() from error
     except PlaySessionNotFoundError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

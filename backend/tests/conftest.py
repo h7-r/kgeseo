@@ -189,6 +189,11 @@ async def _legacy_owner_check() -> None:
     return None
 
 
+async def _legacy_owner() -> PlayPrincipal:
+    # 라우트가 주체를 받는다(STEP 22 — 회원이면 쓰기 직전 탈퇴 확인). 예전 테스트는 게스트로 본다(확인하지 않음).
+    return PlayPrincipal(kind="guest")
+
+
 @pytest.fixture(autouse=True)
 def legacy_play_auth(request: pytest.FixtureRequest) -> Iterator[None]:
     """기존 테스트에서만 플레이 API 의 쿠키 주체 · 소유권 · Origin 의존성을 예전 동작으로 바꾼다."""
@@ -197,7 +202,7 @@ def legacy_play_auth(request: pytest.FixtureRequest) -> Iterator[None]:
         return
     overrides = {
         current_play_principal: _legacy_play_principal,
-        require_play_session_owner: _legacy_owner_check,
+        require_play_session_owner: _legacy_owner,
         require_play_origin: _legacy_owner_check,
     }
     app.dependency_overrides.update(overrides)

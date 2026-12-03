@@ -55,7 +55,13 @@ from app.services.hint_ref import (
 )
 from app.services.interaction import IdempotencyConflictError, PuzzleNotFoundError
 from app.services.pinned_content import PinnedContentStore
-from app.services.play_principal import require_play_origin, require_play_session_owner
+from app.services.play_principal import (
+    PlayPrincipal,
+    member_user_id,
+    play_login_required,
+    require_play_origin,
+    require_play_session_owner,
+)
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import CaseRuntimeNotFoundError, PuzzleRuntimeError
 from app.services.session_content import (
@@ -64,6 +70,7 @@ from app.services.session_content import (
     get_pinned_content_store,
     resolve_session_hint_loaders,
 )
+from app.services.user_session import WithdrawnAccountError
 
 router = APIRouter(
     prefix="/play-sessions",
@@ -100,6 +107,7 @@ async def _process_hint_request(
     hint_ref_keys: HintRefKeys | None,
     rules: HintAccessRules,
     economy: HintEconomyConfig,
+    principal: PlayPrincipal,
 ) -> HintUnlockProcessResult | JSONResponse:
     try:
         loaders = await resolve_session_hint_loaders(db, play_session_id, content_store)
@@ -124,7 +132,11 @@ async def _process_hint_request(
             ),
             runtime_loader=loaders.runtime_loader,
             economy=economy,
+            member_user_id=member_user_id(principal),
         )
+    except WithdrawnAccountError as error:
+        # 인증 뒤 쓰기 직전에 탈퇴가 확인됐다(STEP 22) — 쿠키 주체 없음과 같은 401, 차감 · 기록 없음
+        raise play_login_required() from error
     except HintBalanceEmptyError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -236,6 +248,8 @@ async def request_hint_endpoint(
     hint_ref_keys: HintRefKeys | None = Depends(get_hint_ref_keys),
     rules: HintAccessRules = Depends(get_hint_access_rules),
     economy: HintEconomyConfig = Depends(get_hint_economy_config),
+    # 위 dependencies 의 소유 확인과 같은 의존성(요청당 한 번) — 회원이면 쓰기 직전 탈퇴 확인에 쓴다(STEP 22)
+    principal: PlayPrincipal = Depends(require_play_session_owner),
 ):
     return await _process_hint_request(
         db,
@@ -245,6 +259,7 @@ async def request_hint_endpoint(
         hint_ref_keys=hint_ref_keys,
         rules=rules,
         economy=economy,
+        principal=principal,
     )
 
 
@@ -264,6 +279,8 @@ async def unlock_hint_alias_endpoint(
     content_store: PinnedContentStore = Depends(get_pinned_content_store),
     rules: HintAccessRules = Depends(get_hint_access_rules),
     economy: HintEconomyConfig = Depends(get_hint_economy_config),
+    # 위 dependencies 의 소유 확인과 같은 의존성(요청당 한 번) — 회원이면 쓰기 직전 탈퇴 확인에 쓴다(STEP 22)
+    principal: PlayPrincipal = Depends(require_play_session_owner),
 ):
     """호환 별칭(PM v0.4.10 §1). 정식 경로와 같은 처리 함수를 부른다. FE 이전 뒤 없앤다."""
 
@@ -280,4 +297,5 @@ async def unlock_hint_alias_endpoint(
         hint_ref_keys=None,
         rules=rules,
         economy=economy,
+        principal=principal,
     )

@@ -57,17 +57,29 @@ async def resolve_play_principal(
     return None
 
 
+def play_login_required() -> HTTPException:
+    """플레이 API 의 401(쿠키 주체 없음). 인증을 지난 뒤 쓰기 직전에 탈퇴가 확인된 요청도 같은 응답이다(STEP 22)."""
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        detail=PLAY_LOGIN_REQUIRED,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def member_user_id(principal: PlayPrincipal) -> str | None:
+    """회원 주체면 그 회원 id — 서비스가 쓰기 직전에 탈퇴 여부를 잠금 읽기로 다시 확인한다(`ensure_member_for_write`).
+
+    게스트면 None 이다. 게스트 요청은 이 확인을 하지 않는다(동작 그대로)."""
+    return principal.user_id if principal.kind == "user" else None
+
+
 async def current_play_principal(
     request: Request, response: Response, db: AsyncSession = Depends(get_db)
 ) -> PlayPrincipal:
     response.headers["Cache-Control"] = "no-store"
     principal = await resolve_play_principal(db, request)
     if principal is None:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            detail=PLAY_LOGIN_REQUIRED,
-            headers={"Cache-Control": "no-store"},
-        )
+        raise play_login_required()
     return principal
 
 

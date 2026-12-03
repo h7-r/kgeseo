@@ -24,6 +24,7 @@ from app.services.pinned_content import (
     ContentPin,
     PinnedContent,
 )
+from app.services.user_session import ensure_member_for_write
 
 ClientContentLoader = Callable[[str], CaseClientContent]
 # 고정 세션을 새로 만들 때 같은 DB 트랜잭션에서 게시 상태를 확인한다. 허용하지 않으면 PinnedContentError를 던진다.
@@ -166,6 +167,15 @@ async def create_play_session(
     if pinned_content is not None:
         try:
             await publication_guard(db, pinned_content.pin)
+        except BaseException:
+            await db.rollback()
+            raise
+
+    if owner_user_id is not None:
+        # 회원 회차: 인증 뒤 탈퇴가 끝났으면 만들지 않는다(STEP 22). 회원 행 공유 잠금이라 탈퇴(회원 배타)가 먼저면 기다렸다가
+        # 탈퇴를 보고 `WithdrawnAccountError`, 이 생성이 먼저면 탈퇴가 이 commit 을 기다린다. 게시 행(공유)은 탈퇴가 잠그지 않는다.
+        try:
+            await ensure_member_for_write(db, owner_user_id)
         except BaseException:
             await db.rollback()
             raise
