@@ -770,3 +770,62 @@ BETA_EVENTS = {
     ),
     **_rate_limited("1500회"),
 }
+
+# --- 시험운영 종료(STEP 23A, 설계 `docs/service_shutdown_design_v0.2.md`) ---
+# 종료 뒤 막는 라우트는 410 `service_ended`(FE 계약 B4). 다른 410(익명 세션 만료, 문장 detail)과 `detail.code` 로 가른다.
+_SERVICE_ENDED_SUMMARY = (
+    "시험운영이 종료됐다(`SERVICE_ENDS_AT` 경과 또는 `SERVICE_FORCE_ENDED`). 인증 여부와 상관없이 같은 응답이다."
+    " `detail.code` 로 판단한다." + _NO_STORE
+)
+SERVICE_ENDED = {410: error(CodedError, _SERVICE_ENDED_SUMMARY, "service_ended")}
+
+# 이메일 로그인 · GET /me 는 종료 뒤에도 관리자만 기존 응답(설계 §5). 그 밖은 410
+LOGIN = {
+    **LOGIN,
+    410: error(
+        CodedError,
+        "시험운영 종료 뒤 — 비밀번호가 맞는 관리자 외의 모든 결과(관리자 틀림 · 회원 맞음/틀림 · 없는 계정 · 탈퇴 · 소셜 전용)."
+        " 실패로 세고 세션 · 쿠키를 주지 않는다. 잠금 중이면 기존 429 · `Retry-After`."
+        + _NO_STORE,
+        "service_ended",
+    ),
+}
+ME_READ = {**ME_READ, **SERVICE_ENDED}
+GAME_SAVE_WRITE = {**GAME_SAVE_WRITE, **SERVICE_ENDED}
+GAME_SAVE_DELETE = {**GAME_SAVE_DELETE, **SERVICE_ENDED}
+ME_WITHDRAWAL = {**ME_WITHDRAWAL, **SERVICE_ENDED}
+ME_PASSWORD = {**ME_PASSWORD, **SERVICE_ENDED}
+CHARACTER_WRITE = {**CHARACTER_WRITE, **SERVICE_ENDED}
+GOOGLE_LOGIN = {**GOOGLE_LOGIN, **SERVICE_ENDED}
+NAVER_LOGIN = {**NAVER_LOGIN, **SERVICE_ENDED}
+REGISTER = {**REGISTER, **SERVICE_ENDED}
+EMAIL_EXISTS = {**EMAIL_EXISTS, **SERVICE_ENDED}
+NICKNAME_EXISTS = {**NICKNAME_EXISTS, **SERVICE_ENDED}
+SOCIAL_ONBOARDING = {**SOCIAL_ONBOARDING, **SERVICE_ENDED}
+PASSWORD_RESET_REQUEST = {**PASSWORD_RESET_REQUEST, **SERVICE_ENDED}
+PASSWORD_RESET_VERIFY = {**PASSWORD_RESET_VERIFY, **SERVICE_ENDED}
+PASSWORD_RESET_COMPLETE = {**PASSWORD_RESET_COMPLETE, **SERVICE_ENDED}
+INQUIRY_CREATE = {**INQUIRY_CREATE, **SERVICE_ENDED}
+LOBBY_TICKET = {**LOBBY_TICKET, **SERVICE_ENDED}
+BETA_EVENTS = {**BETA_EVENTS, **SERVICE_ENDED}
+ANONYMOUS_SESSION_CREATE = {**ANONYMOUS_SESSION_CREATE, **SERVICE_ENDED}
+CASE_BUNDLE = {**CASE_BUNDLE, **SERVICE_ENDED}
+PLAY_SESSION_READ = {**PLAY_SESSION_READ, **SERVICE_ENDED}
+PLAY_SESSION_CLUES = {**PLAY_SESSION_CLUES, **SERVICE_ENDED}
+PLAY_SESSION_BUNDLE = {**PLAY_SESSION_BUNDLE, **SERVICE_ENDED}
+INTERACTION = {**INTERACTION, **SERVICE_ENDED}
+HINT = {**HINT, **SERVICE_ENDED}
+HINT_ALIAS = {**HINT_ALIAS, **SERVICE_ENDED}
+NPC_TURN = {**NPC_TURN, **SERVICE_ENDED}
+# 회차 생성은 410 이 둘이다 — 익명 세션 만료(문장 detail, 기존)와 시험운영 종료(`code`)
+PLAY_SESSION_CREATE = {
+    **PLAY_SESSION_CREATE,
+    410: error(
+        ErrorMessage | CodedError,
+        "익명 세션이 만료됐다(문장 detail, 기존) 또는 시험운영이 종료됐다(`detail.code` = `service_ended`, "
+        + _SERVICE_ENDED_SUMMARY
+        + ")",
+        "Anonymous session has expired.",
+        "service_ended",
+    ),
+}

@@ -18,6 +18,7 @@ from app.services.request_rate_limit import (
     enforce_rate_limit,
     get_request_rate_limiter,
 )
+from app.services.service_phase import require_service_active
 
 # 익명 세션 관련 API들을 묶는 Router
 router = APIRouter(
@@ -33,7 +34,7 @@ router = APIRouter(
     # 응답 JSON 구조를 FastAPI가 검증하도록 지정
     response_model=AnonymousSessionCreateResponse,
     responses=error_responses.ANONYMOUS_SESSION_CREATE,
-    dependencies=[Depends(require_play_origin)],
+    dependencies=[Depends(require_play_origin), Depends(require_service_active)],
 )
 async def create_anonymous_session_endpoint(
     request: Request,

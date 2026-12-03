@@ -21,6 +21,7 @@ from app.schemas.beta_event import BetaEventBatch, BetaEventBatchResult, BetaEve
 from app.services.local_auth import utc_now
 from app.services.play_principal import require_play_origin, resolve_play_principal
 from app.services.request_rate_limit import BETA_EVENTS, limit_by_ip
+from app.services.service_phase import require_service_active
 
 MAX_BODY_BYTES = 64 * 1024
 
@@ -86,7 +87,11 @@ def _validation_error(error: ValidationError) -> JSONResponse:
     "",
     response_model=BetaEventBatchResult,
     responses=error_responses.BETA_EVENTS,
-    dependencies=[Depends(require_play_origin), Depends(limit_by_ip(BETA_EVENTS))],
+    dependencies=[
+        Depends(require_play_origin),
+        Depends(require_service_active),
+        Depends(limit_by_ip(BETA_EVENTS)),
+    ],
     openapi_extra=_REQUEST_BODY,
 )
 async def receive_beta_events(

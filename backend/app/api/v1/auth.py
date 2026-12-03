@@ -76,6 +76,14 @@ from app.services.request_rate_limit import (
     SOCIAL_ONBOARDING_COMPLETE,
     limit_by_ip,
 )
+from app.services.service_phase import (
+    ServiceClock,
+    get_service_clock,
+    is_admin_role,
+    is_service_ended,
+    require_service_active,
+    service_ended_error,
+)
 from app.services.social_auth import (
     authenticate_social_user,
 )
@@ -112,12 +120,14 @@ async def _establish_login(
     user_id: str,
     refused: HTTPException | None = None,
     verified_password_hash: str | None = None,
+    transfer_guest: bool = True,
 ) -> None:
     """로그인 성공 공통 처리(11/6 PM): 로그인 세션 쿠키를 주고, 유효한 게스트 쿠키가 있으면 그 진행을 계정으로 옮긴다.
 
     승계가 실패해도 로그인은 성공으로 두고 게스트 진행은 지우지 않는다(transfer_guest_to_user).
     인증을 마친 바로 그 사이에 계정이 탈퇴했으면(11/17) 세션을 주지 않고 `refused` 로 답한다 — 그 경로가 이미 쓰는 오류라 탈퇴 여부를
     따로 드러내지 않는다(이메일 로그인 = 401 `Invalid email or password.`, 그 밖 = 409 문장).
+    시험운영 종료 뒤 관리자 로그인(STEP 23A)은 `transfer_guest=False` — 종료 뒤 새 플레이 데이터를 만들지 않는다(END-D8).
     """
     try:
         await start_session(
@@ -125,7 +135,8 @@ async def _establish_login(
         )
     except (WithdrawnAccountError, PasswordChangedDuringLoginError) as error:
         raise (refused or _social_login_refused()) from error
-    await transfer_guest_to_user(db, http_request, response, user_id)
+    if transfer_guest:
+        await transfer_guest_to_user(db, http_request, response, user_id)
 
 
 router = APIRouter(
@@ -141,7 +152,7 @@ router = APIRouter(
     response_model=SocialUserResponse | SocialOnboardingRequiredResponse,
     responses=error_responses.GOOGLE_LOGIN,
     # IP 당 요청 빈도(11/18). 가입과 같은 자리 — Origin 검사 다음, 본문 검증보다 먼저
-    dependencies=[Depends(limit_by_ip(SOCIAL_GOOGLE))],
+    dependencies=[Depends(require_service_active), Depends(limit_by_ip(SOCIAL_GOOGLE))],
 )
 async def login_with_google(
     request: GoogleLoginRequest,
@@ -186,7 +197,7 @@ async def login_with_google(
     "/naver",
     response_model=SocialUserResponse | SocialOnboardingRequiredResponse,
     responses=error_responses.NAVER_LOGIN,
-    dependencies=[Depends(limit_by_ip(SOCIAL_NAVER))],
+    dependencies=[Depends(require_service_active), Depends(limit_by_ip(SOCIAL_NAVER))],
 )
 async def login_with_naver(
     request: NaverLoginRequest,
@@ -264,7 +275,7 @@ async def login_with_naver(
     status_code=status.HTTP_201_CREATED,
     responses=error_responses.REGISTER,
     # IP 당 요청 빈도(PR B). 라우터의 Origin 검사 다음, 본문 검증 · DB 보다 먼저 센다.
-    dependencies=[Depends(limit_by_ip(REGISTER))],
+    dependencies=[Depends(require_service_active), Depends(limit_by_ip(REGISTER))],
 )
 async def register_local_account(
     request: LocalRegisterRequest,
@@ -356,8 +367,14 @@ async def login_local_account(
     http_request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
+    clock: ServiceClock = Depends(get_service_clock),
 ) -> LocalAuthResponse:
+    """시험운영 종료 뒤(STEP 23A, END-D2 · D3 · B7 · B8): IP 빈도 · 이메일/IP 잠금(429 · Retry-After)과 비밀번호 확인은 그대로 하고,
+    **비밀번호가 맞는 관리자**(검증 뒤 DB `role`)만 200 이다. 그 밖(관리자 틀림 · 회원 맞음/틀림 · 없는 계정 · 탈퇴 · 소셜 전용)은 모두
+    실패로 세고 같은 410 `service_ended` — 세션 · 쿠키 · 게스트 승계 · 실패 기록 정리 없음. 종료 판정은 요청 처음에 한 번 한다.
+    """
     response.headers["Cache-Control"] = "no-store"
+    ended = is_service_ended(clock())
     retry_after = await login_lock_remaining_seconds(db, http_request, request.email)
     if retry_after is not None:
         raise HTTPException(
@@ -374,11 +391,17 @@ async def login_local_account(
         user = await local_auth.login_user(db, request.email, request.password)
     except local_auth.InvalidLocalCredentialsError as error:
         await record_login_failure(db, http_request, request.email)
+        if ended:
+            raise service_ended_error() from error
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
             headers={"Cache-Control": "no-store"},
         ) from error
+    if ended and not is_admin_role(user.role):
+        # 비밀번호가 맞아도 종료 정책으로 거절한 일반 회원 로그인은 실패로 센다(END-D3) — 잠금으로 비밀번호 일치 여부가 드러나지 않게
+        await record_login_failure(db, http_request, request.email)
+        raise service_ended_error()
 
     # 방금 확인한 해시 — 실패 기록 정리(커밋)보다 먼저, 같은 스냅숏에서 읽는다. 세션을 만들기 전에 비밀번호가 바뀌었으면
     # (찾기 완료 · 변경과 겹친 로그인) start_session 이 거절한다(11/25)
@@ -389,12 +412,15 @@ async def login_local_account(
         http_request,
         response,
         user.id,
-        refused=HTTPException(
+        refused=service_ended_error()
+        if ended
+        else HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
             headers={"Cache-Control": "no-store"},
         ),
         verified_password_hash=verified_password_hash,
+        transfer_guest=not ended,
     )
     return LocalAuthResponse(user=local_auth.user_to_payload(user))
 
@@ -403,7 +429,7 @@ async def login_local_account(
     "/email-exists",
     response_model=LocalExistsResponse,
     responses=error_responses.EMAIL_EXISTS,
-    dependencies=[Depends(limit_by_ip(EMAIL_EXISTS))],
+    dependencies=[Depends(require_service_active), Depends(limit_by_ip(EMAIL_EXISTS))],
 )
 async def check_email_exists(
     request: EmailExistsRequest,
@@ -418,7 +444,10 @@ async def check_email_exists(
     "/nickname-exists",
     response_model=LocalExistsResponse,
     responses=error_responses.NICKNAME_EXISTS,
-    dependencies=[Depends(limit_by_ip(NICKNAME_EXISTS))],
+    dependencies=[
+        Depends(require_service_active),
+        Depends(limit_by_ip(NICKNAME_EXISTS)),
+    ],
 )
 async def check_nickname_exists(
     request: NicknameExistsRequest,
@@ -473,7 +502,10 @@ def account_link_required_exception() -> HTTPException:
     response_model=SocialUserResponse,
     status_code=201,
     responses=error_responses.SOCIAL_ONBOARDING,
-    dependencies=[Depends(limit_by_ip(SOCIAL_ONBOARDING_COMPLETE))],
+    dependencies=[
+        Depends(require_service_active),
+        Depends(limit_by_ip(SOCIAL_ONBOARDING_COMPLETE)),
+    ],
 )
 async def complete_social_account(
     request: SocialOnboardingCompleteRequest,
@@ -547,7 +579,10 @@ def _no_store_error(status_code: int, code: str, message: str) -> HTTPException:
     "/password-reset/request",
     response_model=PasswordResetAccepted,
     responses=error_responses.PASSWORD_RESET_REQUEST,
-    dependencies=[Depends(limit_by_ip(PASSWORD_RESET_REQUEST))],
+    dependencies=[
+        Depends(require_service_active),
+        Depends(limit_by_ip(PASSWORD_RESET_REQUEST)),
+    ],
 )
 async def request_password_reset(
     request: PasswordResetRequest,
@@ -582,7 +617,10 @@ async def request_password_reset(
     "/password-reset/verify",
     response_model=PasswordResetVerifyResponse,
     responses=error_responses.PASSWORD_RESET_VERIFY,
-    dependencies=[Depends(limit_by_ip(PASSWORD_RESET_VERIFY))],
+    dependencies=[
+        Depends(require_service_active),
+        Depends(limit_by_ip(PASSWORD_RESET_VERIFY)),
+    ],
 )
 async def verify_password_reset_code(
     request: PasswordResetVerifyRequest,
@@ -620,7 +658,10 @@ async def verify_password_reset_code(
     "/password-reset/complete",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses.PASSWORD_RESET_COMPLETE,
-    dependencies=[Depends(limit_by_ip(PASSWORD_RESET_COMPLETE))],
+    dependencies=[
+        Depends(require_service_active),
+        Depends(limit_by_ip(PASSWORD_RESET_COMPLETE)),
+    ],
 )
 async def complete_password_reset(
     request: PasswordResetCompleteRequest,

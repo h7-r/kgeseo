@@ -1,11 +1,16 @@
 # .env에 있는 MySQL 설정을 Python에서 읽는 파일
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AwareDatetime, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 from app.core.deployment import validate_deployment
+
+KST = timezone(timedelta(hours=9), "KST")
+# 시험운영 종료 시각(PM A1 · END-D6, 12/01 승인). 설정으로 이보다 늦출 수 없다 — 앞당기기만 된다
+SERVICE_ENDS_AT_DEFAULT = datetime(2027, 1, 1, 0, 0, tzinfo=KST)
 
 
 class Settings(BaseSettings):
@@ -103,6 +108,21 @@ class Settings(BaseSettings):
     # 공식 일반 대사 팩(`<pack_id>/v<pack_version>`, 예: general_default/v1). 비어 있으면 일반 팩을 공급하지 않는다.
     # 공급해도 `npc_approval_reviews`의 dialogue_pack G1~G3 승인이 그 팩 fingerprint에 있을 때만 대사를 쓴다.
     npc_general_pack: str = ""
+
+    # 시험운영 종료(STEP 23A, 설계 docs/service_shutdown_design_v0.2.md §4). 매 요청 `종료 = 강제 or 지금 >= 종료 시각`.
+    # 종료 시각은 오프셋 필수(없으면 시작 실패) · 기본값보다 늦은 값도 시작 실패(재개 금지, END-D6). 이른 값 = 앞당기기.
+    # 강제 종료는 재시작해야 적용된다. **이 두 키는 이 기능을 배포한 뒤에만 .env 에 넣는다**(옛 코드는 모르는 키로 시작하지 못한다).
+    service_ends_at: AwareDatetime = SERVICE_ENDS_AT_DEFAULT
+    service_force_ended: bool = False
+
+    @field_validator("service_ends_at")
+    @classmethod
+    def service_end_not_postponed(cls, value: datetime) -> datetime:
+        if value > SERVICE_ENDS_AT_DEFAULT:
+            raise ValueError(
+                "SERVICE_ENDS_AT cannot be later than the approved end time"
+            )
+        return value
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -42,6 +42,7 @@ from app.services.play_principal import (
     require_play_session_owner,
 )
 from app.services.play_session import PlaySessionNotFoundError
+from app.services.service_phase import require_service_active
 from app.services.session_content import (
     CASE_VERSION_UNAVAILABLE,
     CONTENT_VERSION_ERRORS,
@@ -125,7 +126,11 @@ def get_hint_ref_keys() -> HintRefKeys | None:
     response_model=NpcTurnResponse,
     status_code=status.HTTP_200_OK,
     responses=error_responses.NPC_TURN,
-    dependencies=[Depends(require_play_origin), Depends(require_play_session_owner)],
+    dependencies=[
+        Depends(require_play_origin),
+        Depends(require_service_active),
+        Depends(require_play_session_owner),
+    ],
 )
 async def create_npc_turn_endpoint(
     play_session_id: UUID,
