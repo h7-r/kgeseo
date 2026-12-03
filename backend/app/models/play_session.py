@@ -150,6 +150,15 @@ class PlaySession(Base):
         nullable=True,
     )
 
+    # 마지막 플레이 시각(UTC naive, 게스트 정기 파기 「마지막 플레이 30일」 기준 · GUEST-D1, 12/02).
+    # 처리가 확정된 플레이어 시작 쓰기만 갱신한다 — 회차 생성 · 상호작용(오답 · 상태 변화 없음 포함) · 힌트 요청 ·
+    # NPC player_message. NPC auto · 재전송 · 조회 · 거절 요청은 바꾸지 않는다. 갱신은 그 쓰기와 같은 트랜잭션에서,
+    # 이전 값보다 늦을 때만(`app.services.play_activity`). 기존 행은 NULL 로 두고 별도 백필 CLI 가 채운다.
+    last_played_at: Mapped[datetime | None] = mapped_column(
+        DATETIME(fsp=6),
+        nullable=True,
+    )
+
     # 특정 익명 사용자의 플레이 기록을 찾을 때 사용하기 위한 Index
     __table_args__ = (
         Index(
@@ -160,6 +169,12 @@ class PlaySession(Base):
         Index(
             "ix_play_sessions_owner_anonymous_session_id",
             "owner_anonymous_session_id",
+        ),
+        # 게스트 정기 파기 후보 선정(게스트 소유 · 마지막 플레이 기준)
+        Index(
+            "ix_play_sessions_owner_anon_last_played",
+            "owner_anonymous_session_id",
+            "last_played_at",
         ),
     )
 

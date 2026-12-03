@@ -59,6 +59,7 @@ from app.services.interaction import (
     _to_db_datetime,
 )
 from app.services.pinned_content import ensure_loaders_match_session
+from app.services.play_activity import touch_locked_play_session
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import load_case_runtime
 
@@ -209,6 +210,8 @@ async def unlock_hint(
             play_session.hint_balance = result.hint_balance
             play_session.help_used = result.help_used
             play_session.updated_at = now_db
+        # 힌트 요청(새 해금 · 이미 연 단계 다시 보기 모두 이벤트가 남는 확정 요청)은 플레이어 활동이다(GUEST-D1)
+        touch_locked_play_session(play_session, now_db)
 
         db.add(
             InteractionEvent(

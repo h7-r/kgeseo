@@ -7,6 +7,9 @@
 - 코드: `scripts/purge_retention_data.py`(CLI) · `app/services/data_retention.py`(조건 · 배치).
 - **운영 상태(PM 운영 확인 보고 11/26 — 이 문서 작성자가 운영 서버에서 직접 확인한 것은 아니다)**: #213 병합 · 운영 배포 완료, systemd
   service · timer 등록, 운영 시험 실행 정상 종료. 첫 정기 실행 예정 2026-11-27 04:10 KST.
+- **v0.4(12/02 STEP 20-2C-3C~3E, 운영 반영 전)**: 작업 ⑦ `guest_play_purge` · ⑧ `social_onboarding_purge` 를 코드에 더했다. 둘 다 **명시 실행 전용**이라
+  `--execute` 에서 `--tasks` 를 생략해도 돌지 않고(기존 6종만 — 이전과 같은 범위), 운영 service 의 `--tasks` 는 바꾸지 않았다. 반영 절차는 §10.
+  마이그레이션 `4efc37c15f8c`(`play_sessions.last_played_at` + 색인)와 백필 CLI `scripts.backfill_last_played_at` 이 함께 들어간다.
 - 운영 등록 · 실제 실행 · 설정 변경은 PM 담당이다. 이 1차는 비밀번호 찾기 기능 · 새 마이그레이션 없이 단독으로 운영된다(후속 작업은 §9).
 
 ## 1. 작업
@@ -19,6 +22,8 @@
 | `login_throttle_purge` | 로그인 실패 집계(`login_throttles`, 이메일 · IP 키) 중 `window_started_at < 기준 − 1일` 그리고 잠금이 없거나 끝난(`locked_until < 기준`) 행 | 행 삭제 |
 | `password_reset_code_purge` | 비밀번호 재설정 코드(`password_reset_codes`) 중 `created_at <= 기준 − 1일` 인 행(사용 · 만료 여부 무관) | 행 삭제 |
 | `password_reset_verify_throttle_purge` | 코드 확인 실패 집계(`password_reset_verify_throttles`) 중 `window_started_at <= 기준 − 1일` 그리고 잠금이 없거나 끝난(`locked_until <= 기준`) 행 | 행 삭제 |
+| `guest_play_purge`(v0.4 · 명시 실행 전용) | 순수 게스트 회차 중 `last_played_at <= 기준 − 30일`(NULL · 레거시 · 회원 · 승계 · 유효 게스트 제외), 회차 없는 게스트는 발급 + 44일 | 회차 · 이벤트 · NPC 요청/본문(CASCADE) 삭제, 남은 참조 · 승계가 없을 때 게스트 · 익명 식별자 삭제. 표별 건수 출력. 상세: 설계 `guest_data_retention_design_v0.1.md` §8-1 |
+| `social_onboarding_purge`(v0.4 · 명시 실행 전용) | 소셜 온보딩 대기 행 중 `expires_at <= 기준 − 1일`(소비 여부 무관) | 행 삭제(설계 §10-1) |
 
 - 매일 실행한다. 종료 시각 전에는 `inquiry_purge` 만 `SKIPPED`(대상 건수는 보인다)이고, 다른 작업은 그대로 한다.
 - 이미 처리한 행은 다시 대상이 되지 않는다(같은 명령을 다시 실행해도 0건).
@@ -205,7 +210,7 @@ systemd journal(`journalctl -u waegok-retention-purge.service`)에서 본다. �
 | `FAIL` | 바꾼 행 없이 멈췄다(같은 두 경우) |
 | `NOT_RUN` | **실행 잠금을 잃어 시작하지 않은** 고른 작업(`reason=<사유>`) — 대상 건수만 보인다 |
 | `SKIPPED` | 정책상 건너뜀(종료 시각 전 `inquiry_purge`) |
-| `NOT_SELECTED` | `--tasks` 로 고르지 않은 작업 |
+| `NOT_SELECTED` | `--tasks` 로 고르지 않은 작업. `reason=explicit_tasks_required` 는 명시 실행 전용 작업(⑦ ⑧)이라 이름을 적어야 돈다는 뜻 |
 - 일반 DB 오류로 멈춘 작업 뒤에도 다음 작업은 한다. **잠금 유실만** 실행 전체를 멈춘다.
 - 이미 커밋한 배치의 건수(`processed` · `batches` · `replies_deleted`)는 그대로 나온다 — 커밋한 배치는 롤백되지 않는다.
 
@@ -314,3 +319,21 @@ systemd-run --wait --pipe --quiet \
 6. 되돌리기: `--tasks` 에서 신규 3개 이름만 빼고 `daemon-reload`(이미 지운 행은 백업 복구 외에는 되돌릴 수 없다).
 
 - 예전 · 모르는 이름이 `--tasks` 에 있으면 실행하지 않는다(종료 2) — 작업 이름을 바꾸는 후속 PR 은 service 도 함께 고쳐야 한다.
+
+## 10. 게스트 플레이 · 소셜 온보딩 파기 운영 반영(v0.4 · 미반영 · PM 수행)
+
+**승인 구분**: PM 의 「첫 게스트 파기 전 통계 선행 조건 충족」(12/02) 확인은 **실제 삭제 승인이 아니다**. 실제 파기 실행 · timer 추가는 아래 순서의
+각 단계 확인과 PM 의 별도 승인 뒤에만 한다.
+
+| 순서 | 할 일 | 확인 |
+|---|---|---|
+| 1 | PR 병합 · `deploy-backend` 성공 | `alembic current` = `4efc37c15f8c`. **운영 MySQL 8.4.11 의 DDL 동작(INSTANT 선택 · `ALGORITHM=INPLACE, LOCK=NONE` 수락 · 메타데이터 잠금 대기)은 직접 검증하지 않았다**(격리 시험은 8.0.46). 배포는 긴 트랜잭션이 없는 때. 부분 적용(열만 추가 · 색인 실패) 대응은 설계 §13-1 — 열 삭제를 무조건 쓰지 않는다 |
+| 2 | **모든 앱 인스턴스**가 새 버전인지 확인 · 새 활동의 `last_played_at` 기록 확인(건수만) | 옛 인스턴스가 남아 있으면 백필하지 않는다 |
+| 3 | 백필 dry-run `python -m scripts.backfill_last_played_at` → PM 승인 → `--execute --confirm waegok` | dry-run 의 `restorable` · `kept_null_future`, 실행 뒤 `updated` · 재실행 `updated=0` |
+| 4 | 파기 dry-run `python -m scripts.purge_retention_data --tasks guest_play_purge,social_onboarding_purge` | ⑦ 줄의 `expected_<표>=` · `expected_protected_*=`. **`expected_protected_null_backfill_missing=0`** 이어야 한다(0 이 아니면 백필 누락 — 진행하지 않는다). ⑧ 줄의 `targets` |
+| 5 | PM 승인 뒤 수동 한 번: `--execute --confirm waegok --tasks guest_play_purge,social_onboarding_purge` | ⑦ 줄의 `play_sessions=` 등 표별 건수가 4 의 예상과 같은지(사이에 플레이가 있으면 줄어든다), `status=OK` |
+| 6 | service `--tasks` 끝에 두 이름을 덧붙임(기존 이름 그대로) · `daemon-reload` | 다음 04:10 실행 뒤 journal 의 8줄 모두 `OK`(또는 `SKIPPED`) |
+| 되돌리기 | `--tasks` 에서 두 이름만 빼고 `daemon-reload` | 이미 지운 행은 백업 외에는 되돌릴 수 없다 |
+
+- 백필과 파기는 같은 실행 잠금(`GET_LOCK`)을 쓴다 — 동시에 실행하면 늦은 쪽이 종료 코드 3 으로 아무것도 바꾸지 않는다.
+- ⑦ 결과의 `kept_*` 는 배치마다 센 「남긴 식별자」 수다(오류 아님, 고유 행 수 아님).
