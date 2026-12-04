@@ -173,6 +173,8 @@ def test_transfer_keeps_guest_cookie_unless_transferred(
         return outcome
 
     monkeypatch.setattr(guest_session, "AsyncSession", FakeTx)
+    # 앞선 시험이 alembic 명령(로깅 fileConfig — 기존 로거를 끈다)을 돌렸으면 이 로거가 꺼져 있다. 이 시험 동안만 켠다
+    monkeypatch.setattr(logging.getLogger(guest_session.__name__), "disabled", False)
     monkeypatch.setattr(guest_session, "_transfer", transfer)
     response = Response()
     with caplog.at_level(logging.INFO, logger=guest_session.__name__):

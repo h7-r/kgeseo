@@ -37,6 +37,14 @@ from app.services.password_reset import (
     change_password,
 )
 from app.services.registration_input_policy import InvalidPasswordError
+from app.services.service_phase import (
+    ServiceClock,
+    get_service_clock,
+    is_admin_role,
+    is_service_ended,
+    require_service_active,
+    service_ended_error,
+)
 from app.services.user_session import (
     SESSION_COOKIE,
     SESSION_COOKIE_OPTIONS,
@@ -175,7 +183,12 @@ async def list_owned_items(db: AsyncSession, user_id: str) -> list[OwnedItem]:
 async def read_me(
     user: AppUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
+    clock: ServiceClock = Depends(get_service_clock),
 ) -> MeResponse:
+    # 시험운영 종료 뒤(STEP 23A, FE 계약 B9): 기존 세션 확인(없음 · 만료 · 폐기 · 탈퇴는 기존 401)을 지난 뒤, 관리자 세션만 기존 200 이고
+    # 일반 회원 세션은 410 이다. 관리자 여부는 세션이 가리키는 회원 행의 `role` 로만 본다
+    if is_service_ended(clock()) and not is_admin_role(user.role):
+        raise service_ended_error()
     return MeResponse(
         user_id=user.id,
         email=user.email,
@@ -224,6 +237,7 @@ def _coded(status_code: int, code: str, message: str) -> HTTPException:
     "/password",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses.ME_PASSWORD,
+    dependencies=[Depends(require_service_active)],
 )
 async def change_my_password(
     body: PasswordChangeRequest,
@@ -288,6 +302,7 @@ _WITHDRAWAL_REFUSALS = {
     "/withdrawal",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses.ME_WITHDRAWAL,
+    dependencies=[Depends(require_service_active)],
 )
 async def withdraw(
     body: WithdrawalRequest,
@@ -346,7 +361,10 @@ async def withdraw(
 
 
 @router.get(
-    "/inquiries", response_model=MyInquiryList, responses=error_responses.ME_READ
+    "/inquiries",
+    response_model=MyInquiryList,
+    responses=error_responses.ME_READ,
+    dependencies=[Depends(require_service_active)],
 )
 async def read_my_inquiries(
     user: AppUser = Depends(current_user),
@@ -390,6 +408,7 @@ async def read_my_inquiries(
     "/game-save",
     response_model=GameSaveResponse | None,
     responses=error_responses.ME_READ,
+    dependencies=[Depends(require_service_active)],
 )
 async def read_game_save(
     user: AppUser = Depends(current_user),
@@ -403,6 +422,7 @@ async def read_game_save(
     "/game-save",
     response_model=GameSaveResponse,
     responses=error_responses.GAME_SAVE_WRITE,
+    dependencies=[Depends(require_service_active)],
 )
 async def write_game_save(
     body: GameSaveWrite,
@@ -484,6 +504,7 @@ async def write_game_save(
     "/game-save",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=error_responses.GAME_SAVE_DELETE,
+    dependencies=[Depends(require_service_active)],
 )
 async def delete_game_save(
     user: AppUser = Depends(current_user),
@@ -497,6 +518,7 @@ async def delete_game_save(
     "/character",
     response_model=CharacterResponse | None,
     responses=error_responses.ME_READ,
+    dependencies=[Depends(require_service_active)],
 )
 async def read_character(
     user: AppUser = Depends(current_user),
@@ -516,6 +538,7 @@ async def read_character(
     "/character",
     response_model=CharacterResponse,
     responses=error_responses.CHARACTER_WRITE,
+    dependencies=[Depends(require_service_active)],
 )
 async def write_character(
     body: CharacterWrite,
@@ -546,7 +569,12 @@ async def write_character(
     )
 
 
-@router.get("/items", response_model=list[OwnedItem], responses=error_responses.ME_READ)
+@router.get(
+    "/items",
+    response_model=list[OwnedItem],
+    responses=error_responses.ME_READ,
+    dependencies=[Depends(require_service_active)],
+)
 async def read_items(
     user: AppUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),

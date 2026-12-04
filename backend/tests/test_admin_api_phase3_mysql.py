@@ -343,8 +343,13 @@ def test_settings_maintenance_toggle_and_public_status():
         public = await get_json("/api/v1/site/status")
         assert public["maintenance"] == {"on": False, "message": ""}
         # 소셜 준비 여부는 설정값에 따르니 모양만(11/18) — 값 검사는 test_site_status.py
-        assert set(public) == {"maintenance", "social"}
+        # 시험운영 단계(STEP 23A, 계약 B1 — 기존 필드 유지 + service 추가). 시험 시계(conftest)는 운영 중이다
+        assert set(public) == {"maintenance", "social", "service"}
         assert set(public["social"]) == {"google", "naver"}
+        assert public["service"] == {
+            "phase": "active",
+            "ends_at": "2027-01-01T00:00:00+09:00",
+        }
 
         # 켜기 → 공개 상태에 바로 보인다 · 기록 update_setting
         turned_on = await put_json(

@@ -26,6 +26,7 @@ from app.services.request_rate_limit import (
     enforce_rate_limit,
     get_request_rate_limiter,
 )
+from app.services.service_phase import require_service_active
 from app.services.user_session import (
     WithdrawnAccountError,
     ensure_member_for_write,
@@ -43,6 +44,7 @@ router = APIRouter(
     response_model=InquiryCreated,
     status_code=status.HTTP_201_CREATED,
     responses=error_responses.INQUIRY_CREATE,
+    dependencies=[Depends(require_service_active)],
 )
 async def create_inquiry_endpoint(
     payload: InquiryCreate,

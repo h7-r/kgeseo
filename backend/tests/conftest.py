@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from typing import Any
 
 import pytest
@@ -14,6 +15,7 @@ from app.services.play_principal import (
     require_play_origin,
     require_play_session_owner,
 )
+from app.services.service_phase import get_service_clock
 
 
 class FakeAsyncSession:
@@ -211,6 +213,24 @@ def legacy_play_auth(request: pytest.FixtureRequest) -> Iterator[None]:
     finally:
         for dependency in overrides:
             app.dependency_overrides.pop(dependency, None)
+
+
+# 시험운영 종료 판정(STEP 23A)의 시험 시계. 실제 종료 시각(2027-01-01 KST)이 지난 뒤에도 기존 시험이 「운영 중」으로 돈다.
+# 가드를 끄는 것이 아니다 — 가드 · 강제 종료 설정은 그대로 판정하고, 요청이 읽는 지금 시각만 이 값이다.
+ACTIVE_SERVICE_NOW = datetime(2026, 12, 1, 3, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def active_service_clock(request: pytest.FixtureRequest) -> Iterator[None]:
+    """모든 시험의 종료 판정 시계를 운영 중 시각으로 고정한다. `real_service_clock` 표시 시험은 스스로 시계를 정한다."""
+    if request.node.get_closest_marker("real_service_clock") is not None:
+        yield
+        return
+    app.dependency_overrides[get_service_clock] = lambda: lambda: ACTIVE_SERVICE_NOW
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_service_clock, None)
 
 
 @pytest.fixture(autouse=True)

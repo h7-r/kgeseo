@@ -58,6 +58,7 @@ from app.services.puzzle_runtime import (
     InvalidCaseIdError,
     PuzzleRuntimeError,
 )
+from app.services.service_phase import require_service_active
 from app.services.session_content import (
     CASE_VERSION_UNAVAILABLE,
     CONTENT_VERSION_ERRORS,
@@ -90,7 +91,7 @@ def get_new_session_publication_guard() -> PublicationGuard:
     # FastAPI가 최종 응답 구조를 검증한다.
     response_model=PlaySessionCreateResponse,
     responses=error_responses.PLAY_SESSION_CREATE,
-    dependencies=[Depends(require_play_origin)],
+    dependencies=[Depends(require_play_origin), Depends(require_service_active)],
 )
 async def create_play_session_endpoint(
     # 클라이언트가 보내는 JSON Request Body
@@ -216,7 +217,7 @@ async def create_play_session_endpoint(
     "/{play_session_id}",
     response_model=PlaySessionReadResponse,
     responses=error_responses.PLAY_SESSION_READ,
-    dependencies=[Depends(require_play_session_owner)],
+    dependencies=[Depends(require_service_active), Depends(require_play_session_owner)],
 )
 async def get_play_session_endpoint(
     play_session_id: str,
@@ -260,7 +261,7 @@ async def get_play_session_endpoint(
     "/{play_session_id}/clues",
     response_model=PlaySessionCluesResponse,
     responses=error_responses.PLAY_SESSION_CLUES,
-    dependencies=[Depends(require_play_session_owner)],
+    dependencies=[Depends(require_service_active), Depends(require_play_session_owner)],
 )
 async def get_play_session_clues_endpoint(
     play_session_id: str,
@@ -302,7 +303,7 @@ async def get_play_session_clues_endpoint(
     "/{play_session_id}/bundle",
     response_model=CaseBundleResponse,
     responses=error_responses.PLAY_SESSION_BUNDLE,
-    dependencies=[Depends(require_play_session_owner)],
+    dependencies=[Depends(require_service_active), Depends(require_play_session_owner)],
 )
 async def get_play_session_bundle_endpoint(
     play_session_id: str,

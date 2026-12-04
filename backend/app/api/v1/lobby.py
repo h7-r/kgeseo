@@ -29,6 +29,7 @@ from app.services.lobby_ticket import (
     issue_ticket,
 )
 from app.services.nickname_policy import forbidden_terms_in, has_reserved_term
+from app.services.service_phase import require_service_active
 from app.services.user_session import current_user, require_same_origin
 
 router = APIRouter(
@@ -76,6 +77,8 @@ async def lobby_display_name(db: AsyncSession, user: AppUser) -> str:
     "/ticket",
     response_model=LobbyTicketResponse,
     responses=error_responses.LOBBY_TICKET,
+    # 시험운영 종료(STEP 23A, B10) — Origin(라우터) 다음, 회원 확인 · 발급 빈도 · 명단 · 발급보다 먼저
+    dependencies=[Depends(require_service_active)],
 )
 async def issue_lobby_ticket(
     request: Request,

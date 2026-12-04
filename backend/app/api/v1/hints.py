@@ -64,6 +64,7 @@ from app.services.play_principal import (
 )
 from app.services.play_session import PlaySessionNotFoundError
 from app.services.puzzle_runtime import CaseRuntimeNotFoundError, PuzzleRuntimeError
+from app.services.service_phase import require_service_active
 from app.services.session_content import (
     CASE_VERSION_UNAVAILABLE,
     CONTENT_VERSION_ERRORS,
@@ -238,7 +239,11 @@ async def _process_hint_request(
     response_model=HintUnlockProcessResult,
     status_code=status.HTTP_200_OK,
     responses=error_responses.HINT,
-    dependencies=[Depends(require_play_origin), Depends(require_play_session_owner)],
+    dependencies=[
+        Depends(require_play_origin),
+        Depends(require_service_active),
+        Depends(require_play_session_owner),
+    ],
 )
 async def request_hint_endpoint(
     play_session_id: UUID,
@@ -269,7 +274,11 @@ async def request_hint_endpoint(
     status_code=status.HTTP_200_OK,
     deprecated=True,
     responses=error_responses.HINT_ALIAS,
-    dependencies=[Depends(require_play_origin), Depends(require_play_session_owner)],
+    dependencies=[
+        Depends(require_play_origin),
+        Depends(require_service_active),
+        Depends(require_play_session_owner),
+    ],
 )
 async def unlock_hint_alias_endpoint(
     play_session_id: UUID,

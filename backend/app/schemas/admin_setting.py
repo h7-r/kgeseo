@@ -1,6 +1,7 @@
 """설정 · 점검 모드 · 관리자 목록 응답(관리자 API v0.3 3단계 P3-2)."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -41,9 +42,18 @@ class SiteSocial(BaseModel):
     naver: bool
 
 
+class SiteService(BaseModel):
+    """시험운영 단계(STEP 23A, FE 계약 B1 · B2). `phase` 는 active · ended 둘뿐 — 12/15 예고는 FE 가 날짜로 정한다.
+    `ends_at` 은 설정한 종료 시각(+09:00 표기). 강제 종료 중에도 이 값은 그대로이고 `phase` 만 ended 다."""
+
+    phase: Literal["active", "ended"]
+    ends_at: datetime
+
+
 class SiteStatus(BaseModel):
     maintenance: SiteMaintenance
     social: SiteSocial
+    service: SiteService
 
 
 class AdminAccount(BaseModel):
