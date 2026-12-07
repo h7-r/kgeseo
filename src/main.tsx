@@ -4,7 +4,13 @@
 import { apiOrigin } from "../shared/deploymentUrls";
 import { isPlayDeviceBlocked, renderPcOnlyNotice } from "../shared/playDevicePolicy";
 import { isLoginGateEnabled, passLoginGate } from "../shared/playLoginGate";
-import { guardApiAfterServiceEnd, passServiceGate, showServiceEndedOverlay } from "../shared/servicePeriod";
+import {
+  guardApiAfterServiceEnd,
+  isServiceEndForced,
+  passServiceGate,
+  renderServiceEndedNotice,
+  showServiceEndedOverlay,
+} from "../shared/servicePeriod";
 import { canCreateWebGl, showGraphicsFailure, watchGraphicsFailure } from "../shared/graphicsFailure";
 import { startMeasureProbe } from "../shared/measureProbe";
 import { LOW_QUALITY_TEXTURE_MAX, capDecodedImages } from "../shared/lowQualityDecode";
@@ -26,9 +32,13 @@ guardApiAfterServiceEnd(window, () => showServiceEndedOverlay(document, SITE_URL
 const isBlocked = isPlayDeviceBlocked({
   allowOverride: import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEVICE_OVERRIDE === "1",
 });
+// 종료 고정 배포본(API 서버를 끈 뒤 올리는 판) — 기기 · 그래픽 검사, 베타 기록, 서버 확인 없이 종료 안내만 그린다
+const isEndForced = isServiceEndForced(import.meta.env.VITE_SERVICE_ENDED);
 // 베타 기록(로그인한 계정 · 참여 코드가 있을 때만 — 로그인 안 했으면 /me 확인 뒤 스스로 멈춘다). 막힌 기기도 「열었다」는 남긴다
-bootBeta("main", { blocked: isBlocked });
-if (isBlocked) {
+if (!isEndForced) bootBeta("main", { blocked: isBlocked });
+if (isEndForced) {
+  renderServiceEndedNotice(root, SITE_URL);
+} else if (isBlocked) {
   renderPcOnlyNotice(root, SITE_URL);
 } else if (!canCreateWebGl()) {
   // 그래픽 연결을 아예 못 만든다(브라우저가 그래픽 가속을 꺼 둔 상태 등) — 게임을 받기 전에 안내한다

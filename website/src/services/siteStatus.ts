@@ -12,7 +12,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { apiUrl } from "@/config/env";
 import { ROUTES, isAdminRoute } from "@/navigation/routes";
-import { hasServerEnded, resetServicePhase, setServerPhase, useServicePhaseState } from "@/services/servicePhase";
+import {
+  hasServerEnded,
+  IS_SERVICE_END_FORCED,
+  resetServicePhase,
+  setServerPhase,
+  useServicePhaseState,
+} from "@/services/servicePhase";
 
 import { phaseFromStatus, SERVICE_ENDED_TEXT, SERVICE_PERIOD, type ServicePhase } from "../../../shared/servicePeriod";
 
@@ -28,6 +34,8 @@ interface SiteStatus {
 
 let cached: SiteStatus | null = null;
 let pending: Promise<SiteStatus> | null = null;
+
+const STATUS_AFTER_SHUTDOWN: SiteStatus = { maintenance: { on: false, message: "" }, readAt: 0 };
 
 /** 닫는 때가 지났는데 서버가 아직 active 라고 했으면 이 간격마다 다시 묻는다(탭을 열어 둔 채 자정을 넘긴 사람) */
 const RECHECK_AFTER_END_MS = 30 * 1000;
@@ -51,6 +59,8 @@ function fetchSiteStatus(): Promise<SiteStatus> {
 
 /** 한 번 읽어 두고 같은 방문 안에선 다시 묻지 않는다(닫는 때를 넘긴 경우만 다시). 새로고침하면 다시 읽는다. */
 function readSiteStatus(): Promise<SiteStatus> {
+  // 종료 고정 배포본은 꺼진 서버에 묻지 않는다 — 점검 안내도 없다
+  if (IS_SERVICE_END_FORCED) return Promise.resolve(STATUS_AFTER_SHUTDOWN);
   if (!cached) return fetchSiteStatus();
   const isPastEnd = Date.now() >= Date.parse(SERVICE_PERIOD.endsAt);
   if (isPastEnd && !hasServerEnded() && Date.now() - cached.readAt > RECHECK_AFTER_END_MS) return fetchSiteStatus();

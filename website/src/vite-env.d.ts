@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_NAVER_CLIENT_ID?: string;
   /** "open" 이면 네이버 로그인을 모두에게 연다. 비우면 검수 전 「준비 중」(?naver=preview 로만 시험). */
   readonly VITE_NAVER_LOGIN?: string;
+  /** "1" 이면 종료 고정 배포본 — 서버 · 시계와 상관없이 시험운영 종료 화면으로 닫는다 */
+  readonly VITE_SERVICE_ENDED?: string;
 }
 
 interface ImportMeta {

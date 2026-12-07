@@ -7,6 +7,8 @@
  *
  * 닫힘 판정은 서버가 먼저다(`GET /api/v1/site/status` 의 `service.phase` = active · ended). 서버에 못 닿거나 옛 서버라 값이 없으면
  * 이 PC 시계로 같은 날짜를 잰다. 서버의 강제 설정(ended 미리 켜기)도 같은 값으로 온다.
+ * API 서버를 끈 뒤에는 그 주소가 무엇을 묻든 410 service_ended 만 돌려준다 — 상태를 물은 답이 그것이어도 종료로 읽는다.
+ * 빌드 값 `VITE_SERVICE_ENDED=1` 로 만든 배포본은 서버 · 시계를 보지 않고 늘 닫혀 있다(서버를 끄는 날 올리는 판).
  * 화면만 닫는 것이라 보안 장치가 아니다 — 실제로 막는 것은 서버(410 service_ended)다.
  * 부작용 · 별칭 · import.meta 가 없다 — 세 앱이 상대 경로로 가져다 쓴다(playLoginGate 와 같은 방식).
  */
@@ -57,7 +59,16 @@ export function previewPhase(location: { hostname: string; search: string }): Se
   return isServicePhase(value) ? value : null;
 }
 
-/** 서버에 단계를 묻는다. 못 닿거나 값이 없으면 null — 부른 쪽이 phaseAt 으로 잰다 */
+/**
+ * 빌드 값이 「종료 고정」인가 — 앱마다 `import.meta.env.VITE_SERVICE_ENDED` 를 넘긴다(이 파일은 import.meta 를 쓰지 않는다).
+ * "1" 만 켠다. 웹사이트는 단계를 늘 ended 로 읽고, 게임 엔트리는 기기 · 그래픽 검사와 베타 기록보다 먼저 종료 안내만 그린다.
+ */
+export const isServiceEndForced = (flag: string | undefined): boolean => flag === "1";
+
+/**
+ * 서버에 단계를 묻는다. 못 닿거나 값이 없으면 null — 부른 쪽이 phaseAt 으로 잰다.
+ * 410 service_ended 는 종료다(API 를 끈 뒤 앞단이 모든 주소에 이 답을 준다).
+ */
 export async function fetchServerPhase(
   apiOrigin: string,
   fetchImpl: typeof fetch = fetch,
@@ -71,6 +82,7 @@ export async function fetchServerPhase(
       cache: "no-store",
       signal: controller?.signal,
     });
+    if (await isServiceEndedResponse(response)) return "ended";
     if (!response.ok) return null;
     return phaseFromStatus(await response.json());
   } catch {
@@ -163,9 +175,16 @@ function buildEndedNotice(doc: Document, siteUrl: string): { page: HTMLElement; 
   return { page, focus: more };
 }
 
-/** 게임을 받기 전 — 엔트리 자리를 종료 안내로 바꾼다 */
+/**
+ * 게임을 받기 전 — 엔트리 자리를 종료 안내로 바꾼다.
+ * 상태를 물은 답이 410 이면 API 지킴이(guardApiAfterServiceEnd)가 먼저 덮개를 올려 둔다 — 같은 안내가 두 장 겹치지 않게 걷는다.
+ * 이 안내에도 같은 표시를 달아, 뒤늦게 온 410 이 덮개를 또 올리지 않게 한다. 종료 고정 배포본은 엔트리가 이것만 부른다.
+ */
 export function renderServiceEndedNotice(container: HTMLElement, siteUrl: string) {
-  const { page, focus } = buildEndedNotice(container.ownerDocument, siteUrl);
+  const doc = container.ownerDocument;
+  doc.querySelector("[data-service-ended]")?.remove();
+  const { page, focus } = buildEndedNotice(doc, siteUrl);
+  page.dataset.serviceEnded = "gate";
   container.replaceChildren(page);
   focus.focus();
 }

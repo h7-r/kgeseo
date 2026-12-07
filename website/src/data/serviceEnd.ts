@@ -19,6 +19,10 @@ export const SERVICE_END_TEXT = {
   },
 } as const;
 
+/** 종료 뒤 고객센터 공지 탭 — 공지 서버가 꺼져 목록 대신 이 한 줄을 보인다 */
+export const SERVICE_END_NOTICES_LINE =
+  "「왜곡」 시험운영이 2026년 12월 31일에 끝나 공지사항을 닫았습니다. 데이터 파기와 문의 방법은 종료 안내에서 확인해 주세요.";
+
 /** 일정 — 예고 기간에는 앞의 세 줄이 「할 일」, 종료 뒤에는 지난 일정이다 */
 export const SERVICE_END_SCHEDULE: readonly { when: string; what: string }[] = [
   { when: "12월 31일(목) 23:59까지", what: "게임 플레이 · 데이터 내보내기 · 회원 탈퇴 · 1:1 문의" },

@@ -1,15 +1,18 @@
 // 시험운영 기간(shared/servicePeriod) — 날짜 경계 · 서버 답 해석 · 미리보기 스위치 · 플레이 도중 410 문지기
+// · API 서버를 끈 뒤(모든 주소가 410) · 종료 고정 배포본
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
   fetchServerPhase,
   guardApiAfterServiceEnd,
+  isServiceEndForced,
   passServiceGate,
   phaseAt,
   phaseFromStatus,
   previewPhase,
   serviceEndPageUrl,
+  showServiceEndedOverlay,
 } from "../../shared/servicePeriod.ts";
 
 const at = (iso: string) => Date.parse(iso);
@@ -116,4 +119,73 @@ test("다른 410 · 다른 오류는 종료로 보지 않는다", async () => {
   guardApiAfterServiceEnd(win, () => ended++);
   await win.fetch("/api/v1/saves");
   assert.equal(ended, 0);
+});
+
+// ── API 서버를 끈 뒤 · 종료 고정 배포본 ──
+
+/** 가짜 문서 — 문지기가 안내를 그렸는지, 먼저 올라온 덮개를 걷었는지만 본다 */
+function fakeGatePage(hasOverlay = false) {
+  const node = () => ({
+    style: {} as Record<string, string>,
+    dataset: {} as Record<string, string>,
+    textContent: "",
+    setAttribute() {},
+    append() {},
+    addEventListener() {},
+    focus() {},
+  });
+  const state = { drawn: 0, overlayRemoved: 0 };
+  const doc = {
+    createElement: node,
+    querySelector: (selector: string) =>
+      hasOverlay && selector === "[data-service-ended]" ? { remove: () => state.overlayRemoved++ } : null,
+    defaultView: { location: { hostname: "play.k-escape.com", search: "" } },
+  };
+  const container = { ownerDocument: doc, replaceChildren: () => state.drawn++ } as unknown as HTMLElement;
+  return { container, state };
+}
+
+const gateOptions = { enabled: true, apiOrigin: "", siteUrl: "https://www.k-escape.com" };
+const DEC_20 = () => at("2026-12-20T12:00:00+09:00");
+
+test("상태를 물은 답이 410 service_ended 면 종료 — 코드 없는 410 · 다른 오류는 모름(null)", async () => {
+  assert.equal(await fetchServerPhase("", (async () => ended410()) as unknown as typeof fetch), "ended");
+  assert.equal(await fetchServerPhase("", reply(410, {})), null);
+  assert.equal(await fetchServerPhase("", reply(410, { detail: { code: "gone" } })), null);
+});
+
+test("API 를 끈 뒤(모든 주소가 410) — 이 PC 시계가 12월이어도 문지기가 닫고 안내를 한 장만 그린다", async () => {
+  const { container, state } = fakeGatePage(true);
+  const fetchImpl = (async () => ended410()) as unknown as typeof fetch;
+  assert.equal(await passServiceGate(container, { ...gateOptions, fetchImpl, now: DEC_20 }), false);
+  assert.equal(state.drawn, 1);
+  assert.equal(state.overlayRemoved, 1, "API 지킴이가 먼저 올린 덮개는 걷는다");
+});
+
+test("응답이 없으면 이 PC 시계로 — 12월이면 통과, 1/1 뒤면 닫는다", async () => {
+  const dead = reply("throw");
+  const open = fakeGatePage();
+  assert.equal(await passServiceGate(open.container, { ...gateOptions, fetchImpl: dead, now: DEC_20 }), true);
+  assert.equal(open.state.drawn, 0);
+  const closed = fakeGatePage();
+  const jan2 = () => at("2027-01-02T09:00:00+09:00");
+  assert.equal(await passServiceGate(closed.container, { ...gateOptions, fetchImpl: dead, now: jan2 }), false);
+  assert.equal(closed.state.drawn, 1);
+});
+
+test("종료 고정 값은 1 만 켠다", () => {
+  assert.equal(isServiceEndForced("1"), true);
+  assert.equal(isServiceEndForced(undefined), false);
+  assert.equal(isServiceEndForced("0"), false);
+  assert.equal(isServiceEndForced("true"), false);
+});
+
+test("문지기 안내가 떠 있으면 뒤늦은 410 이 덮개를 또 올리지 않는다", () => {
+  let appended = 0;
+  const doc = {
+    querySelector: (selector: string) => (selector === "[data-service-ended]" ? {} : null),
+    body: { append: () => appended++ },
+  } as unknown as Document;
+  showServiceEndedOverlay(doc, "https://www.k-escape.com");
+  assert.equal(appended, 0);
 });
