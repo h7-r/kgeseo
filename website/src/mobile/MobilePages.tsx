@@ -8,6 +8,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { ABOUT_CONTENT, ABOUT_TABS } from "@/data/about";
 import { SUPPORT_EMAIL } from "@/data/contact";
+import { SERVICE_END_NOTICES_LINE } from "@/data/serviceEnd";
 import { MY_PAGE_CONTENT, MY_PAGE_TABS } from "@/data/myPage";
 import type { MyProgress } from "@/lib/myProgress";
 import { useMyInquiries, type MyInquiriesState } from "@/sections/myPage/useMyInquiries";
@@ -33,6 +34,7 @@ import { QUERY, ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes"
 import CreditsCard from "@/sections/credits/CreditsCard";
 import TermsTabs from "@/sections/terms/TermsTabs";
 import { signOut, useSessionUser } from "@/services/session";
+import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
 
 import { IS_MOBILE_PLAY_READY } from "./gameStartStore";
@@ -388,13 +390,31 @@ function MobileNoticeItem({ notice }: { notice: PublicNotice }) {
   );
 }
 
+/** 시험운영이 끝나면 공지 서버도 꺼진다 — 목록 대신 종료 안내 한 줄만(서버에 묻지 않는다) */
+function MobileNoticesClosed() {
+  const navigate = useSiteNavigate();
+  return (
+    <div style={{ ...cardStyle, marginTop: 16 }}>
+      <p style={{ ...bodyTextStyle, marginTop: 0 }}>{SERVICE_END_NOTICES_LINE}</p>
+      <button
+        type="button"
+        style={{ ...secondaryButtonStyle, marginTop: 12, width: "100%" }}
+        onClick={() => navigate(ROUTES.serviceEnd)}
+      >
+        종료 안내 보기
+      </button>
+    </div>
+  );
+}
+
 export function MobileSupportPage() {
   const [tab, setTab] = useQueryTab(SUPPORT_TABS, "notices");
+  const isEnded = useServicePhase() === "ended";
   return (
     <Shell>
       <PageHeading eyebrow="Support" title="고객센터" />
       <Tabs items={SUPPORT_TABS} active={tab} onSelect={setTab} />
-      {tab === "notices" && <MobileNotices />}
+      {tab === "notices" && (isEnded ? <MobileNoticesClosed /> : <MobileNotices />)}
       {tab === "faq" && (
         <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
           {FAQ_ITEMS.map((item) => (

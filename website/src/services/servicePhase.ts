@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import {
   isServiceEndedResponse,
+  isServiceEndForced,
   phaseAt,
   previewPhase,
   PREVIEW_PHASE_PARAM,
@@ -13,6 +14,9 @@ import {
 } from "../../../shared/servicePeriod";
 
 export type { ServicePhase };
+
+/** 종료 고정 배포본 — 서버 · 시계 · 미리보기 스위치를 보지 않고 늘 종료다(API 서버를 끄는 날 올린다) */
+export const IS_SERVICE_END_FORCED = isServiceEndForced(import.meta.env.VITE_SERVICE_ENDED);
 
 /** 서버가 준 단계(없으면 null — 이 PC 시계로 잰다) */
 let serverPhase: ServicePhase | null = null;
@@ -38,10 +42,11 @@ function readPreviewPhase(): ServicePhase | null {
 }
 
 /**
- * 지금 단계(동기). 미리보기 스위치 → 서버가 알려 준 종료 → 서버 답 → 이 PC 시계 순서.
+ * 지금 단계(동기). 종료 고정 → 미리보기 스위치 → 서버가 알려 준 종료 → 서버 답 → 이 PC 시계 순서.
  * 서버 답을 받기 전에는 이 PC 시계로 잰다 — 닫는 때 전이면 open · ending 이라 화면을 막지 않는다.
  */
 export function currentServicePhase(): ServicePhase {
+  if (IS_SERVICE_END_FORCED) return "ended";
   const preview = readPreviewPhase();
   if (preview) return preview;
   if (endedByServer) return "ended";

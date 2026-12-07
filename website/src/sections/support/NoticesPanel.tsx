@@ -2,8 +2,10 @@ import { useEffect, useState, type CSSProperties } from "react";
 
 import Modal from "@/components/Modal";
 import { SUPPORT_EMAIL } from "@/data/contact";
+import { SERVICE_END_NOTICES_LINE } from "@/data/serviceEnd";
 import { ALL_CATEGORIES, NOTICE_FILTERS, type NoticeCategory } from "@/data/support";
 import { FONT } from "@/lib/style";
+import { ROUTES, useSiteNavigate } from "@/navigation/routes";
 import {
   fetchNoticeDetail,
   fetchNotices,
@@ -15,6 +17,7 @@ import {
   type PublicNoticeDetail,
   type PublicNoticePage,
 } from "@/services/notices";
+import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
 
 import Pager from "./Pager";
@@ -28,11 +31,34 @@ const LOAD_FAILED = `공지를 불러오지 못했어요. 잠시 후 다시 시�
 type Filter = (typeof NOTICE_FILTERS)[number];
 type ListState = { status: "loading" } | { status: "ready"; page: PublicNoticePage } | { status: "error" };
 
+/** 시험운영이 끝나면 공지 서버도 꺼진다 — 「불러오지 못했어요」 대신 종료 안내 한 줄만 보이고 서버에 묻지 않는다 */
+export default function NoticesPanel() {
+  const isEnded = useServicePhase() === "ended";
+  return isEnded ? <NoticesClosed /> : <NoticeList />;
+}
+
+function NoticesClosed() {
+  const navigate = useSiteNavigate();
+  return (
+    <>
+      <PanelHeading title="공지사항" description="시험운영이 끝나 공지사항을 닫았습니다." />
+      <div style={panelStyle}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px", padding: "0 32px" }}>
+          <div style={{ ...emptyStyle, flex: "1 0 0", minWidth: 0, lineHeight: 1.6 }}>{SERVICE_END_NOTICES_LINE}</div>
+          <button type="button" style={endLinkStyle} onClick={() => navigate(ROUTES.serviceEnd)}>
+            종료 안내 보기
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /**
  * 공지사항 — 서버의 공지(공지 API v0.2, 세진 11/16)를 분류별로 6개씩 보여 준다. 고정 공지는 맨 앞에 한 번만 온다.
  * 줄을 누르면 본문을 창으로 — 글자만 보여 주고 HTML 로 해석하지 않는다(공지 · 문의 화면 규칙).
  */
-export default function NoticesPanel() {
+function NoticeList() {
   const [filter, setFilter] = useState<Filter>(ALL_CATEGORIES);
   const [page, setPage] = useState(1);
   // 받아 둔 결과는 어떤 조건(분류 · 쪽)의 것인지 키를 함께 둔다 — 조건이 바뀌면 그 자리는 「불러오는 중」이다
@@ -189,4 +215,18 @@ const bodyTextStyle: CSSProperties = {
   color: COLOR.textBright,
   whiteSpace: "pre-wrap",
   wordBreak: "break-word",
+};
+
+const endLinkStyle: CSSProperties = {
+  flexShrink: 0,
+  padding: "10px 18px",
+  borderRadius: "999px",
+  border: `1px solid ${COLOR.lightBorder}`,
+  background: COLOR.white,
+  fontFamily: FONT.mono,
+  fontWeight: 700,
+  fontSize: "15px",
+  color: COLOR.lightText,
+  whiteSpace: "nowrap",
+  cursor: "pointer",
 };
