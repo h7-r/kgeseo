@@ -11,10 +11,10 @@ export function makeGlowTexture() {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
-      const a = r >= 1 ? 0 : Math.exp(-r * r * 4.2) * (1 - r * r);
-      const k = (y * size + x) * 4;
-      image.data[k] = image.data[k + 1] = image.data[k + 2] = 255;
-      image.data[k + 3] = Math.round(a * 230);
+      const alpha = r >= 1 ? 0 : Math.exp(-r * r * 4.2) * (1 - r * r);
+      const offset = (y * size + x) * 4;
+      image.data[offset] = image.data[offset + 1] = image.data[offset + 2] = 255;
+      image.data[offset + 3] = Math.round(alpha * 230);
     }
   }
   context.putImageData(image, 0, 0);
@@ -50,17 +50,17 @@ export function makeMistTexture(seed = 7) {
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
-      let a = 0;
+      let density = 0;
       for (const puff of puffs) {
         const dx = (u - puff.x) / puff.wide;
         const dy = (v - puff.y) / puff.tall;
-        a += puff.dense * Math.exp(-(dx * dx + dy * dy));
+        density += puff.dense * Math.exp(-(dx * dx + dy * dy));
       }
       // 판 가장자리에서는 반드시 0 으로 — 네모가 비치지 않게
       const edge = Math.min(u, 1 - u, v, 1 - v) * 6;
-      const k = (y * size + x) * 4;
-      image.data[k] = image.data[k + 1] = image.data[k + 2] = 255;
-      image.data[k + 3] = Math.round(Math.min(1, a) * Math.min(1, edge) * 170);
+      const offset = (y * size + x) * 4;
+      image.data[offset] = image.data[offset + 1] = image.data[offset + 2] = 255;
+      image.data[offset + 3] = Math.round(Math.min(1, density) * Math.min(1, edge) * 170);
     }
   }
   context.putImageData(image, 0, 0);

@@ -16,9 +16,14 @@ export type Terrain = ReturnType<typeof createTerrain>;
 export type GroundShapes = ReturnType<typeof useGroundAndCliff>["ground"];
 export type CliffShapes = ReturnType<typeof useGroundAndCliff>["cliffShapes"];
 
+// V2 앞의 창 — §4 가 「사건 이해를 위해 의도적으로 열어 둔 유일한 시선」이라 못박았는데 절벽 머리 덤불이
+// V2 에서 Z2 를 0 % 로 막았다. 네모로 도려내면 실루엣에 자로 그은 홈이 생기므로 한복판은 비우고 가장자리는 키를 서서히 되돌린다.
+const WINDOW_HALF_WIDTH = 3.5; // m — V2 에서 Z2 로 가는 광선다발이 마루를 넘는 폭
+const WINDOW_FADE = 3.0; // m — 키가 0 에서 제 키로 돌아오는 구간
+
 /** 도면에 늘 있는 구역(Z1~Z4) 하나. */
 export function getZone(terrain: Terrain, code: string) {
-  const zone = terrain.zones.find((z) => z.code === code);
+  const zone = terrain.zones.find((candidate) => candidate.code === code);
   if (!zone) throw new Error(`구역 ${code} 이 없다`);
   return zone;
 }
@@ -179,7 +184,7 @@ export function useRockAsset(controls: PresentedControls) {
         setRockAsset(rock);
         if (!rock && ROCK_FILES.length === 0) console.info("assets/rocks/ 에 .glb 가 없다 — 넣으면 자동으로 잡힌다");
       })
-      .catch((e: unknown) => console.warn("바위 에셋을 못 읽었다:", e));
+      .catch((error: unknown) => console.warn("바위 에셋을 못 읽었다:", error));
     return () => {
       isAlive = false;
     };
@@ -190,15 +195,13 @@ export function useRockAsset(controls: PresentedControls) {
 /** 구운 지형 텍스처 — 재질만 바꾸므로 판정 숫자는 안 변한다. */
 export function useBakedTerrainTexture(scene: THREE.Scene, enabled: boolean) {
   useEffect(() => {
-    applyBakedTerrainTexture(scene, enabled).catch((e: unknown) => console.warn("구운 지형 텍스처를 못 입혔다:", e));
+    applyBakedTerrainTexture(scene, enabled).catch((error: unknown) =>
+      console.warn("구운 지형 텍스처를 못 입혔다:", error),
+    );
   }, [scene, enabled]);
 }
 
-// V2 앞의 창 — §4 가 「사건 이해를 위해 의도적으로 열어 둔 유일한 시선」이라 못박았는데 절벽 머리 덤불이
-// V2 에서 Z2 를 0 % 로 막았다. 네모로 도려내면 실루엣에 자로 그은 홈이 생기므로 한복판은 비우고 가장자리는 키를 서서히 되돌린다.
-const WINDOW_HALF_WIDTH = 3.5; // m — V2 에서 Z2 로 가는 광선다발이 마루를 넘는 폭
-const WINDOW_FADE = 3.0; // m — 키가 0 에서 제 키로 돌아오는 구간
-
+/** 절벽 머리 나무 자리 — V2 앞의 창은 비운다. */
 function computeCliffTopTreeSpots(
   cliff: { x: [number, number]; zTop: number },
   count: number,
@@ -206,8 +209,8 @@ function computeCliffTopTreeSpots(
 ): Spot[] {
   const noise = createNoise(551903);
   const spots: Spot[] = [];
-  const V2 = VIEWPOINTS.find((v) => v.code === "V2");
-  const windowCenter = V2?.x ?? 45;
+  const windowViewpoint = VIEWPOINTS.find((viewpoint) => viewpoint.code === "V2");
+  const windowCenter = windowViewpoint?.x ?? 45;
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count;
     const x = cliff.x[0] + (cliff.x[1] - cliff.x[0]) * t;

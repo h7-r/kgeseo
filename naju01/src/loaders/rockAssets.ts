@@ -35,7 +35,7 @@ interface LoadRockOptions {
 export async function loadRock({ name = null, widthMeters = 22 }: LoadRockOptions = {}): Promise<LoadedRock | null> {
   const keys = Object.keys(ROCK_URLS);
   if (!keys.length) return null;
-  const key = name ? keys.find((k) => k.endsWith(name)) : keys[0];
+  const key = name ? keys.find((candidate) => candidate.endsWith(name)) : keys[0];
   if (!key) return null;
 
   const response = await fetch(ROCK_URLS[key]);

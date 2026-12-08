@@ -3,12 +3,11 @@ import { useEffect, useMemo } from "react";
 import { buildMergedBoxes, type BoxPiece } from "@/engine/geometry";
 
 import type { PresentedControls } from "../app/presentation";
-import { CORE, SHOULDER_DEFAULTS, UNITS_PER_METER } from "../plan/sitePlan";
+import { CORE, SHOULDER_DEFAULTS, UNITS_PER_METER, type PlanPoint } from "../plan/sitePlan";
 import { createNoise } from "../terrain/ground";
 import { buildSlopePath, computeRoadsideStoneSpots } from "../terrain/slopePaths";
 import { computeFenceSpots } from "../world/fences";
 import { computeHillBushSpots, computeRoadsideBushSpots } from "../world/vegetation";
-import type { PlanPoint } from "../plan/sitePlan";
 import type { GroundShapes, Terrain } from "./useTerrainLayers";
 
 const U = UNITS_PER_METER;
@@ -44,14 +43,17 @@ export function usePathShapes(controls: PresentedControls, terrain: Terrain, gro
     return {
       built,
       // 절벽과 같은 돌을 비탈에 흩어 두 재질이 서로 물려 들어가게 한다
-      slopeRockSpots: controls.slopeDecor ? built.flatMap((v) => v.decor.rocks) : [],
+      slopeRockSpots: controls.slopeDecor ? built.flatMap((shape) => shape.decor.rocks) : [],
       // 비탈 옆면은 기둥 없는 잎더미 자리 — 비스듬한 면에 기둥을 세우면 막대가 튀어나온다
-      slopeShrubSpots: controls.slopeDecor ? built.flatMap((v) => v.decor.bushes) : [],
+      slopeShrubSpots: controls.slopeDecor ? built.flatMap((shape) => shape.decor.bushes) : [],
       // T1 「바위틈」 — 길 양옆의 큰 바위
-      crevasseRockSpots: built.flatMap((v) => v.decor.crevasseRocks),
+      crevasseRockSpots: built.flatMap((shape) => shape.decor.crevasseRocks),
       // 지오메트리가 아니라 자리 — 길 위의 돌 하나를 집어 치울 수 있어야 한다
       stoneSpots: computeRoadsideStoneSpots({
-        lines: built.map((v, i) => ({ centerline: v.centerline, halfWidth: terrain.measuredPaths[i].width / 2 })),
+        lines: built.map((shape, i) => ({
+          centerline: shape.centerline,
+          halfWidth: terrain.measuredPaths[i].width / 2,
+        })),
         density: controls.roadsideStones,
         seed: 90211,
         shoulderWidth: controls.shoulderWidth,
@@ -72,9 +74,9 @@ export function usePathShapes(controls: PresentedControls, terrain: Terrain, gro
   ]);
   useEffect(
     () => () => {
-      pathShapes?.built.forEach((v) => {
-        v.path?.dispose();
-        v.slope?.dispose();
+      pathShapes?.built.forEach((shape) => {
+        shape.path?.dispose();
+        shape.slope?.dispose();
       });
     },
     [pathShapes],
@@ -137,14 +139,14 @@ export function useRoadsideSpots(controls: PresentedControls, terrain: Terrain, 
 export function usePathFallback(measuredPaths: Terrain["measuredPaths"]) {
   const pathSegments = useMemo(
     () =>
-      measuredPaths.flatMap((t) =>
-        t.segments.map((s, i) => {
-          const elevationAt = (distance: number) => t.startElevation + t.rise * (distance / t.planarLength);
+      measuredPaths.flatMap((path) =>
+        path.segments.map((segment, i) => {
+          const elevationAt = (distance: number) => path.startElevation + path.rise * (distance / path.planarLength);
           return {
-            key: `${t.code}-${i}`,
-            a: [s.x1, s.z1, elevationAt(s.startDistance)] as PlanPoint,
-            b: [s.x2, s.z2, elevationAt(s.startDistance + s.length)] as PlanPoint,
-            width: t.width,
+            key: `${path.code}-${i}`,
+            a: [segment.x1, segment.z1, elevationAt(segment.startDistance)] as PlanPoint,
+            b: [segment.x2, segment.z2, elevationAt(segment.startDistance + segment.length)] as PlanPoint,
+            width: path.width,
           };
         }),
       ),
@@ -154,19 +156,23 @@ export function usePathFallback(measuredPaths: Terrain["measuredPaths"]) {
   // 1.5 m 마다 상자를 세워 하나로 합친다(드로우콜 1).
   const embankment = useMemo(() => {
     const boxes: BoxPiece[] = [];
-    for (const t of measuredPaths) {
-      if (t.rise === 0) continue; // 평지 통로(T1)는 받칠 것이 없다
-      for (const s of t.segments) {
-        const n = Math.max(1, Math.round(s.length / 1.5));
-        const angle = Math.atan2(s.x2 - s.x1, s.z2 - s.z1);
+    for (const path of measuredPaths) {
+      if (path.rise === 0) continue; // 평지 통로(T1)는 받칠 것이 없다
+      for (const segment of path.segments) {
+        const n = Math.max(1, Math.round(segment.length / 1.5));
+        const angle = Math.atan2(segment.x2 - segment.x1, segment.z2 - segment.z1);
         for (let i = 0; i < n; i++) {
-          const f = (i + 0.5) / n;
-          const arc = s.startDistance + (s.length * (i + 0.5)) / n;
-          const y = t.startElevation + t.rise * (arc / t.planarLength) - 0.3; // 길 판 아래까지만
+          const t = (i + 0.5) / n;
+          const arc = segment.startDistance + (segment.length * (i + 0.5)) / n;
+          const y = path.startElevation + path.rise * (arc / path.planarLength) - 0.3; // 길 판 아래까지만
           if (y < 0.4) continue;
           boxes.push({
-            size: [(t.width + 1.2) * U, y * U, (s.length / n + 0.15) * U],
-            position: [(s.x1 + (s.x2 - s.x1) * f) * U, (y / 2) * U, (s.z1 + (s.z2 - s.z1) * f) * U],
+            size: [(path.width + 1.2) * U, y * U, (segment.length / n + 0.15) * U],
+            position: [
+              (segment.x1 + (segment.x2 - segment.x1) * t) * U,
+              (y / 2) * U,
+              (segment.z1 + (segment.z2 - segment.z1) * t) * U,
+            ],
             rotation: [0, angle, 0],
           });
         }

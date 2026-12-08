@@ -25,6 +25,8 @@ const START = [
 const RING_HEIGHTS = [1.78, 0.5];
 const RING_TALL = 0.2;
 const NAME_HEIGHT = 1.12;
+/** 이름 한 글자 칸의 한 변(m) */
+const NAME_LETTER = 0.17;
 
 export interface Ring {
   mesh: THREE.Mesh;
@@ -82,7 +84,7 @@ export function buildPostRings(
       [frontDir, frontDir.clone().negate(), side, side.clone().negate()].map((dir) => surface(height, dir)),
     );
     // 이름 판이 걸친 높이 전체에서 가장 튀어나온 겉면 — 울퉁불퉁한 장승 몸에 글자 일부가 묻혀 잘리지 않게
-    const half = (0.17 * POSTS[k].name.length) / 2;
+    const half = (NAME_LETTER * POSTS[k].name.length) / 2;
     const depths = Array.from({ length: 9 }, (_, i) => surface(NAME_HEIGHT - half + (i / 8) * half * 2, frontDir));
     const known = depths.filter((depth): depth is number => depth !== null);
     if (radii.some((list) => list.some((r) => r === null)) || !known.length) return null;
@@ -112,7 +114,7 @@ export function buildPostRings(
       });
     });
     const name = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.17 * M, 0.17 * POSTS[k].name.length * M),
+      new THREE.PlaneGeometry(NAME_LETTER * M, NAME_LETTER * POSTS[k].name.length * M),
       makeToonMaterial("#FFFFFF", { map: makeNameTexture(POSTS[k].name), transparent: true, alphaTest: 0.3 }),
     );
     name.position

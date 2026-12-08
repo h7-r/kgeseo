@@ -308,7 +308,7 @@ export default function RitualCircle() {
       audio.play("단서");
       if (offeredRef.current.size < OFFERINGS.length) {
         showNotice(`제물을 올렸다. (${offeredRef.current.size}/${OFFERINGS.length})`, 2.4);
-        // 마지막 하나가 남았는데 손 · 소지품에 없으면 동행이 회상 단서를(puzzles/leftBehind, 튜토피드백 13회차)
+        // 마지막 하나가 남았는데 손 · 소지품에 없으면 동행이 회상 단서를 준다(puzzles/leftBehind)
         noteOfferingPlaced(offeredRef.current);
         return;
       }
@@ -363,11 +363,11 @@ export default function RitualCircle() {
         // 틈을 지나 굿판으로 내려선 뒤의 소반은 씻김굿(gut/TorchRite)이 맡는다
         enabled: () => draggingRef.current === null && !cliff.isAtLeast("crossed"),
         use: () => {
-          const now = ritual.stage();
-          // 무엇을 올리는지는 숨기고 「셋」이라는 개수만 처음부터 알린다(미르 폰 시험 11/7 · 코덱스 구현 07회차)
-          if (now === "cairns")
+          const current = ritual.stage();
+          // 무엇을 올리는지는 숨기고 「셋」이라는 개수만 처음부터 알린다
+          if (current === "cairns")
             showNotice("제물 세 가지를 받는 소반 같다. 둘레 땅에는 돌탑이 설 자리가 새겨져 있다.", 3.6);
-          else if (now === "offering") {
+          else if (current === "offering") {
             // 올릴 것을 가졌으면 E 가 소지품에서 바로 올린다 — 여기 오는 건 올릴 것이 없을 때다(그래서 「손에 들고 [I]」는 뺐다)
             showNotice(`소반이 빛난다. 제물 셋을 올리자. (${offeredRef.current.size}/${OFFERINGS.length})`, 3);
             noteOfferingExamined(offeredRef.current);
@@ -476,7 +476,7 @@ export default function RitualCircle() {
       setPuzzlePanel("ritual-table", {
         distance: tableDistance,
         title: "소반",
-        // 단계별 — 돌탑(아직 못 올림) · 그려지는 중(기다림) · 제물(올릴 수 있음). 제출은 offering 부터(코덱스 구현 08회차)
+        // 단계별 — 돌탑(아직 못 올림) · 그려지는 중(기다림) · 제물(올릴 수 있음). 제출은 offering 부터
         rule:
           panelStage === "cairns"
             ? RAIN_REASON === "why"
@@ -549,9 +549,11 @@ export default function RitualCircle() {
     // 마법진이 그려진다 → 소반이 빛난다
     const progress =
       drawAtRef.current < 0 ? 0 : THREE.MathUtils.clamp((time - drawAtRef.current) / DRAW_SECONDS, 0, 1.05);
-    for (const material of [circle.linesGlow, ...circle.hanja.map((band) => band.material)]) {
-      material.uniforms.uProgress.value = progress;
-      material.uniforms.uTime.value = time;
+    circle.linesGlow.uniforms.uProgress.value = progress;
+    circle.linesGlow.uniforms.uTime.value = time;
+    for (const band of circle.hanja) {
+      band.material.uniforms.uProgress.value = progress;
+      band.material.uniforms.uTime.value = time;
     }
     if (stage === "drawing" && progress >= 1.05) {
       ritual.ready();

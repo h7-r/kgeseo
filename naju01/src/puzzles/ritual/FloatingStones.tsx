@@ -77,7 +77,7 @@ export default function FloatingStones() {
     () => () => {
       stoneGeometry.dispose();
       stoneMaterial.dispose();
-      stones.forEach((mesh) => (mesh.material as THREE.Material).dispose());
+      stones.forEach((mesh) => mesh.material.dispose());
       glowMaterial.map?.dispose();
       glowMaterial.dispose();
       setPuzzlePanel("float-stones", null);

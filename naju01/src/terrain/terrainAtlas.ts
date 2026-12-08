@@ -259,7 +259,7 @@ export function collectTerrain(
       g.applyMatrix4(o.matrixWorld);
       // mergeGeometries 는 속성 구성이 똑같아야 합친다
       const keep = vertexColors ? ["position", "normal", "color"] : ["position", "normal"];
-      for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
+      for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
       if (!g.attributes.normal) g.computeVertexNormals();
       // 색 없는 조각이 섞이면 합치기가 실패한다 — 흰색으로 형식을 맞춘다
       if (vertexColors && !g.attributes.color) {
@@ -267,10 +267,10 @@ export function collectTerrain(
         g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
       }
       if (g.index) {
-        const n = g.toNonIndexed();
+        const nonIndexed = g.toNonIndexed();
         g.dispose();
-        planarUv(n, projectionAxis(cellName), PROJECTION_BOXES[cellName], ATLAS_LAYOUT[cellName]);
-        pieces.push(n);
+        planarUv(nonIndexed, projectionAxis(cellName), PROJECTION_BOXES[cellName], ATLAS_LAYOUT[cellName]);
+        pieces.push(nonIndexed);
       } else {
         planarUv(g, projectionAxis(cellName), PROJECTION_BOXES[cellName], ATLAS_LAYOUT[cellName]);
         pieces.push(g);

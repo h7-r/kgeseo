@@ -39,7 +39,7 @@ export function createInspectRecorder(options: InspectRecorderOptions) {
   /** 남긴 것 — `playSessionId\nzone\nobject` */
   const recorded = new Set<string>();
   let running: Promise<void> | null = null;
-  let again = false;
+  let shouldRunAgain = false;
   let isWaitingTold = false;
 
   async function drain() {
@@ -87,15 +87,15 @@ export function createInspectRecorder(options: InspectRecorderOptions) {
   /** 기다리는 것을 지금 보낼 수 있으면 보낸다. 도는 중이면 끝난 뒤 한 번 더 돈다 */
   function flush(): Promise<void> {
     if (running) {
-      again = true;
+      shouldRunAgain = true;
       return running;
     }
     running = (async () => {
       try {
         do {
-          again = false;
+          shouldRunAgain = false;
           await drain();
-        } while (again);
+        } while (shouldRunAgain);
       } finally {
         running = null;
       }

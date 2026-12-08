@@ -27,7 +27,7 @@ import { prewarmShaders } from "../prewarm";
 import { M, groundY } from "../units";
 import { DEBRIS, SINK, buildCurtain, setPropWarmer, type Drifter } from "./curtainMesh";
 import { CURTAIN, PLATFORM, curtainPoint, isInsideCurtain } from "./ridgeShape";
-import { ridge, ridgeCarry, ridgeQuest, useRidgeStage } from "./ridgeState";
+import { ridge, ridgeCarry, ridgeQuest, useRidgeStage, type RidgeStage } from "./ridgeState";
 
 /** 이 퍼즐(장면)의 글 · 물건 — 다른 퍼즐로 넘어가면 여기서 남긴 글은 내린다(interaction noticeFor · interactableFor) */
 const showNotice = noticeFor("curtain");
@@ -63,7 +63,7 @@ const EYE = 1.25;
 const HEAD = 0.15;
 
 /** 바람 세기(소리 · 흔들림 배율) — 장막이 내려올 때 가장 세고, 잦아들면(calm) 절반 가까이로 */
-function windFor(stage: string, sinceStage: number, calm: number) {
+function windFor(stage: RidgeStage, sinceStage: number, calm: number) {
   if (stage === "sealing") return sinceStage < SEALED_AT ? (sinceStage < WIND_ONLY ? 4.3 : 6) : 3.4;
   if (stage === "sealed" || stage === "awakening" || stage === "circling") return 2.6 - 1.75 * calm;
   return null;
@@ -357,7 +357,7 @@ export default function WindCurtain() {
   };
 
   /** 장막 — 지붕이 닫히고 · 벽이 내려오고 · 부딪힌 자리에서 물결치고 · 찢어져 풀린다. 풀린 정도를 돌려준다 */
-  const updateCurtain = (now: string, since: number, time: number) => {
+  const updateCurtain = (now: RidgeStage, since: number, time: number) => {
     const { shared, wallMaterial, lidMaterial } = curtain;
     shared.uTime.value = time;
     const iris = now === "sealing" ? THREE.MathUtils.smootherstep(since - WIND_ONLY, 0, LID_SECONDS) : 1;

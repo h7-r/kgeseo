@@ -30,9 +30,9 @@ const ARROW_TILT = THREE.MathUtils.degToRad(40);
 const GATHER_SECONDS = 1.4;
 /** 아비사 이야기가 남았을 때 — 화살표가 모인 채 앞서지 않는다(바위틈 문도 닫혀 있다, stageGates) */
 const STORY_HOLD_NOTICE = "연기가 화톳불 곁에서 맴돈다. 떠나기 전에 아비사의 이야기를 마저 듣자.";
-/** 플레이어가 이만큼 안에 오면 앞서 간다 · 이보다 멀면 기다린다(미터) */
 /** 화살표가 이 x 를 넘으면 플레이어보다 앞서 바위틈을 지난 것이다 */
 const GUIDE_GATE_X = 31;
+/** 플레이어가 이만큼 안에 오면 앞서 간다 · 이보다 멀면 기다린다(미터) */
 const LEAD_NEAR = 6;
 const WAIT_FAR = 8.5;
 /** 앞서 가는 빠르기(m/s) — 플레이어가 달리면 그보다 조금 더 빨리 가서 늘 앞에 있다 · 너무 바짝 붙으면 더 내뺀다(미터) */
@@ -177,14 +177,13 @@ export default function SmokeGuide() {
     path.at(travelledRef.current, spot, direction);
     const playerDistance = Math.hypot(camera.position.x / M - spot.x, camera.position.z / M - spot.z);
     if (lastPlayerRef.current.x === Infinity) lastPlayerRef.current.copy(camera.position);
-    const playerNow = camera.position.clone();
     let isWaiting = false;
     if (phaseRef.current === "gather" && clockRef.current >= GATHER_SECONDS) {
-      // 아비사의 이야기를 다 들을 때까지 모인 채 기다린다 — 안 듣고 넘어가면 설화가 안 읽혔다(미르 11/11)
+      // 아비사의 이야기를 다 들을 때까지 모인 채 기다린다 — 안 듣고 넘어가면 설화를 놓친다
       if (isAbisaStoryOwed()) {
         if (!isHoldNoticedRef.current) {
           isHoldNoticedRef.current = true;
-          // 이야기 중이라 줄을 섰다가 다 들은 뒤에 뜨면 지난 말 — 그때는 버린다(Codex 리뷰)
+          // 이야기 중이라 줄을 섰다가 다 들은 뒤에 뜨면 지난 말 — 그때는 버린다
           showNotice(STORY_HOLD_NOTICE, 5, { isValid: isAbisaStoryOwed });
         }
       } else {
@@ -215,7 +214,7 @@ export default function SmokeGuide() {
       points.commit();
       return;
     }
-    lastPlayerRef.current.copy(playerNow);
+    lastPlayerRef.current.copy(camera.position);
 
     const targetYaw = Math.atan2(direction.x, direction.z);
     if (headingRef.current === null) headingRef.current = targetYaw;

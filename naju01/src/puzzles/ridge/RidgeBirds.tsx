@@ -37,7 +37,7 @@ import {
   isInsideCurtain,
   nearestCurtainT,
 } from "./ridgeShape";
-import { ridge, ridgeBox, ridgeDev, ridgeQuest, useRidgeStage } from "./ridgeState";
+import { ridge, ridgeBox, ridgeDev, ridgeQuest, useRidgeStage, type RidgeStage } from "./ridgeState";
 import { crackShell, createStoneShell, updateChunks, updateShards } from "./stoneShell";
 import { makeVertexColorMaterial } from "./vertexPaint";
 
@@ -70,7 +70,7 @@ const CIRCLE_RADIUS = 5.5;
 const CIRCLE_HEIGHT = 8;
 /** 이 지점(바퀴 비율)에서 열쇠를 떨어뜨린다 · 열쇠가 떨어지는 시간 */
 const THROW_AT = 1.15;
-// 천천히 — 떨어지는 열쇠를 시선이 따라가 어디에 떨어지는지 보이게(박람회판 정리 · 미르 11/8, 예전 1.3)
+// 천천히 — 떨어지는 열쇠를 시선이 따라가 어디에 떨어지는지 보이게
 const THROW_SECONDS = 2.4;
 /** 떠나는 쪽 — 진부촌 너머 북동 하늘 */
 const DEPART = new THREE.Vector3(1, 0, -0.75).normalize();
@@ -158,7 +158,7 @@ function createBirds() {
   heroes[KEY_STATUE].group.add(heldKey);
   // 떨어지는 열쇠(던지는 동안만)
   const flyingKey = new THREE.Mesh(keyGeometry, keyBronze);
-  // 떨어지는 동안 읽히게 크게(예전 1.6)
+  // 떨어지는 동안 읽히게 부리에 물었을 때보다 크게
   flyingKey.scale.setScalar(M * 2.8);
   flyingKey.visible = false;
   return {
@@ -531,7 +531,7 @@ export default function RidgeBirds() {
   }, [birds, camera]);
 
   /** 돌새 — 천천히 돈다. 비늘을 맞추면 기둥째 점점 세게 떤다. 둘이 마주 보면 딸깍 */
-  const turnStatues = (now: string, since: number, time: number, dt: number) => {
+  const turnStatues = (now: RidgeStage, since: number, time: number, dt: number) => {
     const shaking =
       now === "awakening" && !birds.isBroken ? THREE.MathUtils.smoothstep(since, QUAKE.free, SHAKE_SECONDS) : 0;
     for (const statue of birds.statues) {
@@ -572,7 +572,7 @@ export default function RidgeBirds() {
   };
 
   /** 지진 — 작게 울리다 크게 흔들리고, 그 다음에야 화면이 돌새로 간다. 떨림은 director 트라우마로(위아래만) */
-  const quakeGround = (now: string, since: number, time: number) => {
+  const quakeGround = (now: RidgeStage, since: number, time: number) => {
     if (now !== "awakening" || birds.isBroken || since < QUAKE.free) return;
     const phase = since < QUAKE.free + QUAKE.small ? "small" : since < FOCUS_AT ? "big" : "statue";
     if (birds.quakePhase !== phase) {
@@ -609,7 +609,7 @@ export default function RidgeBirds() {
   };
 
   /** 깨어남 — 떨림 끝에 돌 껍질이 알껍데기처럼 깨지며 장막이 풀린다. 둥지 위에 진짜 새 */
-  const awaken = (now: string, since: number, time: number) => {
+  const awaken = (now: RidgeStage, since: number, time: number) => {
     // 새 떼는 비늘을 맞추는 순간부터 장막 밖에 모여든다(풀리기 전에 보이게)
     if (ridge.isAtLeast("awakening") && !birds.isFlockShown) {
       birds.isFlockShown = true;
@@ -657,7 +657,7 @@ export default function RidgeBirds() {
   };
 
   /** 두 새 — 둥지 → 원 한 바퀴 반(열쇠 던지기) → 풀린 장막 위로 떠남 */
-  const flyHeroes = (now: string, since: number, time: number, dt: number, centerGround: number) => {
+  const flyHeroes = (now: RidgeStage, since: number, time: number, dt: number, centerGround: number) => {
     const { position } = scratch;
     const { heroes } = birds;
     if (now === "awakening") {
@@ -752,15 +752,15 @@ export default function RidgeBirds() {
     awaken(now, since, time);
     updateShards(birds.shell, dt);
     updateChunks(birds.shell, scene, dt);
-    // 깨어난 뒤 — 새 떼와 두 새가 지저귄다. 떠날 때는 날아가 사라지는 6초 동안만 — 틈이 구렁이상을 꺼낸 뒤로 미뤄져 leaving 이
-    // 길어졌다(Codex 03, 새가 다 사라진 뒤에도 함 영상 내내 지저귀었다)
+    // 깨어난 뒤 — 새 떼와 두 새가 지저귄다. 떠날 때는 날아가 사라지는 6초 동안만 — leaving 은 구렁이상을 꺼낼 때까지 이어져
+    // 그대로 두면 새가 다 사라진 뒤에도 함 영상 내내 지저귄다
     const isSinging = now === "awakening" || now === "circling" || (now === "leaving" && since <= 6);
     if (birds.isBroken && isSinging && Math.random() < dt * 3) audio.play("짹짹");
 
     if (birds.isBroken) flyHeroes(now, since, time, dt, centerGround);
     flyFlock(time, dt, centerGround);
-    // 새들이 떠나고, 함 속 구렁이상까지 꺼내고 나면 진부촌 문이 일그러진다(GateRift). 예전엔 새가 떠나고 6초 뒤라 틈 해설 세 줄이
-    // 열쇠 줍기 · 함 놓기 · 함 영상과 겹쳐 알림 줄에서 서로 밀려 한꺼번에 지나갔다(미르 11/10). 구렁이상이 없으면 어차피 틈을 못 지난다
+    // 새들이 떠나고, 함 속 구렁이상까지 꺼내고 나면 진부촌 문이 일그러진다(GateRift). 새가 떠난 직후에 열면 틈 해설 세 줄이
+    // 열쇠 줍기 · 함 놓기 · 함 영상과 겹쳐 알림 줄에서 서로 밀려 한꺼번에 지나간다. 구렁이상이 없으면 어차피 틈을 못 지난다
     if (now === "leaving" && since > 6 && ridgeBox.isEmptied) ridge.advance("rift");
   });
 

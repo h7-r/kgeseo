@@ -185,7 +185,7 @@ function applyGroundGrain(material: THREE.Material | null, { path = false }: Gra
 
 /**
  * 재질 ref 에 그대로 물리는 콜백. 바닥셰이딩을 바꾸면 재질이 새로 생기고 ref 가 다시 불려 새 재질에도 걸린다.
- * `box` 를 주면 손잡이를 담아 둔다.
+ * `handleRef` 를 주면 손잡이를 담아 둔다.
  */
 export function createGroundGrainRef(
   handleRef: { current: GrainHandle | null } | null = null,

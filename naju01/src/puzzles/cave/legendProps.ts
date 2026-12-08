@@ -212,9 +212,9 @@ export function makeSteleTexture() {
   const text = ["강", "건", "너", "바", "위", "아", "래"];
   g.font = '26px "AppleMyungjo", "Nanum Myeongjo", serif';
   g.textAlign = "center";
-  text.forEach((ch, i) => {
+  text.forEach((letter, i) => {
     g.fillStyle = `rgba(32,34,30,${Math.max(0.15, 0.85 - i * 0.1)})`;
-    g.fillText(ch, 64, 40 + i * 30);
+    g.fillText(letter, 64, 40 + i * 30);
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

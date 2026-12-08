@@ -260,11 +260,11 @@ export default function StumpStairs() {
 
   // [C] — 올라선 걸상을 꾹 밟는다(앉기 키와 같다)
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.code === "KeyC" && !event.repeat) stairs.isPressQueued = true;
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [stairs]);
 
   useEffect(() => {

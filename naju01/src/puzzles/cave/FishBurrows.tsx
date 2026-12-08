@@ -45,33 +45,22 @@ const GAP = { half: 0.16, height: 0.36 };
 const PEEK_OUT = 0.5;
 const NOTE_SECONDS = [0.6, 0.44, 0.32];
 /**
- * 같은 판에서 계속 틀리면 돕는다(11/11 플레이테스트 「피지컬 · 청음 퍼즐은 계속 못 풀면 정답을 알려 주자」).
+ * 같은 판에서 계속 틀리면 돕는다 — 손 빠르기 · 기억으로 푸는 퍼즐이라 못 푸는 사람이 막히지 않게.
  * 두 번 틀리면 차례를 가장 느리게 보여 주고, 세 번 틀리면 따라 할 때 다음에 두드릴 굴 입이 은은히 빛난다.
  */
 const SLOW_DEMO_AFTER_FAILS = 2;
 const GUIDE_AFTER_FAILS = 3;
 const SLOW_NOTE_SECONDS = NOTE_SECONDS[0] * 1.3;
 const peekSeconds = (round: number) => NOTE_SECONDS[Math.min(round, NOTE_SECONDS.length - 1)] * 0.8;
-/** 판 r 에서 굴 k 에 숨은 물고기 종 — 판이 바뀌면 다른 물고기가 나온다 */
+/** 판 round 에서 굴 k 에 숨은 물고기 종 — 판이 바뀌면 다른 물고기가 나온다 */
 const speciesAt = (round: number, k: number) => (k + round) % SPECIES.length;
 /** 굴을 나온 물고기가 헤엄쳐 다니는 네모(미터) — 큰 방 동쪽 반 */
 const ROAM = { x: [46, 53] as const, z: [60, 72] as const, y: [0.6, 2.6] as const };
-/** 판마다 따라 할 수 — 넷 · 다섯 · 여섯(11/4 「더 어렵게」) */
+/** 판마다 따라 할 수 — 넷 · 다섯 · 여섯 */
 const ROUND_LENGTHS = [4, 5, 6];
 /** 틀렸을 때 붉게 번쩍이는 시간(초) */
 const WRONG_FLASH_SECONDS = 0.6;
 
-/** 판마다 물고기가 나오는 차례(굴 번호) — 같은 굴이 연달아 나오지 않게 새로 뽑는다 */
-function makeRounds() {
-  return ROUND_LENGTHS.map((length) => {
-    const sequence: number[] = [];
-    while (sequence.length < length) {
-      const k = Math.floor(Math.random() * BURROWS.length);
-      if (sequence[sequence.length - 1] !== k) sequence.push(k);
-    }
-    return sequence;
-  });
-}
 /** 돌 항아리 — 굴 앞 */
 const POT = { x: FISH_BURROWS.x - 0.85, z: FISH_BURROWS.z };
 const PANEL_RANGE = 5;
@@ -88,6 +77,18 @@ const POT_PROFILE: [number, number][] = [
   [0.15, 0.53],
 ];
 const POT_TOP = POT_PROFILE[POT_PROFILE.length - 1][1];
+
+/** 판마다 물고기가 나오는 차례(굴 번호) — 같은 굴이 연달아 나오지 않게 새로 뽑는다 */
+function makeRounds() {
+  return ROUND_LENGTHS.map((length) => {
+    const sequence: number[] = [];
+    while (sequence.length < length) {
+      const k = Math.floor(Math.random() * BURROWS.length);
+      if (sequence[sequence.length - 1] !== k) sequence.push(k);
+    }
+    return sequence;
+  });
+}
 
 /** 굴을 나온 물고기 — 종 · 자리 · 빠르기 · 가는 곳 */
 interface Swimmer {
@@ -160,7 +161,7 @@ export default function FishBurrows() {
   const rounds = useMemo(() => makeRounds(), []);
   const isSolved = roundsDone >= rounds.length;
   const roundsRef = useRef(roundsDone);
-  /** 마지막 보상(톱니돌)을 줬나 — 판 수는 solve 전에 오르므로 판 수로는 못 막는다(Codex 04). 두 번 주지 않게 */
+  /** 마지막 보상(톱니돌)을 줬나 — 판 수는 solve 전에 오르므로 판 수로는 못 막는다. 두 번 주지 않게 */
   const isRewardedRef = useRef(roundsDone >= rounds.length);
   const inputRef = useRef(0);
   /** 이 판에서 틀린 수 — 판을 넘기면 0 */
@@ -198,7 +199,7 @@ export default function FishBurrows() {
     [],
   );
 
-  // 게임 시계 — 「전부 멈춤」(창 · 게임 밖 · PC 일시정지) 동안은 흐르지 않는다. 실제 시계면 오래 멈췄다 돌아올 때 차례 시범이 건너뛰어졌다(Codex 리뷰)
+  // 게임 시계 — 「전부 멈춤」(창 · 게임 밖 · PC 일시정지) 동안은 흐르지 않는다. 실제 시계면 오래 멈췄다 돌아올 때 차례 시범이 건너뛰어진다
   const now = () => gameNow() / 1000;
 
   const play = () => {
@@ -220,7 +221,7 @@ export default function FishBurrows() {
     awaitingRef.current = false;
     setIsAwaiting(false);
     solvedAt.current = now();
-    // 물고기들이 굴을 나오고 항아리 뚜껑이 밀려나는 것을 보는 동안은 숨이 줄지 않는다(미르 11/10)
+    // 물고기들이 굴을 나오고 항아리 뚜껑이 밀려나는 것을 보는 동안은 숨이 줄지 않는다
     guardBreathFor("burrows-open", 3);
     audio.play("징");
     audio.play("우르릉");
@@ -236,11 +237,11 @@ export default function FishBurrows() {
   /** 한 판을 다 따라 했다 — 이 판에 나온 물고기들이 굴을 나와 헤엄쳐 간다 */
   const releaseRound = (sequence: number[]) => {
     const round = roundsRef.current;
-    [...new Set(sequence)].forEach((b) => {
-      const burrow = BURROWS[b];
+    [...new Set(sequence)].forEach((k) => {
+      const burrow = BURROWS[k];
       const y = floorY(burrow.x, burrow.z) + MOUTH_Y;
       swimmers.current.push({
-        species: speciesAt(round, b),
+        species: speciesAt(round, k),
         pos: new THREE.Vector3(burrow.x - 0.3, y, burrow.z),
         vel: new THREE.Vector3(-1.2, 0.3, (Math.random() - 0.5) * 0.6),
         target: new THREE.Vector3(

@@ -58,6 +58,7 @@ const ORIGIN = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const HEAD_TURN = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2);
 const fishScale = new THREE.Vector3();
+const spikeScale = new THREE.Vector3();
 
 /** 프레임마다 한 번 — 임시 회전을 처음 상태로 */
 export function beginFrame() {
@@ -310,7 +311,7 @@ export function placeSpikes(
   frames: { position: THREE.Vector3; quaternion: THREE.Quaternion }[],
   puff: number,
 ) {
-  const spikeScale = new THREE.Vector3(0.6 + puff * 0.4, 0.08 + puff * 0.92, 0.6 + puff * 0.4);
+  spikeScale.set(0.6 + puff * 0.4, 0.08 + puff * 0.92, 0.6 + puff * 0.4);
   frames.forEach((frame, k) => {
     matrix.compose(frame.position, frame.quaternion, spikeScale);
     spikes.setMatrixAt(k, matrix);

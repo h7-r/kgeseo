@@ -50,8 +50,8 @@ export function buildLeaves() {
   outline.quadraticCurveTo(0.34, -0.1, 0, 0.5);
   outline.quadraticCurveTo(-0.34, -0.1, 0, -0.5);
   const geometry = new THREE.ShapeGeometry(outline, 5);
-  const at = geometry.attributes.position;
-  for (let i = 0; i < at.count; i++) at.setZ(i, Math.abs(at.getX(i)) * 0.35);
+  const position = geometry.attributes.position;
+  for (let i = 0; i < position.count; i++) position.setZ(i, Math.abs(position.getX(i)) * 0.35);
   geometry.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(geometry, makeToonMaterial("#FFFFFF", { side: THREE.DoubleSide }), LEAF.count);
   mesh.frustumCulled = false;

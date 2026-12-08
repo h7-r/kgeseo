@@ -14,12 +14,12 @@ export const TEXTURED_MODEL_NAMES = ["serpent", "abisa", "fisher", "fisher2", "f
 type TexturedModelName = (typeof TEXTURED_MODEL_NAMES)[number];
 
 const MODEL_URLS: Record<TexturedModelName, string> = {
-  // 10/20 미르 「인물·구렁이 퀄리티 — 무겁더라도」: Meshy 원본(198만 면·8K)에서 8만 면 + 2048 텍스처로 다시 뽑았다(tools/npc-hq.mjs).
-  //   옛 serpent-colored(1.2만 면 정점색)는 남겨 둔다 — 텍스처판이 깨지면 이 줄만 되돌린다.
+  // 무겁더라도 인물·구렁이는 또렷해야 한다 — Meshy 원본(198만 면·8K)에서 8만 면 + 2048 텍스처로 뽑았다(tools/npc-hq.mjs).
+  //   정점색판 serpent-colored(1.2만 면)는 남겨 둔다 — 텍스처판이 깨지면 이 줄만 그쪽으로 돌린다.
   serpent: new URL("../../assets/models/serpent-hq.glb", import.meta.url).href,
   // 아비사 — Z1 의 NPC(§163 대화). 한 사람뿐이라 텍스처째 써서 Meshy 에서 본 그대로(노멀맵 포함) 나온다.
-  //   11/8 미르 「팔 벌린 채 부자연스럽게 서 있다」 → A자세 원본(abisa.glb)에 블렌더로 뼈를 심어 손을 아랫배 앞에 모은 자세(공수)로
-  //   다시 굽혔다(abisa-pose.glb · naju01/tools/abisa_repose_blender.py). 깨지면 이 줄만 abisa.glb 로 되돌린다.
+  //   A자세(abisa.glb)는 팔을 벌린 채라 부자연스럽다 — 블렌더로 뼈를 심어 손을 아랫배 앞에 모은 자세(공수)로
+  //   굽혔다(abisa-pose.glb · naju01/tools/abisa_repose_blender.py). 깨지면 이 줄만 abisa.glb 로 돌린다.
   abisa: new URL("../../assets/models/abisa-pose.glb", import.meta.url).href,
   // 어부(아랑사) — 그물을 진 사람. 척도용 회색 사람 중 물가에 가장 가까운 자리에 선다.
   fisher: new URL("../../assets/models/fisher.glb", import.meta.url).href,
@@ -69,8 +69,8 @@ function loadGlb(url: string): Promise<LoadedModel | null> {
     let loader: GLTFLoader;
     try {
       loader = new GLTFLoader();
-    } catch (e) {
-      console.warn("[구운모형] 로더를 못 만들었다:", e);
+    } catch (error) {
+      console.warn("[구운모형] 로더를 못 만들었다:", error);
       resolve(null);
       return;
     }
@@ -92,8 +92,8 @@ function loadGlb(url: string): Promise<LoadedModel | null> {
         resolve({ geometry, material: material ?? null });
       },
       undefined,
-      (e) => {
-        console.warn("[구운모형] 못 읽었다 — 코드 표본으로 간다:", url, e);
+      (error) => {
+        console.warn("[구운모형] 못 읽었다 — 코드 표본으로 간다:", url, error);
         resolve(null);
       },
     );

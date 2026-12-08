@@ -18,15 +18,15 @@ export default function LetterReadHud() {
       turnLetter(1);
       return true;
     });
-    const onKey = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.code === "Escape") closeLetters();
       else if (event.code === "ArrowRight") turnLetter(1);
       else if (event.code === "ArrowLeft") turnLetter(-1);
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       setKeyInterceptor(null);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen]);
 

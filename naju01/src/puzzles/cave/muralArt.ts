@@ -2,7 +2,7 @@
  * 벽화 — 아비사·아랑사 이야기 네 장면을 회벽에 물감으로 그린 것처럼. 선 그림이 아니라 면을 칠하고,
  * 회벽 결 · 바랜 얼룩 · 금 · 떨어져 나간 자리까지 그려 오래된 벽화로 보이게 한다.
  * 장면: 달(보름달 뜬 밤 강) · 배(아랑사가 노를 저어 건넘) · 구렁이(강에서 솟음) · 바위(바위 위의 아비사).
- * 문 위 띠(RingDoor)와 석실 돌 상자 네 면(InnerChamber)이 같이 쓴다.
+ * 석실 아치 위 띠와 돌 상자 네 면이 같이 쓴다(chamberArt).
  */
 import { createRandom } from "@/engine/random";
 import { makeTextureFromCanvas } from "@/engine/textures/canvas";
@@ -207,7 +207,6 @@ function drawPerson(g: Ctx, x: number, feet: number, height: number, kind: "아�
   }
 }
 
-/** 장면 하나 — (0,0)~(width,height) 칸에 그린다 */
 /** 작은 나룻배 — 멀리 보이는 아랑사의 배(노 젓는 사람까지) */
 function drawBoat(g: Ctx, x: number, water: number, width: number, withArangsa: boolean) {
   fillShape(
@@ -520,18 +519,18 @@ export function makeMuralReliefTexture(ratio: number, seed = 911) {
     sketch.restore();
   });
   const source = sketch.getImageData(0, 0, width, height).data;
-  const lum = new Float32Array(width * height);
+  const luminance = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++)
-    lum[i] = (source[i * 4] * 0.3 + source[i * 4 + 1] * 0.59 + source[i * 4 + 2] * 0.11) / 255;
+    luminance[i] = (source[i * 4] * 0.3 + source[i * 4 + 1] * 0.59 + source[i * 4 + 2] * 0.11) / 255;
   const at = (x: number, y: number) =>
-    lum[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))];
+    luminance[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))];
 
   const random = createRandom(seed);
   // 돌결 — 큰 얼룩(성긴 격자를 부드럽게 이은 것) + 잔 알갱이
   const GRID = 24;
-  const gw = Math.ceil(width / GRID) + 2;
-  const gh = Math.ceil(height / GRID) + 2;
-  const blotch = Array.from({ length: gw * gh }, () => random());
+  const gridWidth = Math.ceil(width / GRID) + 2;
+  const gridHeight = Math.ceil(height / GRID) + 2;
+  const blotch = Array.from({ length: gridWidth * gridHeight }, () => random());
   const smoothAt = (x: number, y: number) => {
     const gx = x / GRID;
     const gy = y / GRID;
@@ -539,10 +538,13 @@ export function makeMuralReliefTexture(ratio: number, seed = 911) {
     const y0 = Math.floor(gy);
     const fx = gx - x0;
     const fy = gy - y0;
-    const v = (i: number, j: number) => blotch[(y0 + j) * gw + (x0 + i)];
+    const blotchAt = (i: number, j: number) => blotch[(y0 + j) * gridWidth + (x0 + i)];
     const sx = fx * fx * (3 - 2 * fx);
     const sy = fy * fy * (3 - 2 * fy);
-    return (v(0, 0) * (1 - sx) + v(1, 0) * sx) * (1 - sy) + (v(0, 1) * (1 - sx) + v(1, 1) * sx) * sy;
+    return (
+      (blotchAt(0, 0) * (1 - sx) + blotchAt(1, 0) * sx) * (1 - sy) +
+      (blotchAt(0, 1) * (1 - sx) + blotchAt(1, 1) * sx) * sy
+    );
   };
   // 부서진 가장자리 — 안쪽 사각을 들쭉날쭉하게. 밖은 맨 돌
   const inset = 10;
@@ -555,10 +557,10 @@ export function makeMuralReliefTexture(ratio: number, seed = 911) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
       const grain = (random() - 0.5) * 18;
-      const b = (smoothAt(x, y) - 0.5) * 34;
-      let r = stone[0] + b + grain;
-      let g = stone[1] + b + grain;
-      let bl = stone[2] + b * 0.9 + grain;
+      const mottle = (smoothAt(x, y) - 0.5) * 34;
+      let r = stone[0] + mottle + grain;
+      let g = stone[1] + mottle + grain;
+      let b = stone[2] + mottle * 0.9 + grain;
       const inside =
         x > inset + ragged(y, 1) &&
         x < width - inset - ragged(y, 2) &&
@@ -567,24 +569,23 @@ export function makeMuralReliefTexture(ratio: number, seed = 911) {
       if (inside) {
         // 양각 — 왼쪽 위에서 빛이 드는 것처럼. 밝기 차가 큰 데(선·윤곽)가 깊게 파인다
         const relief = (at(x - 2, y - 2) - at(x + 2, y + 2)) * 150;
-        const L = lum[i];
-        const shade = 0.78 + 0.34 * (L - 0.5);
+        const shade = 0.78 + 0.34 * (luminance[i] - 0.5);
         r = r * shade + relief;
         g = g * shade + relief;
-        bl = bl * shade + relief;
+        b = b * shade + relief;
         // 바랜 물감 — 붉은 댕기 · 달 · 물빛만 희미하게 남는다
-        const pr = source[i * 4];
-        const pg = source[i * 4 + 1];
-        const pb = source[i * 4 + 2];
-        const sat = (Math.max(pr, pg, pb) - Math.min(pr, pg, pb)) / 255;
-        const keep = 0.16 + 0.22 * sat;
-        r = r * (1 - keep) + pr * 0.62 * keep;
-        g = g * (1 - keep) + pg * 0.62 * keep;
-        bl = bl * (1 - keep) + pb * 0.62 * keep;
+        const paintR = source[i * 4];
+        const paintG = source[i * 4 + 1];
+        const paintB = source[i * 4 + 2];
+        const saturation = (Math.max(paintR, paintG, paintB) - Math.min(paintR, paintG, paintB)) / 255;
+        const keep = 0.16 + 0.22 * saturation;
+        r = r * (1 - keep) + paintR * 0.62 * keep;
+        g = g * (1 - keep) + paintG * 0.62 * keep;
+        b = b * (1 - keep) + paintB * 0.62 * keep;
       }
       out.data[i * 4] = r;
       out.data[i * 4 + 1] = g;
-      out.data[i * 4 + 2] = bl;
+      out.data[i * 4 + 2] = b;
       out.data[i * 4 + 3] = 255;
     }
   }

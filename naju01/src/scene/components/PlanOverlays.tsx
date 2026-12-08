@@ -1,8 +1,7 @@
 import type * as THREE from "three";
 
 import type { PresentedControls } from "../../app/presentation";
-import { CORE, SECTIONS, UNITS_PER_METER } from "../../plan/sitePlan";
-import { planPoint } from "../../plan/sitePlan";
+import { CORE, planPoint, SECTIONS, UNITS_PER_METER } from "../../plan/sitePlan";
 
 const U = UNITS_PER_METER;
 
@@ -19,12 +18,14 @@ export default function PlanOverlays({ controls, gridGeometry }: PlanOverlaysPro
     <>
       {/* 단면선 A–A′ · B–B′ — 가늘고 반투명하게, 필요할 때만 눈에 들게 */}
       {controls.showSections &&
-        SECTIONS.map((c) => {
-          const isAlongX = c.axis === "Z";
+        SECTIONS.map((section) => {
+          const isAlongX = section.axis === "Z";
           return (
             <mesh
-              key={c.code}
-              position={isAlongX ? planPoint(coreWidth / 2, c.value, 0.06) : planPoint(c.value, coreDepth / 2, 0.06)}
+              key={section.code}
+              position={
+                isAlongX ? planPoint(coreWidth / 2, section.value, 0.06) : planPoint(section.value, coreDepth / 2, 0.06)
+              }
             >
               <boxGeometry args={[(isAlongX ? coreWidth : 0.1) * U, 0.04 * U, (isAlongX ? 0.1 : coreDepth) * U]} />
               <meshBasicMaterial color="#C0555F" toneMapped={false} transparent opacity={0.45} depthWrite={false} />

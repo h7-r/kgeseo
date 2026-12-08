@@ -10,7 +10,7 @@ import { createChangeSignal } from "@/lib/changeSignal";
 import { beginHold, endHold } from "../pointerHold";
 
 /** 종이 글 — 일곱 줄(세로쓰기, 오른쪽부터). 장승 이름을 풀어 쓰고, 머리 고리 · 발 고리를 바로 짚어 준다 */
-export const PAPER_LINES = [
+const PAPER_LINES = [
   "진부촌 어귀 두 장승이 문을 지키니",
   "하늘 아래 장군 천하대장군은",
   "머리에 달을 이고 발로 물결을 밟고",
@@ -58,8 +58,6 @@ const FADES = fadeMap(7301);
 /** 읽히는 대로 — 지워진 글자는 ▫ */
 const readableLines = () =>
   PAPER_LINES.map((line, k) => [...line].map((ch, i) => (FADES[k][i] < 0.2 ? "▫" : ch)).join(""));
-/** 안내판에 보여 줄 한 줄 */
-export const PAPER_READING = readableLines().join(" / ");
 
 // 읽기 화면 — 종이를 손에 들고 읽는 동안 true(PaperReadHud 가 띄운다).
 // 읽는 동안은 잠금을 풀어 둔다 — 첫 ESC 가 종이만 내려놓고 조작으로 돌아오게(pointerHold)

@@ -192,19 +192,20 @@ const fullMatricesOf = (object: THREE.Object3D): Float32Array | null =>
     : null;
 /**
  * 교체본에 자리를 내준 원본 무리인가(publicAssetPlacement.compactOriginal 이 스냅샷을 남긴다) — 그 무리는 지금 담긴 자리가 곧 충돌 자리다.
- * 전체 자리로 구우면 교체돼 사라진 원본 바위가 그대로 막는다 — 나루터에서 바위 아래로 넘어가는 바위틈이 통째로 막혔다(11/13 회귀, #155)
+ * 전체 자리로 구우면 교체돼 사라진 원본 바위가 그대로 막는다 — 나루터에서 바위 아래로 넘어가는 바위틈이 통째로 막힌다.
+ * 스냅샷은 등록부에서 빠져도 남는다 — 지금도 등록부가 맡는 무리일 때만 압축된 것으로 본다(빠지면 거리 걸러내기가 다시 돈다).
  */
-// 스냅샷은 등록부에서 빠져도 남는다 — 지금도 등록부가 맡는 무리일 때만 압축된 것으로 본다(빠지면 거리 걸러내기가 다시 돈다, Codex 리뷰)
 const isCompacted = (object: THREE.Object3D) =>
   object.userData.publicAssetOriginal !== undefined &&
   publicAssetRegistry.touches((object.userData.groupId as string | undefined) ?? object.name);
 /** 원경판을 건너뛸까 — 가까운 판을 전체 자리로 구울 때만 */
 const isSkipped = (object: THREE.Object3D) => !!object.userData.solidSkip && !isCompacted(object);
 
-/** 전체 자리의 지문 — 수는 같고 자리 · 크기만 바뀐 편집도 다시 굽게(Codex 리뷰). 자리 · 첫 배율만 더한다 */
+/** 전체 자리의 지문 — 수는 같고 자리 · 크기만 바뀐 편집도 다시 굽게. 자리 · 첫 배율만 더한다 */
 function placementSum(matrices: Float32Array) {
   let sum = 0;
-  for (let i = 0; i < matrices.length; i += 16) sum += matrices[i] + matrices[i + 12] + matrices[i + 13] * 3 + matrices[i + 14] * 7;
+  for (let i = 0; i < matrices.length; i += 16)
+    sum += matrices[i] + matrices[i + 12] + matrices[i + 13] * 3 + matrices[i + 14] * 7;
   return Math.round(sum * 100);
 }
 
@@ -317,7 +318,7 @@ function* bake(sources: Source[], groundAt: GroundAt): Generator<void, SpanGrid>
 }
 
 export interface SolidField {
-  /** 다 구운 격자가 있는가 — 없으면 옛 소품 충돌을 쓴다 */
+  /** 다 구운 격자가 있는가 — 없으면 소품 원기둥 충돌(propColliders)을 쓴다 */
   isReady(): boolean;
   /** 발 높이 footY 로 (x, z) 에 반지름 radius 몸을 세우면 막히는가 */
   blockedAt(x: number, z: number, footY: number, radius: number): boolean;

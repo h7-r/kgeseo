@@ -5,8 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { requestShadowUpdates } from "@/engine/shadowUpdates";
 
 import type { PresentedControls } from "../app/presentation";
-import { UNITS_PER_METER } from "../plan/sitePlan";
-import { planPoint } from "../plan/sitePlan";
+import { planPoint, UNITS_PER_METER } from "../plan/sitePlan";
 
 const U = UNITS_PER_METER;
 
@@ -19,12 +18,12 @@ export function useSunLight(controls: PresentedControls, camera: THREE.Camera) {
   // 코어 한가운데(40, 25)에서 방위·고도만큼. X = 동(+) · Z = 남(+).
   const sunPosition = useMemo(() => {
     const distance = 130; // m
-    const a = (controls.sunAzimuth * Math.PI) / 180;
-    const e = (controls.sunElevation * Math.PI) / 180;
+    const azimuth = (controls.sunAzimuth * Math.PI) / 180;
+    const elevation = (controls.sunElevation * Math.PI) / 180;
     return planPoint(
-      40 + distance * Math.cos(e) * Math.sin(a),
-      25 - distance * Math.cos(e) * Math.cos(a),
-      distance * Math.sin(e),
+      40 + distance * Math.cos(elevation) * Math.sin(azimuth),
+      25 - distance * Math.cos(elevation) * Math.cos(azimuth),
+      distance * Math.sin(elevation),
     );
   }, [controls.sunAzimuth, controls.sunElevation]);
 

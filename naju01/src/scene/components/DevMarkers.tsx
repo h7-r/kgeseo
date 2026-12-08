@@ -3,12 +3,11 @@ import * as THREE from "three";
 import type { PresentedControls } from "../../app/presentation";
 import { SHOW_DEV_TOOLS } from "../../app/runtimeFlags";
 import { MESH_NAMES } from "../../plan/meshNames";
-import { INVESTIGATION_POINTS, UNITS_PER_METER, VIEWPOINTS } from "../../plan/sitePlan";
+import { INVESTIGATION_POINTS, planPoint, UNITS_PER_METER, VIEWPOINTS } from "../../plan/sitePlan";
 import type { GroundShading } from "../useNajuControls";
 import type { Terrain } from "../useTerrainLayers";
 import type { PeopleShapes } from "../useWorldLayers";
 import GroundMaterial from "./GroundMaterial";
-import { planPoint } from "../../plan/sitePlan";
 
 const U = UNITS_PER_METER;
 
@@ -26,13 +25,13 @@ export default function DevMarkers({ controls, terrain, people, hasBakedAbisa, s
     <>
       {/* 시점 V1~V3 (개발용 표식) — 시작 자리가 V1 이라 게임 화면에서는 캐릭터를 관통한다. ?dev 일 때만 */}
       {SHOW_DEV_TOOLS &&
-        VIEWPOINTS.map((v) => {
-          const sample = terrain.groundAt(v.x, v.z);
+        VIEWPOINTS.map((viewpoint) => {
+          const sample = terrain.groundAt(viewpoint.x, viewpoint.z);
           return (
-            <group key={v.code} position={planPoint(v.x, v.z, sample.y)}>
+            <group key={viewpoint.code} position={planPoint(viewpoint.x, viewpoint.z, sample.y)}>
               <mesh position={[0, controls.eyeHeight * U * 0.5, 0]}>
                 <cylinderGeometry args={[0.05 * U, 0.05 * U, controls.eyeHeight * U, 6]} />
-                <meshBasicMaterial color={v.color} toneMapped={false} />
+                <meshBasicMaterial color={viewpoint.color} toneMapped={false} />
               </mesh>
             </group>
           );
@@ -40,15 +39,15 @@ export default function DevMarkers({ controls, terrain, people, hasBakedAbisa, s
 
       {/* 조사점 후보 슬롯 — 구슬이 크면 공간보다 표식이 먼저 보여 낮은 고리 + 가는 핀으로 그린다 */}
       {controls.showInvestigationPoints &&
-        INVESTIGATION_POINTS.map((s) =>
-          s.points.map(([x, z], i) => {
+        INVESTIGATION_POINTS.map((slot) =>
+          slot.points.map(([x, z], i) => {
             const sample = terrain.groundAt(x, z);
             return (
-              <group key={`${s.scene}-${i}`} position={planPoint(x, z, sample.y)}>
+              <group key={`${slot.scene}-${i}`} position={planPoint(x, z, sample.y)}>
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04 * U, 0]}>
                   <ringGeometry args={[0.32 * U, 0.46 * U, 20]} />
                   <meshBasicMaterial
-                    color={s.color}
+                    color={slot.color}
                     toneMapped={false}
                     side={THREE.DoubleSide}
                     transparent
@@ -57,7 +56,7 @@ export default function DevMarkers({ controls, terrain, people, hasBakedAbisa, s
                 </mesh>
                 <mesh position={[0, 0.5 * U, 0]}>
                   <cylinderGeometry args={[0.035 * U, 0.035 * U, 1 * U, 6]} />
-                  <meshBasicMaterial color={s.color} toneMapped={false} />
+                  <meshBasicMaterial color={slot.color} toneMapped={false} />
                 </mesh>
               </group>
             );

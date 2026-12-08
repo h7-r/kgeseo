@@ -139,11 +139,11 @@ export function buildLandingPrototypes(count = 3, seed = 8801): THREE.BufferGeom
     });
     if (!geometry) continue;
     geometry.computeBoundingBox();
-    const bb = geometry.boundingBox;
-    if (!bb) continue;
-    const length = Math.max(1e-6, bb.max.z - bb.min.z);
+    const bounds = geometry.boundingBox;
+    if (!bounds) continue;
+    const length = Math.max(1e-6, bounds.max.z - bounds.min.z);
     // y 는 floorHeight 0 이라 이미 지면이 0 이다
-    geometry.translate(-(bb.min.x + bb.max.x) / 2, 0, -bb.min.z);
+    geometry.translate(-(bounds.min.x + bounds.max.x) / 2, 0, -bounds.min.z);
     geometry.scale(1 / length, 1 / length, 1 / length);
     prototypes.push(geometry);
   }
@@ -169,7 +169,7 @@ export function buildFerryBoatPrototype(): THREE.BufferGeometry {
   const geometry = buildBakedModelGeometry(FERRY_BOAT, {
     paint: (surface, model, colors) => {
       const p = surface.attributes.position;
-      const nor = surface.attributes.normal;
+      const normal = surface.attributes.normal;
       const height = model.size.y || 1;
       const waterline = height * WET_RATIO;
       for (let i = 0; i < p.count; i++) {
@@ -177,7 +177,7 @@ export function buildFerryBoatPrototype(): THREE.BufferGeometry {
         const z = p.getZ(i);
         // 길이 방향 잔 널결 — 없으면 통짜 나무토막으로 보인다
         const grain = 0.5 + 0.5 * Math.sin(z * 96 + y * 31);
-        const facingUp = THREE.MathUtils.clamp(nor.getY(i) * 0.5 + 0.5, 0, 1);
+        const facingUp = THREE.MathUtils.clamp(normal.getY(i) * 0.5 + 0.5, 0, 1);
         scratch.copy(plankDark).lerp(plank, 0.25 + 0.6 * facingUp);
         scratch.multiplyScalar(0.9 + 0.14 * grain);
         if (y < waterline) scratch.lerp(underwater, THREE.MathUtils.clamp((waterline - y) / waterline, 0, 1) * 0.7);
@@ -193,7 +193,7 @@ export function buildFerryBoatPrototype(): THREE.BufferGeometry {
 
 /**
  * 모형에서 몸통과 떨어져 몸통 끝 밖으로 삐져나간 조각을 뺀다 — 고물 뒤에 따로 붙은 작은 판이 해변에 놓으면
- * 허공에 뜬 돌처럼 보인다. 모형 파일은 그대로 두고 그릴 때만 거른다. 꼭짓점 색 등 다른 속성은 같이 따라간다
+ * 허공에 뜬 돌처럼 보인다. 모형 파일은 그대로 두고 그릴 때만 거른다. 꼭짓점 색 등 다른 속성은 같이 따라간다.
  */
 function dropStrayPieces(geometry: THREE.BufferGeometry) {
   const source = geometry.index ? geometry.toNonIndexed() : geometry;

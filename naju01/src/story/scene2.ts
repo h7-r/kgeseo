@@ -114,11 +114,11 @@ export function buildAFrameCarrierPrototypes(count = 3, seed = 5203): THREE.Buff
     const pieces: THREE.BufferGeometry[] = [];
     const spread = 0.17 + random() * 0.03;
     // 새 둘 — 위로 갈수록 모인다
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       const rail = buildCylinder(0.035, 0.045, 1, 5);
       rail.translate(0, 0.5, 0);
-      rail.rotateZ(s * 0.075);
-      rail.translate(s * spread, 0, 0);
+      rail.rotateZ(side * 0.075);
+      rail.translate(side * spread, 0, 0);
       pieces.push(applyColor(rail, SCENE2_STYLE.wood));
     }
     // 세장 셋 — 두 새를 가로로 묶는다

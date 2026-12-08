@@ -42,10 +42,10 @@ export default function PathLayer({
         <>
           {/* 새 땅에는 길이 파여 있어 리본을 얹으면 z 싸움이 난다 */}
           {!isBakedTerrainOn &&
-            pathShapes.built.map((v, i) => (
+            pathShapes.built.map((shape, i) => (
               <group key={`path-${measuredPaths[i].code}`}>
-                {v.slope && (
-                  <mesh name={MESH_NAMES.slope} geometry={v.slope} receiveShadow castShadow>
+                {shape.slope && (
+                  <mesh name={MESH_NAMES.slope} geometry={shape.slope} receiveShadow castShadow>
                     <GroundMaterial
                       shading={shading}
                       brightness={controls.brightness}
@@ -56,7 +56,7 @@ export default function PathLayer({
                   </mesh>
                 )}
                 {/* 단면 — 양면이면 아래에서 올려다볼 때 빛 못 받는 밑면이 세로 검은 띠로 나온다 */}
-                <mesh name={MESH_NAMES.path} geometry={v.path} receiveShadow>
+                <mesh name={MESH_NAMES.path} geometry={shape.path} receiveShadow>
                   <GroundMaterial
                     shading={shading}
                     brightness={controls.brightness}
@@ -74,12 +74,12 @@ export default function PathLayer({
               <meshToonMaterial color={shade(controls.cliffColor)} gradientMap={TOON_GRADIENT} />
             </mesh>
           )}
-          {pathSegments.map((s) => (
+          {pathSegments.map((segment) => (
             <SlopeSegment
-              key={s.key}
-              a={s.a}
-              b={s.b}
-              width={s.width}
+              key={segment.key}
+              a={segment.a}
+              b={segment.b}
+              width={segment.width}
               color={shade(controls.pathColor)}
               outline={outline}
             />

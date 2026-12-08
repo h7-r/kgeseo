@@ -52,10 +52,10 @@ export function buildPostGeometry(seed: number) {
 
   // 기둥 — 밑동이 굵고 위로 갈수록 가는 통나무. 마디마다 조금씩 울퉁불퉁하다
   const log = new THREE.CylinderGeometry(0.046, 0.07, STAKE_HEIGHT, 9, 6);
-  const at = log.attributes.position;
-  for (let i = 0; i < at.count; i++) {
+  const position = log.attributes.position;
+  for (let i = 0; i < position.count; i++) {
     const wobble = 1 + (random() - 0.5) * 0.12;
-    at.setXYZ(i, at.getX(i) * wobble, at.getY(i) + STAKE_HEIGHT / 2, at.getZ(i) * wobble);
+    position.setXYZ(i, position.getX(i) * wobble, position.getY(i) + STAKE_HEIGHT / 2, position.getZ(i) * wobble);
   }
   parts.push(paint(log, WOOD[Math.floor(random() * WOOD.length)]));
 

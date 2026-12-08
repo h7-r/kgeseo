@@ -8,8 +8,8 @@
  * 판정(P01, 서버 판정 input): 구멍을 파기 시작하면 판 구멍 번호 목록을 서버로 보내고(najuProgress), 호미질이 끝나면
  * 받은 판정대로 드러낸다. 다 찾았는지(완료)는 서버만 정한다 — correct · already_completed 면 다 찾은 것이다.
  * 서버는 구멍별 결과를 주지 않으므로 incorrect 면 그 구멍에서 무엇이 나왔는지는 숨구멍이 뿜는 수(물줄기와 같은 값)로 보인다
- * (해랑 11/9 운영 플레이: 조개 구멍을 파도 「모자란다」만 떠 셋째에 한꺼번에 나왔다).
- * 게 구멍을 파면 꼬집혀 놀란 바람에 모아 둔 조개를 쏟고 판 구덩이가 다 메워진다 — 처음부터 다시(미르 11/9).
+ * — 그러지 않으면 조개 구멍을 파도 「모자란다」만 뜨다 셋째에 한꺼번에 나온다.
+ * 게 구멍을 파면 꼬집혀 놀란 바람에 모아 둔 조개를 쏟고 판 구덩이가 다 메워진다 — 처음부터 다시.
  * 서버 정답 규칙(판 구멍에 조개 구멍이 다 들었나)은 v1 에서 바꿀 수 없어, 일곱을 다 파는 길을 화면에서 막는다.
  * 서버로 보낼 수 없으면(대응표 확정 전 · 세션 없음) 개발 빌드에서만 clamLocalJudge.dev 로 판정하고,
  * 배포 빌드에서는 구덩이를 메우고 「연결 필요」를 띄운다. 연결이 끊기면 같은 이벤트를 [E] 로 다시 보낸다.
@@ -44,7 +44,7 @@ import {
 } from "./breathHoles";
 import { clamDugAnswer, deriveFound, dugHoles, findOfPuffs, restoreClamProgress, type DigResult } from "./clamAnswer";
 import { CLAM_SCALE, buildClamHandful, buildDugGround, buildHoe, buildSideHoles } from "./clamModels";
-import { clamDig, useClamStage } from "./clamState";
+import { clamDig, useClamStage, type ClamStage } from "./clamState";
 import { DIG_KEYS, STRIKES, Y_AXIS, createMove, digKeyAt, digPose, ease, holdHoe, startMove } from "./hoeMotion";
 
 /** 이 퍼즐(장면)의 글 · 물건 — 다른 퍼즐로 넘어가면 여기서 남긴 글은 내린다(interaction noticeFor · interactableFor) */
@@ -563,7 +563,7 @@ export default function ClamDig() {
   };
 
   /** 호미 자리 — 바닥 / 손 / 구덩이 옆에 내려놓는 중 / 내려놓음(파는 중은 advanceDig 가 잡는다) */
-  const placeHoe = (camera: THREE.Camera, current: string, dt: number, time: number) => {
+  const placeHoe = (camera: THREE.Camera, current: ClamStage, dt: number, time: number) => {
     if (current === "hoe") {
       holdHoe(camera, hoe.position, hoe.quaternion);
       // 판 자리에서 손으로 부드럽게 돌아온다
@@ -593,7 +593,7 @@ export default function ClamDig() {
   };
 
   /** 조개 자리 — 구덩이 속 → 집어 올려 손으로 → 통발 입구로 → 통발 안 */
-  const placeClam = (camera: THREE.Camera, current: string, dt: number) => {
+  const placeClam = (camera: THREE.Camera, current: ClamStage, dt: number) => {
     if (current === "baited" && !isSunkRef.current) {
       const trap = clamDig.baitTrap();
       if (trap) {
@@ -699,9 +699,9 @@ export default function ClamDig() {
   };
 
   /** 안내판 — 호미를 들기 전후, 가까이에서 */
-  const showPanel = (camera: THREE.Camera, current: string) => {
+  const showPanel = (camera: THREE.Camera, current: ClamStage) => {
     const distance = Math.hypot(camera.position.x / M - DIG_SPOT.x, camera.position.z / M - DIG_SPOT.z);
-    // 아비사의 부탁(사건 이야기)을 듣기 전에는 띄우지 않는다 — 시작 자리가 이 반경 안이라 이야기보다 할 일이 먼저 보였다(미르 11/11).
+    // 아비사의 부탁(사건 이야기)을 듣기 전에는 띄우지 않는다 — 시작 자리가 이 반경 안이라 이야기보다 할 일이 먼저 보인다.
     // 호미를 이미 들었으면(옛 저장 · 먼저 둘러본 사람) 그대로 띄운다
     const isStoryHeard = recall<number>("firstScene.requestLine", 0) >= REQUEST_STORY_LINES;
     if (

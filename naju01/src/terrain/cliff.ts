@@ -98,11 +98,12 @@ export function buildCutFace({
     const layer = (1 - smooth(Math.min(1, t * 4))) * layerDepth * strataStrength;
 
     // ①' 세로 홈 — y 를 거의 안 써야 위아래로 길게 이어진 골이 된다
-    const groove1 = Math.abs(grainNoise(x * 0.19 + z * 0.11, y * 0.012 + 11));
-    const groove2 = Math.abs(grainNoise(x * 0.52 + z * 0.28, y * 0.02 + 37));
+    const wideGroove = Math.abs(grainNoise(x * 0.19 + z * 0.11, y * 0.012 + 11));
+    const fineGroove = Math.abs(grainNoise(x * 0.52 + z * 0.28, y * 0.02 + 37));
     const vertical =
       verticalGrooves > 0
-        ? (Math.pow(Math.max(0, 1 - groove1 * 2.2), 2) * 1.0 + Math.pow(Math.max(0, 1 - groove2 * 2.6), 2) * 0.45) *
+        ? (Math.pow(Math.max(0, 1 - wideGroove * 2.2), 2) * 1.0 +
+            Math.pow(Math.max(0, 1 - fineGroove * 2.6), 2) * 0.45) *
           verticalGrooves
         : 0;
 
@@ -111,15 +112,15 @@ export function buildCutFace({
     // ③ 중간 굴곡
     const bulge = (grainNoise(x * 0.16 + z * 0.1, y * 0.13) * 0.5 + 0.5) * 0.5;
     // ④ 세로 균열 — 너무 깊으면 빛을 못 받아 검은 쐐기가 된다
-    const cc = grainNoise(x * 0.2 + y * 0.03 + z * 0.12, y * 0.018);
-    const crack = Math.pow(Math.max(0, 1 - Math.abs(cc) * 2.5), 4) * 1.0;
+    const crackNoise = grainNoise(x * 0.2 + y * 0.03 + z * 0.12, y * 0.018);
+    const crack = Math.pow(Math.max(0, 1 - Math.abs(crackNoise) * 2.5), 4) * 1.0;
 
     const raw = (layer * 0.55 + mass * 0.6 + bulge * 0.45 + crack + vertical * 0.9) * grainStrength;
     const smoothDepth = (raw / 2.2) * carveDepth;
 
     // ⑤ 절리 — 깊이 한 축만 끊으면 수평 선반이 쌓인다. 기울어진 평면 셋으로 칸을 잘라 칸마다 깊이를 달리 준다.
-    const cell = (a: number, b2: number, c2: number, size: number, salt: number) => {
-      const n = Math.floor((x * a + y * b2 + z * c2) / size);
+    const cell = (a: number, b: number, c: number, size: number, salt: number) => {
+      const n = Math.floor((x * a + y * b + z * c) / size);
       // 같은 칸이면 언제나 같은 값
       let h = Math.imul(n ^ salt, 0x27d4eb2d);
       h ^= h >>> 15;
@@ -214,8 +215,8 @@ export function buildCliffFace({
   const normalAt = (x: number) => {
     const { crest, toe, height: wall } = cliffProfileAt(x);
     const span = Math.max(0.3, toe - crest);
-    const L = Math.hypot(wall, span) || 1;
-    return { nz: wall / L, ny: span / L, crest, toe, wall };
+    const length = Math.hypot(wall, span) || 1;
+    return { nz: wall / length, ny: span / length, crest, toe, wall };
   };
 
   // 위쪽만 0 으로 여민다. 아래까지 여미면 밑동 한 줄이 매끈해져 바위가 선반 위에 들려 보인다.
@@ -223,8 +224,8 @@ export function buildCliffFace({
 
   const carve = buildCutFace({ carveDepth, strataThickness, angularity, grainNoise, strataNoise, ...CLIFF_CARVE });
   const carveAt = (x: number, y: number, v: number): CutSample => {
-    const r = carve(x, y, 0);
-    return { d: r.d * edgeFade(v), layerIndex: r.layerIndex, t: r.t };
+    const cut = carve(x, y, 0);
+    return { d: cut.d * edgeFade(v), layerIndex: cut.layerIndex, t: cut.t };
   };
   // 양옆 끝을 더 깊이 깎아 가운데가 부푼 암괴로 읽히게 한다. 밖으로 부풀리면 Z2 를 침범한다.
   const sideTaper = (u: number) => 1 + Math.pow(Math.abs(u * 2 - 1), 2.2) * 1.15;
@@ -237,8 +238,8 @@ export function buildCliffFace({
     const z0 = crest + (toe - crest) * v;
     const y0 = wall * (1 - v);
     const { d, layerIndex, t } = carveAt(x, y0, v);
-    const dd = d * sideTaper(u) * patternStrength(x);
-    return { x, y: y0 - NY * dd, z: z0 - NZ * dd, d: dd, y0, v, layerIndex, t };
+    const depth = d * sideTaper(u) * patternStrength(x);
+    return { x, y: y0 - NY * depth, z: z0 - NZ * depth, d: depth, y0, v, layerIndex, t };
   };
 
   // 인덱스 없이 찍는다 — 면마다 각진 노멀 = 깎인 바위
@@ -270,8 +271,8 @@ export function buildCliffFace({
 
   const emit = (p: CliffFacePoint) => {
     positions.push(p.x * UNITS_PER_METER, p.y * UNITS_PER_METER, p.z * UNITS_PER_METER);
-    const cc = colorAt(p);
-    colors.push(cc.r, cc.g, cc.b);
+    const color = colorAt(p);
+    colors.push(color.r, color.g, color.b);
   };
   const face = (p1: CliffFacePoint, p2: CliffFacePoint, p3: CliffFacePoint) => {
     emit(p1);
@@ -286,11 +287,11 @@ export function buildCliffFace({
       const v1 = ((j + 1) / nv) * vEnd;
       const a = pointAt(i / nu, v0);
       const b = pointAt((i + 1) / nu, v0);
-      const d2 = pointAt((i + 1) / nu, v1);
+      const d = pointAt((i + 1) / nu, v1);
       const e = pointAt(i / nu, v1);
       // 바깥(Z2 쪽)에서 보이도록 감는다
       face(a, e, b);
-      face(b, e, d2);
+      face(b, e, d);
     }
   }
 
@@ -422,9 +423,9 @@ export function computeCliffBushSpots({
   const { x: X, zTop, zBottom, height: h } = cliff;
   const random = createRandom(seed);
   const batter = zBottom - zTop;
-  const L = Math.hypot(h, batter) || 1;
-  const nz = h / L;
-  const ny = batter / L;
+  const faceLength = Math.hypot(h, batter) || 1;
+  const nz = h / faceLength;
+  const ny = batter / faceLength;
   // 절벽면과 같은 파임이라야 골에 붙는다
   const carve = buildCutFace({ carveDepth, strataThickness, angularity, grainNoise, strataNoise, ...CLIFF_CARVE });
   const spots: BushSpot[] = [];
@@ -602,17 +603,17 @@ export function buildBoulders({
 
   const w = X[1] - X[0];
   const dz = Z[1] - Z[0];
-  const cxm = (X[0] + X[1]) / 2;
-  const czm = (Z[0] + Z[1]) / 2;
+  const centerX = (X[0] + X[1]) / 2;
+  const centerZ = (Z[0] + Z[1]) / 2;
   // 위로 갈수록 단면을 좁힌다 — 직육면체 윤곽을 깨는 가장 값싼 방법
   const narrow = (x: number, z: number, v: number) => {
     const k = 1 - taper * v;
-    return [cxm + (x - cxm) * k, czm + (z - czm) * k];
+    return [centerX + (x - centerX) * k, centerZ + (z - centerZ) * k];
   };
   // 칸 수를 정할 때만 대표 높이를 쓴다
   const typicalTop = (topAt(X[0], Z[0]) + topAt(X[1], Z[1])) / 2;
-  const hh = Math.max(0.5, typicalTop - foot);
-  const N = (v: number) => Math.max(1, Math.round(v * cellsPerMeter));
+  const typicalHeight = Math.max(0.5, typicalTop - foot);
+  const cellsAlong = (meters: number) => Math.max(1, Math.round(meters * cellsPerMeter));
 
   // 옆면 넷 — 파임은 상자 속으로만
   const side =
@@ -624,16 +625,16 @@ export function buildBoulders({
       const [x, z] = narrow(x0, z0, v);
       const { d, layerIndex, t } = carve(x, y, z);
       // 세로 모서리에서는 잦아듦을 약하게 — 세게 주면 상자 모서리가 되살아난다
-      const dd = d * (0.45 + 0.55 * fade(u)) * fade(v);
+      const depth = d * (0.45 + 0.55 * fade(u)) * fade(v);
       return fixedAxis === "x"
-        ? { x: x + inward * dd, y, z, d: dd, layerIndex, t, isTop: false }
-        : { x, y, z: z + inward * dd, d: dd, layerIndex, t, isTop: false };
+        ? { x: x + inward * depth, y, z, d: depth, layerIndex, t, isTop: false }
+        : { x, y, z: z + inward * depth, d: depth, layerIndex, t, isTop: false };
     };
   // 마지막 인자 = 바깥을 보게 감는 방향
-  grid(side("x", X[0], +1), N(dz), N(hh), false);
-  grid(side("x", X[1], -1), N(dz), N(hh), true);
-  grid(side("z", Z[0], +1), N(w), N(hh), true);
-  grid(side("z", Z[1], -1), N(w), N(hh), false);
+  grid(side("x", X[0], +1), cellsAlong(dz), cellsAlong(typicalHeight), false);
+  grid(side("x", X[1], -1), cellsAlong(dz), cellsAlong(typicalHeight), true);
+  grid(side("z", Z[0], +1), cellsAlong(w), cellsAlong(typicalHeight), true);
+  grid(side("z", Z[1], -1), cellsAlong(w), cellsAlong(typicalHeight), false);
 
   // 윗면
   grid(
@@ -643,11 +644,11 @@ export function buildBoulders({
       const peak = topAt(x0, z0);
       const [x, z] = narrow(x0, z0, 1); // 옆면의 꼭대기와 맞물리게
       const { d, layerIndex, t } = carve(x, peak, z);
-      const dd = d * fade(u) * fade(v);
-      return { x, y: peak - dd, z, d: dd, layerIndex, t, isTop: true };
+      const depth = d * fade(u) * fade(v);
+      return { x, y: peak - depth, z, d: depth, layerIndex, t, isTop: true };
     },
-    N(w),
-    N(dz),
+    cellsAlong(w),
+    cellsAlong(dz),
     true,
   );
 

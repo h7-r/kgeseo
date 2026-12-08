@@ -199,6 +199,7 @@ export default function Fishes() {
       up: new THREE.Vector3(0, 1, 0),
       zero: new THREE.Vector3(),
       forward: new THREE.Vector3(),
+      position: new THREE.Vector3(),
       color: new THREE.Color(),
       spin: new THREE.Quaternion(),
     }),
@@ -229,10 +230,15 @@ export default function Fishes() {
     // ── 휘감기 — 한 번, 물에 든 지 좀 지나서. 몰려와 몸을 빙 두르고 돌며 화면을 돌리고 밀어낸다 ──
     const swarmState = swarm.current;
     swarmState.underwaterFor = underwater ? swarmState.underwaterFor + dt : 0;
-    const dsx0 = school.pos.x - px;
-    const dsz0 = school.pos.z - pz;
-    const dist0 = Math.hypot(dsx0, dsz0);
-    if (swarmState.phase === "idle" && underwater && swarmState.underwaterFor > SWARM.after && dist0 < SWARM.within) {
+    const toSchoolX = school.pos.x - px;
+    const toSchoolZ = school.pos.z - pz;
+    const swarmDistance = Math.hypot(toSchoolX, toSchoolZ);
+    if (
+      swarmState.phase === "idle" &&
+      underwater &&
+      swarmState.underwaterFor > SWARM.after &&
+      swarmDistance < SWARM.within
+    ) {
       swarmState.phase = "approach";
       swarmState.turn = Math.random() < 0.5 ? -1 : 1;
       swarmState.startedAt = time;
@@ -240,7 +246,7 @@ export default function Fishes() {
     if (swarmState.phase === "approach") {
       school.target.set(px, py - 0.1, pz);
       school.vel.lerp(dir.subVectors(school.target, school.pos).normalize().multiplyScalar(2.6), Math.min(1, dt * 2.5));
-      if (dist0 < 1.4 || time - swarmState.startedAt > 7) {
+      if (swarmDistance < 1.4 || time - swarmState.startedAt > 7) {
         swarmState.phase = "spin";
         swarmState.startedAt = time;
         audio.play("우르릉");
@@ -389,7 +395,7 @@ export default function Fishes() {
         quaternion.setFromRotationMatrix(lookMatrix).multiply(turn);
       }
       scale.setScalar(species.size * M);
-      matrix.compose(fish.pos.clone().multiplyScalar(M), quaternion, scale);
+      matrix.compose(scratch.position.copy(fish.pos).multiplyScalar(M), quaternion, scale);
       const index = counts[fish.species]++;
       world.meshes[fish.species].setMatrixAt(index, matrix);
       if (species.school) {

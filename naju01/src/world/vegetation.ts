@@ -115,7 +115,7 @@ interface GrassOptions {
   clumpNoise?: Noise2D | null;
   groundBump?: HeightAt | null;
   canPlace?: ((x: number, z: number) => boolean) | null;
-  /** 선택 — 배열을 주면 포기마다 { x, y, z, h, rotation } (m) 를 담는다(「땅.풀」 공개 에셋 교체용, 10/13) */
+  /** 선택 — 배열을 주면 포기마다 { x, y, z, h, rotation } (m) 를 담는다(「땅.풀」 공개 에셋 교체용) */
   tuftSpots?: GrassTuftSpot[] | null;
 }
 
@@ -148,8 +148,8 @@ export function buildGrass({
 
   const w = x[1] - x[0];
   const d = z[1] - z[0];
-  const candidates = Math.round(w * d * density * 1.8); // 뭉침으로 걸러지니 넉넉히
-  for (let i = 0; i < candidates; i++) {
+  const candidateCount = Math.round(w * d * density * 1.8); // 뭉침으로 걸러지니 넉넉히
+  for (let i = 0; i < candidateCount; i++) {
     const px = x[0] + random() * w;
     const pz = z[0] + random() * d;
     const pick = random();
@@ -170,8 +170,8 @@ export function buildGrass({
         h * (0.7 + random() * 0.5) * UNITS_PER_METER,
         3,
         1,
-        // ★ 뚜껑 없이(openEnded) — 잎끝 반지름이 4 mm 라 위 뚜껑은 안 보이고, 밑 뚜껑은 땅에 묻힌다.
-        //   잎 한 장 12 → 6 삼각형. 풀 덮개가 맵 3위(13만 면)였다(10/13 면수표). 양면 재질이라 속이 안 비친다.
+        // 뚜껑 없이(openEnded) — 잎끝 반지름이 4 mm 라 위 뚜껑은 안 보이고, 밑 뚜껑은 땅에 묻힌다.
+        // 잎 한 장이 12 → 6 삼각형이 된다(풀 덮개만 13만 면이라 맵에서 세 번째로 무거웠다). 양면 재질이라 속이 안 비친다.
         true,
       );
       const blade = source.toNonIndexed();
@@ -207,7 +207,7 @@ interface HillBushOptions {
   treeCount?: number;
   shrubCount?: number;
   seed?: number;
-  noise: (x: number, z: number) => number;
+  noise: Noise2D;
 }
 
 /**
@@ -230,7 +230,7 @@ export function computeHillBushSpots({
   const w = core.x[1] - core.x[0];
   const d = core.z[1] - core.z[0];
 
-  const candidates = (count: number) => {
+  const findCandidates = (count: number) => {
     const accepted: { x: number; z: number; y: number; steepness: number }[] = [];
     // 넉넉히 뽑아 규칙으로 거른다(대부분이 걸러진다)
     let remaining = count * 14;
@@ -246,7 +246,7 @@ export function computeHillBushSpots({
     return accepted;
   };
 
-  for (const p of candidates(treeCount)) {
+  for (const p of findCandidates(treeCount)) {
     if (p.steepness > 0.55) continue;
     const clump = noise(p.x * 0.09 + 5, p.z * 0.09) * 0.5 + 0.5;
     if (random() > 0.15 + clump * clump * 1.2) continue;
@@ -254,7 +254,7 @@ export function computeHillBushSpots({
     treeSpots.push({ x: p.x, z: p.z, y: p.y, size: 3.2 + random() * 4.6 });
   }
   // 덤불은 나무보다 급한 데까지 가서 나무 사이를 메운다
-  for (const p of candidates(shrubCount)) {
+  for (const p of findCandidates(shrubCount)) {
     if (p.steepness > 0.9) continue;
     const clump = noise(p.x * 0.16 + 31, p.z * 0.16) * 0.5 + 0.5;
     if (random() > 0.25 + clump * 1.0) continue;

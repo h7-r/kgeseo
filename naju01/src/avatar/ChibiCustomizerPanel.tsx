@@ -256,14 +256,14 @@ export default function ChibiCustomizerPanel({
             <button
               type="button"
               style={toonConfig.enabled ? selectedButtonStyle : buttonStyle}
-              onClick={() => setToonConfig((v) => ({ ...v, enabled: !v.enabled }))}
+              onClick={() => setToonConfig((old) => ({ ...old, enabled: !old.enabled }))}
             >
               {toonConfig.enabled ? "애니풍 켬" : "원본 PBR"}
             </button>
             <button
               type="button"
               style={outlineConfig.enabled ? selectedButtonStyle : buttonStyle}
-              onClick={() => setOutlineConfig((v) => ({ ...v, enabled: !v.enabled }))}
+              onClick={() => setOutlineConfig((old) => ({ ...old, enabled: !old.enabled }))}
             >
               {outlineConfig.enabled ? "외곽선 켬" : "외곽선 끔"}
             </button>
@@ -274,7 +274,7 @@ export default function ChibiCustomizerPanel({
                 key={steps}
                 type="button"
                 style={toonConfig.steps === steps ? selectedButtonStyle : buttonStyle}
-                onClick={() => setToonConfig((v) => ({ ...v, steps }))}
+                onClick={() => setToonConfig((old) => ({ ...old, steps }))}
               >
                 명암 {steps}단계
               </button>
@@ -290,7 +290,7 @@ export default function ChibiCustomizerPanel({
                 max={max}
                 step={step}
                 value={toonConfig[key]}
-                onChange={(e) => setToonConfig((v) => ({ ...v, [key]: Number(e.target.value) }))}
+                onChange={(e) => setToonConfig((old) => ({ ...old, [key]: Number(e.target.value) }))}
               />
               <output style={valueStyle}>{Number(toonConfig[key]).toFixed(2)}</output>
             </label>
@@ -305,7 +305,7 @@ export default function ChibiCustomizerPanel({
                 max={max}
                 step={step}
                 value={outlineConfig[key]}
-                onChange={(e) => setOutlineConfig((v) => ({ ...v, [key]: Number(e.target.value) }))}
+                onChange={(e) => setOutlineConfig((old) => ({ ...old, [key]: Number(e.target.value) }))}
               />
               <output style={valueStyle}>{Number(outlineConfig[key]).toFixed(2)}</output>
             </label>

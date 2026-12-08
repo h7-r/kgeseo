@@ -17,7 +17,7 @@ export const CIRCLE_RADIUS = 2.2;
 const FIRST_ANGLE = Math.PI / 6;
 
 /** 홈 눈금 수 — 자리마다 다르다. 그 수만큼 돌을 쌓은 돌탑이 맞는 짝이다 */
-export const NODE_NOTCHES = [4, 2, 6, 3, 7, 5];
+const NODE_NOTCHES = [4, 2, 6, 3, 7, 5];
 
 export const NODES = NODE_NOTCHES.map((notches, k) => {
   const angle = FIRST_ANGLE + (k * Math.PI) / 3;

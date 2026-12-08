@@ -103,7 +103,7 @@ export function applyEdits(groupId: string, spots: Spot[] = [], edits: Edits | n
   return placed;
 }
 
-const isFiniteOrMissing = (v: number | undefined) => v === undefined || Number.isFinite(v);
+const isFiniteOrMissing = (value: number | undefined) => value === undefined || Number.isFinite(value);
 
 // NaN 하나만 섞여도 인스턴스 행렬이 망가지고, GPU 로 넘어가면 탭이 통째로 꺼진다
 const isUsable = (spot: PlacedSpot) =>
@@ -151,18 +151,22 @@ export function createInstanceGroup({
 
   const batches: InstanceBatch[] = [];
   for (let k = 0; k < shapes.length; k++) {
-    const list = buckets[k];
-    if (!list.length) continue;
-    const matrices = new Float32Array(list.length * 16);
-    const colors = new Float32Array(list.length * 3);
-    const ids = new Int32Array(list.length);
-    for (let i = 0; i < list.length; i++) {
-      const spot = list[i];
-      const s = spot.size * UNITS_PER_METER;
+    const bucket = buckets[k];
+    if (!bucket.length) continue;
+    const matrices = new Float32Array(bucket.length * 16);
+    const colors = new Float32Array(bucket.length * 3);
+    const ids = new Int32Array(bucket.length);
+    for (let i = 0; i < bucket.length; i++) {
+      const spot = bucket[i];
+      const unitSize = spot.size * UNITS_PER_METER;
       position.set(spot.x * UNITS_PER_METER, spot.y * UNITS_PER_METER, spot.z * UNITS_PER_METER);
       // YXZ — 편집기가 setFromQuaternion(q, "YXZ") 로 되읽는다. 다르면 복사한 기운 물건의 자세가 틀어진다.
       quaternion.setFromEuler(new THREE.Euler(spot.tilt ?? 0, spot.rotation ?? 0, spot.tilt2 ?? 0, "YXZ"));
-      scale.set(s * (spot.widthRatio ?? 1), s * (spot.heightRatio ?? 1), s * (spot.depthRatio ?? 1));
+      scale.set(
+        unitSize * (spot.widthRatio ?? 1),
+        unitSize * (spot.heightRatio ?? 1),
+        unitSize * (spot.depthRatio ?? 1),
+      );
       matrix.compose(position, quaternion, scale);
       matrix.toArray(matrices, i * 16);
       color.set(spot.color ?? 0xffffff);
@@ -235,7 +239,7 @@ export interface EditAnchor {
   z: number | null;
 }
 
-const roundCm = (v: number) => Math.round(v * 100) / 100;
+const roundCm = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * 지움·고침이 걸린 생성 번호마다 그 자리의 좌표를 뽑는다(더함은 좌표를 스스로 갖고 있어 뺀다).

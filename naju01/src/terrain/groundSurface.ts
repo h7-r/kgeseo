@@ -69,10 +69,10 @@ export function createGroundSurface({ terrain, bumpScale = 1, seed = 20260908 }:
   const colorAt = (x: number, z: number, contactShade = 0) => {
     const style = styleAt(x, z);
     const light = new THREE.Color(style.color);
-    const light2 = new THREE.Color(style.color2);
+    const lightAlt = new THREE.Color(style.color2);
     const dark = new THREE.Color(style.shade);
     const pattern = THREE.MathUtils.clamp(0.5 + patternNoise(x * 0.06, z * 0.06) * 1.3, 0, 1);
-    baseColor.copy(light2).lerp(light, pattern);
+    baseColor.copy(lightAlt).lerp(light, pattern);
     const span = Math.max(1e-4, style.bump * bumpScale);
     const depth = THREE.MathUtils.clamp(bumpAt(x, z) / span, -1, 1);
     out.copy(dark).lerp(baseColor, 0.7 + depth * 0.26);
@@ -83,12 +83,12 @@ export function createGroundSurface({ terrain, bumpScale = 1, seed = 20260908 }:
     // 물가로 갈수록 젖는다
     const waterline = waterlineAt(x);
     if (z > waterline) out.lerp(wetColor, THREE.MathUtils.clamp((z - waterline) / 2.6, 0, 1) * 0.7);
-    const e1 = mottleNoise(x * 0.24, z * 0.24) * style.mottle;
-    const e2 = mottleNoise(x * 0.37 + 53, z * 0.37 + 91) * style.mottle;
+    const redShift = mottleNoise(x * 0.24, z * 0.24) * style.mottle;
+    const blueShift = mottleNoise(x * 0.37 + 53, z * 0.37 + 91) * style.mottle;
     out.setRGB(
-      THREE.MathUtils.clamp(out.r + e1, 0, 1),
-      THREE.MathUtils.clamp(out.g + e1 * 0.5 + e2 * 0.5, 0, 1),
-      THREE.MathUtils.clamp(out.b + e2, 0, 1),
+      THREE.MathUtils.clamp(out.r + redShift, 0, 1),
+      THREE.MathUtils.clamp(out.g + redShift * 0.5 + blueShift * 0.5, 0, 1),
+      THREE.MathUtils.clamp(out.b + blueShift, 0, 1),
     );
     return out;
   };

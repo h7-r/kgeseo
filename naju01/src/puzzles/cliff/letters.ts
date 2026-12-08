@@ -318,7 +318,7 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, r
 }
 
 /** 한 줄이 차지하는 칸 수 — 띄어쓰기는 반 칸 */
-const columnUnits = (text: string) => [...text].reduce((sum, ch) => sum + (ch === " " ? 0.5 : 1), 0);
+const columnUnits = (text: string) => [...text].reduce((sum, char) => sum + (char === " " ? 0.5 : 1), 0);
 
 /** 아랑사의 표시 — 붓으로 그은 물고기 한 마리. 이름 곁에 찍는다 */
 function drawFishMark(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
@@ -370,8 +370,8 @@ function drawLetter(letter: Letter, seed: number) {
     let load = 1;
     // 줄이 곧지 않다 — 내려가며 조금씩 한쪽으로 쏠린다
     const drift = (random() - 0.5) * 0.02;
-    [...text].forEach((ch, i) => {
-      if (ch === " ") {
+    [...text].forEach((char, i) => {
+      if (char === " ") {
         y += step * 0.5 * scale;
         return;
       }
@@ -388,13 +388,13 @@ function drawLetter(letter: Letter, seed: number) {
       // 번짐 — 종이가 먹을 조금 빨아들였다
       g.filter = "blur(1.6px)";
       g.fillStyle = `rgba(52,38,26,${ink * 0.3})`;
-      g.fillText(ch, 0.6, 0.8);
+      g.fillText(char, 0.6, 0.8);
       g.filter = "none";
       g.fillStyle = `rgba(26,19,14,${ink * 0.92})`;
       g.strokeStyle = `rgba(26,19,14,${ink * (isHead ? 0.9 : 0.5)})`;
       g.lineWidth = isHead ? 1.5 : 0.8;
-      g.strokeText(ch, 0, 0);
-      g.fillText(ch, 0, 0);
+      g.strokeText(char, 0, 0);
+      g.fillText(char, 0, 0);
       g.restore();
       y += step * scale;
     });

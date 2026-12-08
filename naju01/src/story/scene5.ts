@@ -50,14 +50,14 @@ export function buildSacredRopePrototypes(count = 2, seed = 8501): THREE.BufferG
     const hangHeight = 0.88; // 줄이 기둥에 걸리는 높이
     const sag = 0.2 + random() * 0.05;
     // 바깥으로 조금 벌려 박는다. 곧게 서면 줄에 끌려 보인다.
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       const post = buildCylinder(0.055, 0.075, postHeight, 6);
       post.translate(0, postHeight / 2, 0);
-      post.rotateZ(-s * (0.04 + random() * 0.03));
-      post.translate(s * halfSpan, 0, (random() - 0.5) * 0.08);
+      post.rotateZ(-side * (0.04 + random() * 0.03));
+      post.translate(side * halfSpan, 0, (random() - 0.5) * 0.08);
       pieces.push(applyColor(post, SCENE5_STYLE.post));
       const cap = buildCylinder(0.085, 0.06, 0.07, 6);
-      cap.translate(s * halfSpan, postHeight - 0.01, 0);
+      cap.translate(side * halfSpan, postHeight - 0.01, 0);
       pieces.push(applyColor(cap, SCENE5_STYLE.postDark));
     }
     // 처진 줄 — 포물선을 도막으로 잇는다

@@ -103,9 +103,9 @@ function renameKeys<T extends object = Record<string, unknown>>(source: object, 
 }
 
 function mapValues<T, U>(record: Record<string, T>, map: (value: T) => U): Record<string, U> {
-  const out: Record<string, U> = {};
-  for (const [key, value] of Object.entries(record)) out[key] = map(value);
-  return out;
+  const mapped: Record<string, U> = {};
+  for (const [key, value] of Object.entries(record)) mapped[key] = map(value);
+  return mapped;
 }
 
 export const createEmptyEdits = (): Edits => ({ removed: {}, modified: {}, added: {} });
@@ -161,7 +161,7 @@ export async function saveEdits(edits: Edits): Promise<true> {
   });
   const body = await response.text();
   if (!response.ok) throw new Error(`저장 실패 (${response.status})`);
-  // 저장 플러그인이 없으면 Vite 가 index.html 을 200 으로 준다 — r.ok 만 보면 저장된 줄 안다
+  // 저장 플러그인이 없으면 Vite 가 index.html 을 200 으로 준다 — response.ok 만 보면 저장된 줄 안다
   if (body.trim() !== "ok") throw new Error("개발 서버에 저장 기능이 없다 — `npx vite naju01` 을 다시 띄워라");
   return true;
 }

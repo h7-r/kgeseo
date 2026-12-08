@@ -166,7 +166,7 @@ export default function GateRift() {
       hold.current.wasInside = isInside;
     }
     // 새들이 떠났는데 함 속 구렁이상을 아직 안 챙겼으면 틈이 열리지 않는다(RidgeBirds) — 문 앞에 선 사람에게 까닭을 알린다.
-    // 이 안내가 없을 땐 「3스테이지가 끝났는데 틈이 사라졌다」로 보였다(11/11 플레이테스트).
+    // 이 안내가 없으면 「3스테이지가 끝났는데 틈이 사라졌다」로 보인다.
     if (now === "leaving" && ridge.elapsed() > 6 && !ridgeBox.isEmptied) {
       const dx = frame.camera.position.x / M - GATE.center.x;
       const dz = frame.camera.position.z / M - GATE.center.z;
@@ -192,7 +192,7 @@ export default function GateRift() {
     // 문 가운데 불빛 — 횃불 불꽃은 GateAltar 가 그린다
     rift.light.intensity = isLit ? THREE.MathUtils.clamp(since / 1.5, 0, 1) * 18 : 0;
 
-    // 틈 — 열리면 들어설 때까지 그대로 머문다(11/4: 시간이 지나도 닫히지 않는다)
+    // 틈 — 열리면 들어설 때까지 그대로 머문다(시간이 지나도 닫히지 않는다)
     const open =
       now === "rift" ? THREE.MathUtils.smootherstep(since, RIFT_OPEN_AT, RIFT_OPEN_AT + RIFT_OPEN_SECONDS) : 0;
     rift.material.uniforms.uOpen.value = open;

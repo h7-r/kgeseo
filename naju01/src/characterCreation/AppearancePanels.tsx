@@ -83,7 +83,9 @@ export function BasicsPanel({
           slot="skin"
           palette={catalog.palettes.skin}
           value={appearance.colors.skin}
-          onChange={(hex) => updateAppearance((v) => ({ ...v, colors: { ...v.colors, skin: hex } }))}
+          onChange={(hex) =>
+            updateAppearance((previous) => ({ ...previous, colors: { ...previous.colors, skin: hex } }))
+          }
         />
       </SettingGroup>
       <SettingGroup title="미리보기">
@@ -150,13 +152,13 @@ export function HairPanel({ catalog, appearance, gender, updateAppearance }: Hai
     <>
       <SettingGroup title="머리 모양">
         <div style={cardGridStyle}>
-          {getSlotOptions(catalog, "hair", gender).map((it) => (
+          {getSlotOptions(catalog, "hair", gender).map((item) => (
             <CatalogItemCard
-              key={it.id}
-              isSelected={appearance.hairId === it.id}
-              label={it.label}
-              thumbnail={getItemThumbnail(it, gender)}
-              onClick={() => updateAppearance((v) => ({ ...v, hairId: it.id }))}
+              key={item.id}
+              isSelected={appearance.hairId === item.id}
+              label={item.label}
+              thumbnail={getItemThumbnail(item, gender)}
+              onClick={() => updateAppearance((previous) => ({ ...previous, hairId: item.id }))}
             />
           ))}
         </div>
@@ -166,7 +168,9 @@ export function HairPanel({ catalog, appearance, gender, updateAppearance }: Hai
           slot="hair"
           palette={catalog.palettes.hair}
           value={appearance.colors.hair}
-          onChange={(hex) => updateAppearance((v) => ({ ...v, colors: { ...v.colors, hair: hex } }))}
+          onChange={(hex) =>
+            updateAppearance((previous) => ({ ...previous, colors: { ...previous.colors, hair: hex } }))
+          }
         />
       </SettingGroup>
     </>

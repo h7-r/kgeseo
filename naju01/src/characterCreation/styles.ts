@@ -96,7 +96,7 @@ export const COLORS = {
 
 export const WHITE = "#ffffff";
 
-// 보조 글 13px — 휴대폰에서 Apple 각주(13pt) 크기(14회차, 예전 12.5)
+// 보조 글 13px — 휴대폰에서 Apple 각주(13pt) 크기
 export const smallTextStyle: CSSProperties = { font: `400 13px/1.5 ${FONTS.body}`, color: COLORS.textFaint };
 export const stepNumberStyle: CSSProperties = { font: `600 13px/1 ${FONTS.mono}`, letterSpacing: "0.1em" };
 

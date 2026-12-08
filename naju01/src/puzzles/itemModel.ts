@@ -50,13 +50,13 @@ export function useItemModel(model: { url: string; size: number } | undefined, r
   useEffect(() => {
     if (!model) return undefined;
     let isAlive = true;
-    // 케이스 에셋 주소로 바꿔 읽는다 — 그대로 부르면 운영(CDN)에서 모형 대신 웹 페이지가 돌아온다(11/12 베타 보고)
+    // 케이스 에셋 주소로 바꿔 읽는다 — 그대로 부르면 운영(CDN)에서 모형 대신 웹 페이지가 돌아온다
     void loadModel(assetUrl(model.url), model.size).then((source) => {
       if (!isAlive || !source) return;
       const copy = source.clone(true);
-      copy.traverse((o) => {
-        o.renderOrder = renderOrder;
-        o.castShadow = true;
+      copy.traverse((part) => {
+        part.renderOrder = renderOrder;
+        part.castShadow = true;
       });
       setObject(copy);
     });

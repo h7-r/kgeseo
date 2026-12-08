@@ -74,11 +74,11 @@ export function computeAfterimageSway(
   target = new THREE.Vector3(),
 ): THREE.Vector3 {
   const [x, y, z] = afterimage.offset;
-  const s = afterimage.sway;
+  const sway = afterimage.sway;
   return target.set(
-    x + Math.sin(time * 0.23 + x * 3.1) * s,
-    y + Math.sin(time * 0.17 + y * 5.7) * s * 0.35,
-    z + Math.cos(time * 0.19 + z * 2.7) * s,
+    x + Math.sin(time * 0.23 + x * 3.1) * sway,
+    y + Math.sin(time * 0.17 + y * 5.7) * sway * 0.35,
+    z + Math.cos(time * 0.19 + z * 2.7) * sway,
   );
 }
 

@@ -101,7 +101,7 @@ export function useDistantLandscapeAndSky(controls: PresentedControls) {
 
 /**
  * 풀 합본 지오 목록 + 포기 자리. 배열 그대로 GroundLayer 에 넘기고, `tuftSpots` 는 「땅.풀」 숨은 무리
- * (loaders/publicAssets GrassSpotMarkers)가 읽는다 — 공개 3D 풀·갈대 교체가 이 자리에 심는다(10/13).
+ * (loaders/publicAssets GrassSpotMarkers)가 읽는다 — 공개 3D 풀·갈대 교체가 이 자리에 심는다.
  */
 export type GrassGeometries = THREE.BufferGeometry[] & { tuftSpots: GrassTuftSpot[] };
 
@@ -111,11 +111,11 @@ export function useGrass(controls: PresentedControls, terrain: Terrain): GrassGe
     if (controls.grassDensity <= 0) return null;
     const clumpNoise = createNoise(707171);
     const meshes: THREE.BufferGeometry[] = [];
-    // 포기 자리 — 전부 담고, 솎기는 교체 쪽 「길피하기」가 한다(놀이 구역 안 약 50 % 남김 · 10/13 미르)
+    // 포기 자리 — 전부 담고, 솎기는 교체 쪽 「길피하기」가 한다(놀이 구역 안 약 50 % 남김)
     const tuftSpots: GrassTuftSpot[] = [];
     // Z3(사건 현장)도 맨 암반이면 죽은 땅으로 보인다 — 아주 성글게 깐다
-    const density: Record<string, number> = { Z4: 1, Z1: 0.35, Z3: 0.22 };
-    const seeds: Record<string, number> = { Z4: 31771, Z1: 55219, Z3: 90311 };
+    const densityByZone: Record<string, number> = { Z4: 1, Z1: 0.35, Z3: 0.22 };
+    const seedByZone: Record<string, number> = { Z4: 31771, Z1: 55219, Z3: 90311 };
     for (const code of ["Z4", "Z1", "Z3"]) {
       const zone = getZone(terrain, code);
       const geometry = buildGrass({
@@ -123,10 +123,10 @@ export function useGrass(controls: PresentedControls, terrain: Terrain): GrassGe
         z: zone.z,
         elevation: zone.elevation,
         // 나루터는 밟혀서, 바위 위는 흙이 얕아서 풀이 적다
-        density: controls.grassDensity * (density[code] ?? 0.3),
-        seed: seeds[code] ?? 12345,
+        density: controls.grassDensity * (densityByZone[code] ?? 0.3),
+        seed: seedByZone[code] ?? 12345,
         clumpNoise,
-        canPlace: (x, zz) => !terrain.groundAt(x, zz).path && !terrain.blockedAt(x, zz, zone.elevation, 0.5),
+        canPlace: (x, z) => !terrain.groundAt(x, z).path && !terrain.blockedAt(x, z, zone.elevation, 0.5),
         tuftSpots,
       });
       if (geometry) meshes.push(geometry);
@@ -149,7 +149,7 @@ export function useGrass(controls: PresentedControls, terrain: Terrain): GrassGe
     if (band) meshes.push(band);
     return Object.assign(meshes, { tuftSpots });
   }, [terrain, controls.grassDensity]);
-  useEffect(() => () => grass?.forEach((g) => g.dispose()), [grass]);
+  useEffect(() => () => grass?.forEach((geometry) => geometry.dispose()), [grass]);
   return grass;
 }
 
@@ -299,7 +299,7 @@ export function useRiver(controls: PresentedControls, terrain: Terrain) {
         count: controls.bankStoneCount,
         seed: 40551,
         // Z1·Z2 가 물가까지 내려와 있다 — 통로 위에는 놓지 않는다
-        canPlace: (x, zz) => !terrain.groundAt(x, zz).path,
+        canPlace: (x, z) => !terrain.groundAt(x, z).path,
         // 통발을 굴려 넣는 물길은 비운다 — 돌이 통발과 겹친다
         isCleared: isInFishTrapLane,
       }),
