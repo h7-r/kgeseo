@@ -12,7 +12,6 @@ import {
   formatNoticeDate,
   noticeCategoryCode,
   noticeCategoryLabel,
-  type NoticeCategoryLabel,
   type PublicNotice,
   type PublicNoticeDetail,
   type PublicNoticePage,
@@ -20,13 +19,13 @@ import {
 import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
 
-import Pager from "./Pager";
 import CategoryFilter, { CategoryBadge } from "./CategoryFilter";
+import Pager from "./Pager";
 import PanelHeading from "./PanelHeading";
 import { emptyStyle, panelStyle, rowCardStyle } from "./supportStyles";
 
-/** 못 불러왔을 때 — 옛 공지로 되돌아가지 않고 안내 + 문의 메일(미르 11/16) */
-const LOAD_FAILED = `공지를 불러오지 못했어요. 잠시 후 다시 시도하거나 ${SUPPORT_EMAIL} 로 알려 주세요.`;
+/** 못 불러왔을 때는 코드에 박아 둔 공지로 대신하지 않고 안내와 문의 메일만 보인다. */
+const LOAD_FAILED_MESSAGE = `공지를 불러오지 못했어요. 잠시 후 다시 시도하거나 ${SUPPORT_EMAIL} 로 알려 주세요.`;
 
 type Filter = (typeof NOTICE_FILTERS)[number];
 type ListState = { status: "loading" } | { status: "ready"; page: PublicNoticePage } | { status: "error" };
@@ -55,8 +54,8 @@ function NoticesClosed() {
 }
 
 /**
- * 공지사항 — 서버의 공지(공지 API v0.2, 세진 11/16)를 분류별로 6개씩 보여 준다. 고정 공지는 맨 앞에 한 번만 온다.
- * 줄을 누르면 본문을 창으로 — 글자만 보여 주고 HTML 로 해석하지 않는다(공지 · 문의 화면 규칙).
+ * 공지사항 — 서버의 공지를 분류별로 6개씩 보여 준다. 고정 공지는 맨 앞에 한 번만 온다.
+ * 줄을 누르면 본문을 창으로 연다. 관리자가 쓴 글이라 글자로만 보여 주고 HTML 로 해석하지 않는다.
  */
 function NoticeList() {
   const [filter, setFilter] = useState<Filter>(ALL_CATEGORIES);
@@ -69,7 +68,7 @@ function NoticeList() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const category = filter === ALL_CATEGORIES ? undefined : noticeCategoryCode(filter as NoticeCategoryLabel);
+    const category = filter === ALL_CATEGORIES ? undefined : noticeCategoryCode(filter);
     fetchNotices({ category, page }, controller.signal)
       .then((result) => setLoaded({ key: requestKey, state: { status: "ready", page: result } }))
       .catch(() => {
@@ -80,7 +79,7 @@ function NoticeList() {
 
   const pageCount = list.status === "ready" ? Math.max(1, list.page.total_pages) : 1;
   const currentPage = Math.min(page, pageCount);
-  const goToPage = (n: number) => setPage(Math.min(pageCount, Math.max(1, n)));
+  const goToPage = (nextPage: number) => setPage(Math.min(pageCount, Math.max(1, nextPage)));
 
   return (
     <>
@@ -103,9 +102,8 @@ function NoticeList() {
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "0 32px" }}>
           {list.status === "loading" && <div style={emptyStyle}>공지를 불러오는 중입니다…</div>}
           {list.status === "error" && (
-            // 실패해도 코드에 고정된 옛 공지로 돌아가지 않는다(미르 11/16) — 안내와 메일만
             <div style={emptyStyle} role="alert">
-              {LOAD_FAILED}
+              {LOAD_FAILED_MESSAGE}
             </div>
           )}
           {list.status === "ready" && list.page.items.length === 0 && (
@@ -173,11 +171,11 @@ function NoticeModal({ id, onClose }: { id: string; onClose: () => void }) {
   }, [id]);
 
   return (
-    <Modal open onClose={onClose} title={state.status === "ready" ? state.detail.title : "공지"} width={640}>
+    <Modal isOpen onClose={onClose} title={state.status === "ready" ? state.detail.title : "공지"} width={640}>
       {state.status === "loading" && <p style={bodyTextStyle}>불러오는 중입니다…</p>}
       {state.status === "error" && (
         <p style={bodyTextStyle} role="alert">
-          {LOAD_FAILED}
+          {LOAD_FAILED_MESSAGE}
         </p>
       )}
       {state.status === "ready" && (

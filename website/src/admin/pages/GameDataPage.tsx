@@ -1,6 +1,7 @@
 import { fetchStatsGame, type StatsGame } from "../api/stats";
 import { useAdminResource } from "../api/useAdminResource";
 import ResourceView from "../auth/ResourceView";
+import { DAY_RANGES } from "../lib/dateRange";
 import { formatDateTime, formatNumber, percent } from "../lib/format";
 import { funnelLabel, judgeLabel, objectiveName, stageName, unavailableReason } from "../lib/gameObjectives";
 import { useQueryChoice } from "../lib/useQueryChoice";
@@ -11,24 +12,18 @@ import Panel from "../ui/Panel";
 import PillTabs from "../ui/PillTabs";
 import StatCard from "../ui/StatCard";
 
-const RANGES = [
-  { id: "7", label: "7일" },
-  { id: "30", label: "30일" },
-  { id: "92", label: "92일" },
-] as const;
-
 /** 베타 기록의 4 · 5스테이지 굵은 표식 — 세부 목표(P14 … P16)가 들어오기 전 진입 표시용. 퍼즐 표에서는 뺀다 */
 const INTERIM_MARKERS: ReadonlySet<string> = new Set(["CLIFF", "GUT"]);
 
 /** 제목 오른쪽 기간 탭. */
 export function GameDataRangeTabs() {
-  const [range, setRange] = useQueryChoice("range", RANGES, "30");
-  return <PillTabs label="기간" items={RANGES} activeId={range} onSelect={setRange} />;
+  const [range, setRange] = useQueryChoice("range", DAY_RANGES, "30");
+  return <PillTabs label="기간" items={DAY_RANGES} activeId={range} onSelect={setRange} />;
 }
 
 /** 나주 사건(CASE-01)의 진행 · 퍼즐 집계(stats/game, beta_events). 퍼즐은 ID · 이름만 쓰고 정답 값은 어디에도 없다. */
 export default function GameDataPage() {
-  const [range] = useQueryChoice("range", RANGES, "30");
+  const [range] = useQueryChoice("range", DAY_RANGES, "30");
   const days = Number(range);
   const [resource, retry] = useAdminResource(`game:${days}`, (signal) => fetchStatsGame(days, signal));
   return (
@@ -39,18 +34,22 @@ export default function GameDataPage() {
 }
 
 function GameDataView({ game }: { game: StatsGame }) {
-  const first = game.stages[0];
-  const last = game.stages.at(-1);
+  const firstStage = game.stages[0];
+  const lastStage = game.stages.at(-1);
   // 사건 완주 = 엔딩까지 간 사람(서버가 주면). 아직 안 주는 서버면 마지막 스테이지 완료 인원
-  const finished = game.case_completed_people ?? last?.completed ?? null;
+  const finished = game.case_completed_people ?? lastStage?.completed ?? null;
   const finishedCaption =
-    game.case_completed_people !== undefined ? "사건 완주(풀려남 · 새벽)" : last ? `${stageName(last.stage)} 완료` : null;
+    game.case_completed_people !== undefined
+      ? "사건 완주(풀려남 · 새벽)"
+      : lastStage
+        ? `${stageName(lastStage.stage)} 완료`
+        : null;
   // 진입만 세는 스테이지(임시 필드)는 표 끝에 「진입만」으로 — 같은 번호가 stages 로 들어오면 그쪽만 보인다
-  const known = new Set(game.stages.map((stage) => stage.stage));
+  const knownStages = new Set(game.stages.map((stage) => stage.stage));
   const stageRows: { stage: number; entered: number; completed: number | null }[] = [
     ...game.stages,
     ...(game.entry_only_stages ?? [])
-      .filter((row) => !known.has(row.stage))
+      .filter((row) => !knownStages.has(row.stage))
       .map((row) => ({ ...row, completed: null })),
   ];
   const median = game.median_completion_minutes ?? null;
@@ -58,7 +57,7 @@ function GameDataView({ game }: { game: StatsGame }) {
     label: `${stage.stage}단계`,
     value: percent(stage.completed, stage.entered),
   }));
-  // 판정 없는 걸음은 기록이 있을 때만 보인다 — 표가 길어지지 않게. CLIFF · GUT 는 4 · 5스테이지의 굵은 표식이라 퍼즐 완료로 안 센다(세진 11/16)
+  // 판정 없는 걸음은 기록이 있을 때만 보인다 — 표가 길어지지 않게. CLIFF · GUT 는 4 · 5스테이지의 굵은 표식이라 퍼즐 완료로 안 센다
   const puzzles = game.puzzles.filter(
     (p) => !INTERIM_MARKERS.has(p.objective_id) && (p.judge !== "step" || p.attempts > 0 || p.completed_people > 0),
   );
@@ -69,9 +68,9 @@ function GameDataView({ game }: { game: StatsGame }) {
         <StatCard label="집계 인원" value={formatNumber(game.people)} unit="명" caption="회원 · 게스트 · 탭 단위" />
         <StatCard
           label="사건 시작"
-          value={first ? formatNumber(first.entered) : null}
+          value={firstStage ? formatNumber(firstStage.entered) : null}
           unit="명"
-          caption={first ? `${stageName(first.stage)} 진입` : "집계 없음"}
+          caption={firstStage ? `${stageName(firstStage.stage)} 진입` : "집계 없음"}
         />
         <StatCard
           label="사건 완주"
@@ -79,7 +78,7 @@ function GameDataView({ game }: { game: StatsGame }) {
           unit="명"
           caption={
             finished !== null && finishedCaption
-              ? `${finishedCaption} · 완주율 ${percent(finished, first?.entered ?? 0)}%`
+              ? `${finishedCaption} · 완주율 ${percent(finished, firstStage?.entered ?? 0)}%`
               : "집계 없음"
           }
         />

@@ -11,15 +11,13 @@ const FOCUSABLE_SELECTOR = "input, button, select, textarea, a[href], [tabindex]
 const BACKDROP_CLOSE_ANIMATION = "modal-backdrop-out";
 
 interface ModalProps {
-  open: boolean;
+  isOpen: boolean;
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
   /** 상자 폭(px). 좁은 창에서는 양옆 16px 을 남기고 줄어든다. */
   width?: number;
-  /** 되돌릴 수 없는 일을 묻는 상자. 제목이 붉어진다. */
-  danger?: boolean;
   /** 상자에 덧붙일 BEM 변형 클래스(예: "modal--detail"). */
   className?: string;
 }
@@ -29,23 +27,14 @@ interface ModalProps {
  * 1920 무대는 transform 으로 줄어 있어 그 안에서는 fixed 가 무대 기준이 된다. 그래서 body 로 포털한다.
  * 닫을 때는 짧게 사라진 뒤에 내린다. 그동안 자식은 부모가 넘긴 그대로 남으니, 내용을 바로 비우지 말 것.
  */
-export default function Modal({
-  open,
-  onClose,
-  title,
-  description,
-  children,
-  width = 520,
-  danger = false,
-  className,
-}: ModalProps) {
+export default function Modal({ isOpen, onClose, title, description, children, width = 520, className }: ModalProps) {
   const titleId = useId();
   const isReducedMotion = usePrefersReducedMotion();
-  // open 이 꺼진 뒤에도 사라지는 애니메이션 동안은 그려 둔다.
-  const [isMounted, setIsMounted] = useState(open);
-  if (open && !isMounted) setIsMounted(true);
-  if (!open && isMounted && isReducedMotion) setIsMounted(false);
-  const isClosing = isMounted && !open;
+  // isOpen 이 꺼진 뒤에도 사라지는 애니메이션 동안은 그려 둔다.
+  const [isMounted, setIsMounted] = useState(isOpen);
+  if (isOpen && !isMounted) setIsMounted(true);
+  if (!isOpen && isMounted && isReducedMotion) setIsMounted(false);
+  const isClosing = isMounted && !isOpen;
 
   const boxRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
@@ -53,7 +42,7 @@ export default function Modal({
   const handleClose = useEffectEvent(onClose);
 
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     previousFocusRef.current = document.activeElement;
     const frame = requestAnimationFrame(() => {
       const first = boxRef.current?.querySelector<HTMLElement>(FIRST_FOCUS_SELECTOR);
@@ -94,7 +83,7 @@ export default function Modal({
       const previous = previousFocusRef.current;
       if (previous instanceof HTMLElement || previous instanceof SVGElement) previous.focus();
     };
-  }, [open]);
+  }, [isOpen]);
 
   if (!isMounted) return null;
 
@@ -102,7 +91,7 @@ export default function Modal({
     <div
       className={isClosing ? "modal-backdrop is-closing" : "modal-backdrop"}
       onPointerDown={(event) => {
-        if (!open || event.target !== event.currentTarget) return;
+        if (!isOpen || event.target !== event.currentTarget) return;
         // 막지 않으면 이어지는 mousedown 이 초점을 body 로 옮겨, 카드로 돌려 놓은 초점을 잃는다.
         event.preventDefault();
         onClose();
@@ -124,7 +113,7 @@ export default function Modal({
       >
         <div style={headerStyle}>
           <div style={headingStyle}>
-            <h2 id={titleId} style={{ ...titleStyle, color: danger ? "#fca5a5" : COLOR.textBright }}>
+            <h2 id={titleId} style={titleStyle}>
               {title}
             </h2>
             {description && <p style={descriptionStyle}>{description}</p>}
@@ -149,7 +138,13 @@ const headerStyle: CSSProperties = {
 
 const headingStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "8px" };
 
-const titleStyle: CSSProperties = { margin: 0, fontFamily: FONT.body, fontWeight: 700, fontSize: "22px" };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontFamily: FONT.body,
+  fontWeight: 700,
+  fontSize: "22px",
+  color: COLOR.textBright,
+};
 
 const descriptionStyle: CSSProperties = {
   margin: 0,

@@ -13,7 +13,7 @@ export interface LoginInputError {
   message: string;
 }
 
-const BY_CODE: Readonly<Record<string, LoginInputError>> = {
+const INPUT_ERROR_BY_CODE: Readonly<Record<string, LoginInputError>> = {
   invalid_email: { field: "email", message: "이메일 형식을 다시 확인해 주세요." },
   invalid_password: { field: "password", message: "비밀번호 형식을 다시 확인해 주세요." },
 };
@@ -22,4 +22,4 @@ const BY_CODE: Readonly<Record<string, LoginInputError>> = {
 export const INPUT_FALLBACK: LoginInputError = { field: "password", message: "입력값을 다시 확인해 주세요." };
 
 export const loginInputError = (code: string | undefined): LoginInputError =>
-  (code && BY_CODE[code]) || INPUT_FALLBACK;
+  (code && INPUT_ERROR_BY_CODE[code]) || INPUT_FALLBACK;

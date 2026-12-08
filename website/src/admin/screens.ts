@@ -20,7 +20,7 @@ interface ScreenInput {
   /** 메뉴에 따로 안 나오고 이 메뉴를 따른다 */
   parent?: string;
   /** 제목이 데이터(닉네임 등)라 화면이 머리를 직접 그린다 */
-  ownHeader?: boolean;
+  hasOwnHeader?: boolean;
 }
 
 const SCREEN_LIST = [
@@ -59,7 +59,7 @@ const SCREEN_LIST = [
     description: "회원 상세",
     status: "live",
     parent: "users",
-    ownHeader: true,
+    hasOwnHeader: true,
   },
   {
     id: "userStats",
@@ -133,11 +133,11 @@ export interface AdminScreen extends ScreenInput {
 export const ADMIN_SCREENS: readonly AdminScreen[] = SCREEN_LIST;
 
 /** 로그인 화면은 틀(사이드바) 밖이라 목록에 넣지 않는다. */
-export const LOGIN_SEGMENT = "login";
+const LOGIN_SEGMENT = "login";
 
-const join = (base: string, segment: string) => (segment ? `${base}/${segment}` : base);
+const joinPath = (base: string, segment: string) => (segment ? `${base}/${segment}` : base);
 
-export function screenById(id: ScreenId): AdminScreen {
+function screenById(id: ScreenId): AdminScreen {
   const screen = ADMIN_SCREENS.find((item) => item.id === id);
   if (!screen) throw new Error(`없는 관리자 화면: ${id}`);
   return screen;
@@ -147,20 +147,23 @@ export type AdminPaths = Record<StaticScreenId | "login", string> & { userDetail
 
 /** 링크용 주소. base 는 관리자 첫 주소(ROUTES.admin)다. */
 export function buildAdminPaths(base: string): AdminPaths {
-  const fixed = Object.fromEntries(
-    ADMIN_SCREENS.filter((screen) => !screen.path.includes(":")).map((screen) => [screen.id, join(base, screen.path)]),
+  const staticPaths = Object.fromEntries(
+    ADMIN_SCREENS.filter((screen) => !screen.path.includes(":")).map((screen) => [
+      screen.id,
+      joinPath(base, screen.path),
+    ]),
   ) as Record<StaticScreenId, string>;
-  const userDetailPattern = join(base, screenById("userDetail").path);
+  const userDetailPattern = joinPath(base, screenById("userDetail").path);
   return {
-    ...fixed,
-    login: join(base, LOGIN_SEGMENT),
+    ...staticPaths,
+    login: joinPath(base, LOGIN_SEGMENT),
     userDetail: (userId) => generatePath(userDetailPattern, { userId }),
   };
 }
 
 /** 지금 주소에 맞는 화면. 모르는 주소면 undefined. */
 export function findScreen(pathname: string, base: string): AdminScreen | undefined {
-  return ADMIN_SCREENS.find((screen) => matchPath({ path: join(base, screen.path), end: true }, pathname));
+  return ADMIN_SCREENS.find((screen) => matchPath({ path: joinPath(base, screen.path), end: true }, pathname));
 }
 
 /** 사이드바에 보일 화면(따로 메뉴가 없는 상세 화면은 뺀다). */
@@ -169,4 +172,4 @@ export const MENU_SCREENS: readonly AdminScreen[] = ADMIN_SCREENS.filter((screen
 /** 이 화면이 메뉴에서 어느 칸에 해당하는지 — 회원 상세는 「회원 관리」. */
 export const menuScreenOf = (screen: AdminScreen): AdminScreen => (screen.parent ? screenById(screen.parent) : screen);
 
-export const screenHref = (base: string, screen: AdminScreen) => join(base, screen.path);
+export const screenHref = (base: string, screen: AdminScreen) => joinPath(base, screen.path);

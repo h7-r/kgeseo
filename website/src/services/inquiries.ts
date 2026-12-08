@@ -1,5 +1,5 @@
 /**
- * 1:1 문의 서버(관리자 API v0.3 3단계 P3-1, 11/13). 접수는 로그인 없이도 되고, 로그인한 채 접수하면 마이페이지 「내 문의」에 답변이 보인다.
+ * 1:1 문의 API. 접수는 로그인 없이도 되고, 로그인한 채 접수하면 마이페이지 「내 문의」에 답변이 보인다.
  * 비회원 접수는 서버에 메일 발송이 없어 운영팀이 입력한 이메일로 따로 답한다 — 화면이 접수 전에 그렇게 안내한다.
  */
 import { apiUrl } from "@/config/env";
@@ -39,9 +39,9 @@ export type SubmitResult =
   | { ok: false; reason: string; retryAfter?: number };
 
 /**
- * 접수 완료 안내를 누구 기준으로 보일까(11/23) — 화면의 로그인 표시가 아니라 서버가 실제로 저장한 결과로 고른다.
+ * 접수 완료 안내를 누구 기준으로 보일까 — 화면의 로그인 표시가 아니라 서버가 실제로 저장한 결과로 고른다.
  * 화면은 로그인으로 보이는데 서버 세션이 만료 · 폐기됐으면 문의는 비회원으로 저장된다. 그때 「마이페이지에서 볼 수 있습니다」를
- * 보이면 「내 문의」에 없는 문의를 찾게 된다(해랑 11/20 점검 · 세진 인수인계).
+ * 보이면 「내 문의」에 없는 문의를 찾게 된다.
  *   isMember          회원 안내(마이페이지 「내 문의」)를 보일까 — 서버 값, 없으면(옛 서버) 화면의 로그인 표시
  *   isSessionExpired  화면은 로그인인데 서버는 비회원으로 저장했다 — 화면의 로그인 표시를 거두고 만료를 알린다.
  *                     시연용 테스트 계정은 서버에 없는 계정이라 늘 비회원으로 저장된다 — 만료가 아니다
@@ -95,7 +95,7 @@ export async function submitInquiry(input: {
   }
 }
 
-export interface MyInquiryReply {
+interface MyInquiryReply {
   body: string;
   created_at: string;
 }
@@ -143,6 +143,6 @@ export function formatInquiryDate(at: number): string {
 /** 서버 시각은 UTC naive ISO(`2026-11-13T05:10:00`). Z 가 없으면 UTC 로 본다. */
 export function parseUtc(value: string): number {
   const text = /[zZ]|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`;
-  const ms = Date.parse(text);
-  return Number.isNaN(ms) ? Date.now() : ms;
+  const time = Date.parse(text);
+  return Number.isNaN(time) ? Date.now() : time;
 }

@@ -1,19 +1,19 @@
-.branch-dot {
+.region-select__branch-dot {
   transition:
     border-color 0.22s ease,
     box-shadow 0.22s ease,
     transform 0.16s var(--ease-smooth);
 }
-.branch-dot:hover {
+.region-select__branch-dot:hover {
   transform: translateY(-3px);
   border-color: rgba(50, 82, 150, 0.7) !important;
 }
-.branch-dot:active {
+.region-select__branch-dot:active {
   transform: scale(0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .branch-dot {
+  .region-select__branch-dot {
     transition: none;
   }
 }
@@ -352,7 +352,7 @@ html.has-river-backdrop .closing {
   outline: 2px solid var(--color-accent-light);
   outline-offset: 4px;
 }
-.preview-badge {
+.preview-trigger__badge {
   position: absolute;
   left: 50%;
   bottom: 44px;
@@ -375,23 +375,23 @@ html.has-river-backdrop .closing {
     opacity 0.22s ease,
     transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.preview-trigger:hover .preview-badge,
-.preview-trigger:focus-visible .preview-badge {
+.preview-trigger:hover .preview-trigger__badge,
+.preview-trigger:focus-visible .preview-trigger__badge {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.preview-badge.preview-badge--card {
+.preview-trigger__badge.preview-trigger__badge--card {
   top: 36%;
   bottom: auto;
   transform: translate(-50%, -40%);
 }
-.preview-trigger:hover .preview-badge.preview-badge--card,
-.preview-trigger:focus-visible .preview-badge.preview-badge--card {
+.preview-trigger:hover .preview-trigger__badge.preview-trigger__badge--card,
+.preview-trigger:focus-visible .preview-trigger__badge.preview-trigger__badge--card {
   transform: translate(-50%, -50%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preview-badge {
+  .preview-trigger__badge {
     transition: none;
   }
 }

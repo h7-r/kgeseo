@@ -25,10 +25,10 @@ export default function SearchField({
 }: SearchFieldProps) {
   const [value, setValue] = useState(initial);
   const [localError, setLocalError] = useState("");
-  const shown = error || localError;
-  const id = `adm-search-${label.replace(/\s+/g, "-")}`;
+  const shownError = error || localError;
+  const helpId = `adm-search-${label.replace(/\s+/g, "-")}-help`;
 
-  const submit = (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = value.trim();
     const problem = validate?.(trimmed) ?? null;
@@ -37,16 +37,16 @@ export default function SearchField({
     onSearch(trimmed);
   };
 
-  const clear = () => {
+  const handleClear = () => {
     setValue("");
     setLocalError("");
     onSearch("");
   };
 
   return (
-    <div className="adm-searchfield">
-      <form className="adm-search-form" role="search" onSubmit={submit}>
-        <label className="adm-search adm-search--icon">
+    <div className="adm-search__field">
+      <form className="adm-search__form" role="search" onSubmit={handleSubmit}>
+        <label className="adm-search__label adm-search__label--icon">
           <span className="adm-sr-only">{label}</span>
           <MagnifierIcon />
           <input
@@ -55,26 +55,26 @@ export default function SearchField({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder={placeholder}
-            aria-describedby={`${id}-help`}
-            aria-invalid={shown ? true : undefined}
+            aria-describedby={helpId}
+            aria-invalid={shownError ? true : undefined}
           />
         </label>
         <button type="submit" className="adm-button adm-button--primary">
           검색
         </button>
         {(initial || value) && (
-          <button type="button" className="adm-button adm-button--ghost" onClick={clear}>
+          <button type="button" className="adm-button adm-button--ghost" onClick={handleClear}>
             지우기
           </button>
         )}
       </form>
-      {(help || shown) && (
+      {(help || shownError) && (
         <p
-          id={`${id}-help`}
-          className={shown ? "adm-field__error" : "adm-search-help"}
-          role={shown ? "alert" : undefined}
+          id={helpId}
+          className={shownError ? "adm-field__error" : "adm-search__help"}
+          role={shownError ? "alert" : undefined}
         >
-          {shown || help}
+          {shownError || help}
         </p>
       )}
     </div>

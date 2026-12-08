@@ -17,7 +17,7 @@ export default function FaqPanel() {
   const [openIndex, setOpenIndex] = useState(0);
   const idPrefix = useId();
 
-  const filtered = filter === ALL_CATEGORIES ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.category === filter);
+  const visibleItems = filter === ALL_CATEGORIES ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.category === filter);
 
   return (
     <>
@@ -36,21 +36,21 @@ export default function FaqPanel() {
           <span style={{ flex: "1 0 0" }}>질문</span>
           <span>상태</span>
         </div>
-        {filtered.length === 0 && (
+        {visibleItems.length === 0 && (
           <div style={{ ...emptyStyle, padding: "24px 32px" }}>해당 분류의 질문이 없습니다.</div>
         )}
-        {filtered.map((item, i) => {
-          const isOpen = i === openIndex;
-          const answerId = `${idPrefix}-answer-${i}`;
+        {visibleItems.map((item, index) => {
+          const isOpen = index === openIndex;
+          const answerId = `${idPrefix}-answer-${index}`;
           return (
-            <div key={i} className="interactive-row" style={faqRowStyle}>
+            <div key={index} className="interactive-row" style={faqRowStyle}>
               {/* 질문 줄만 단추로 둔다. 줄 전체가 단추면 펼친 답까지 단추 이름에 섞여 읽힌다. */}
               <button
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? answerId : undefined}
                 style={questionButtonStyle}
-                onClick={() => setOpenIndex(isOpen ? -1 : i)}
+                onClick={() => setOpenIndex(isOpen ? -1 : index)}
               >
                 <div style={{ width: "100px", flexShrink: 0 }}>
                   <CategoryBadge category={item.category} />

@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { TERMS_TABS, type TermsTabId } from "@/data/terms";
+// 탭 이름만 쓴다 — data/terms 에서 받으면 조문 전체가 첫 화면 묶음에 딸려 온다.
+import { TERMS_TABS, type TermsTabId } from "@/data/termsTabs";
 import type { ConsentChoice, Consents } from "@/hooks/useForm";
 import { FONT } from "@/lib/style";
 import { ROUTES, withQuery } from "@/navigation/routes";
@@ -11,7 +12,7 @@ import type { FormVariant } from "./formStyles";
 interface ConsentGroupProps {
   variant: FormVariant;
   consents: Consents;
-  allAgreed: boolean;
+  isAllAgreed: boolean;
   error: string;
   onChange: (which: ConsentChoice, checked: boolean) => void;
   /** 주면 약관 링크가 이 함수를 부른다. 없으면 약관 페이지를 새 탭으로 연다. */
@@ -22,7 +23,7 @@ interface ConsentGroupProps {
 export default function ConsentGroup({
   variant,
   consents,
-  allAgreed,
+  isAllAgreed,
   error,
   onChange,
   onShowTerms,
@@ -32,7 +33,12 @@ export default function ConsentGroup({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "9px", width: "100%", position: "relative" }}>
-      <ConsentRow checked={allAgreed} hasGlow={hasGlow} onChange={(v) => onChange("all", v)} ariaLabel="전체 동의">
+      <ConsentRow
+        checked={isAllAgreed}
+        hasGlow={hasGlow}
+        onChange={(checked) => onChange("all", checked)}
+        ariaLabel="전체 동의"
+      >
         <span style={requiredTagStyle}>[전체]</span>
         <span style={muted}>아래 항목에 모두 동의합니다.</span>
       </ConsentRow>
@@ -42,7 +48,7 @@ export default function ConsentGroup({
         <ConsentRow
           checked={consents.terms}
           hasGlow={hasGlow}
-          onChange={(v) => onChange("terms", v)}
+          onChange={(checked) => onChange("terms", checked)}
           ariaLabel="이용약관 동의"
         >
           <span style={requiredTagStyle}>[필수]</span>
@@ -55,7 +61,7 @@ export default function ConsentGroup({
         <ConsentRow
           checked={consents.privacyCollection}
           hasGlow={hasGlow}
-          onChange={(v) => onChange("privacyCollection", v)}
+          onChange={(checked) => onChange("privacyCollection", checked)}
           ariaLabel="개인정보 수집·이용 동의"
         >
           <span style={requiredTagStyle}>[필수]</span>
@@ -68,7 +74,7 @@ export default function ConsentGroup({
         <ConsentRow
           checked={consents.over14}
           hasGlow={hasGlow}
-          onChange={(v) => onChange("over14", v)}
+          onChange={(checked) => onChange("over14", checked)}
           ariaLabel="만 14세 이상 확인"
         >
           <span style={requiredTagStyle}>[필수]</span>
@@ -96,14 +102,14 @@ interface TermsLinkProps {
  * 홈에서 약관 페이지로 옮겨 가면 적던 가입 내용이 날아가 새 탭으로 연다.
  */
 function TermsLink({ tab, onOpen, children }: TermsLinkProps) {
-  const label = TERMS_TABS.find((t) => t.id === tab)?.label;
+  const label = TERMS_TABS.find((item) => item.id === tab)?.label;
   return (
     <button
       type="button"
       className="consent-group__terms-link"
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
         if (onOpen) onOpen(tab);
         else window.open(withQuery(ROUTES.terms, { tab }), "_blank", "noopener");
       }}
@@ -133,7 +139,7 @@ function ConsentRow({ checked, hasGlow, onChange, ariaLabel, children }: Consent
         <input
           type="checkbox"
           checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
+          onChange={(event) => onChange(event.target.checked)}
           aria-label={ariaLabel}
           style={hiddenCheckboxStyle}
         />

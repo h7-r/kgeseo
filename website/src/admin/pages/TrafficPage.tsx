@@ -1,6 +1,7 @@
 import { fetchActiveSessions, fetchStatsTraffic, type StatsTraffic, type TrafficDay } from "../api/stats";
 import { useAdminResource } from "../api/useAdminResource";
 import ResourceView from "../auth/ResourceView";
+import { DAY_RANGES, monthDayLabel } from "../lib/dateRange";
 import { formatDateTime, formatNumber } from "../lib/format";
 import { unavailableReason } from "../lib/gameObjectives";
 import { useQueryChoice } from "../lib/useQueryChoice";
@@ -10,24 +11,15 @@ import Panel from "../ui/Panel";
 import PillTabs from "../ui/PillTabs";
 import StatCard from "../ui/StatCard";
 
-const RANGES = [
-  { id: "7", label: "7일" },
-  { id: "30", label: "30일" },
-  { id: "92", label: "92일" },
-] as const;
-
 /** 제목 오른쪽 기간 탭 — 날짜별 집계라 일 단위만 있다(분 · 시간 단위 원천은 없다). */
 export function TrafficRangeTabs() {
-  const [range, setRange] = useQueryChoice("range", RANGES, "7");
-  return <PillTabs label="기간" items={RANGES} activeId={range} onSelect={setRange} />;
+  const [range, setRange] = useQueryChoice("range", DAY_RANGES, "7");
+  return <PillTabs label="기간" items={DAY_RANGES} activeId={range} onSelect={setRange} />;
 }
-
-/** "2026-11-12" → "11-12" */
-const dayLabel = (iso: string) => iso.slice(5);
 
 /** 접속 통계 — 날짜별 DAU · 가입 · 플레이 세션(stats/traffic)과 지금 플레이 중(active-sessions). 동시접속은 로비 집계 전이라 「준비 중」. */
 export default function TrafficPage() {
-  const [range] = useQueryChoice("range", RANGES, "7");
+  const [range] = useQueryChoice("range", DAY_RANGES, "7");
   const days = Number(range);
   const [resource, retry] = useAdminResource(`traffic:${days}`, (signal) => fetchStatsTraffic(days, false, signal));
 
@@ -42,7 +34,7 @@ function TrafficView({ traffic }: { traffic: StatsTraffic }) {
   const today = traffic.daily.at(-1);
   const sum = (pick: (day: TrafficDay) => number) => traffic.daily.reduce((total, day) => total + pick(day), 0);
   const points = (pick: (day: TrafficDay) => number) =>
-    traffic.daily.map((day) => ({ label: dayLabel(day.date), value: pick(day) }));
+    traffic.daily.map((day) => ({ label: monthDayLabel(day.date), value: pick(day) }));
 
   return (
     <>
@@ -124,7 +116,7 @@ function TrafficView({ traffic }: { traffic: StatsTraffic }) {
   );
 }
 
-/** 지금 플레이 중인 세션 — play_sessions.updated_at 기준이라 실제 접속의 근사치다(세진 11/12). 열 때마다 「활성 세션 조회」 한 줄이 남는다. IP 는 서버가 기록하지 않는다. */
+/** 지금 플레이 중인 세션 — play_sessions.updated_at 기준이라 실제 접속의 근사치다. 열 때마다 「활성 세션 조회」 한 줄이 남는다. IP 는 서버가 기록하지 않는다. */
 function ActiveSessionsPanel({ windowMinutes }: { windowMinutes: number }) {
   const [resource, retry] = useAdminResource("active-sessions", fetchActiveSessions);
   return (

@@ -1,10 +1,10 @@
 import { useState, type CSSProperties } from "react";
 
+import { SUPPORT_EMAIL } from "@/data/contact";
 import { FONT } from "@/lib/style";
 import { QUERY, ROUTES, useSiteNavigate, withQuery } from "@/navigation/routes";
-import { COLOR, SHADOW } from "@/styles/tokens";
-import { SUPPORT_EMAIL } from "@/data/contact";
 import { useServicePhase } from "@/services/siteStatus";
+import { COLOR, SHADOW } from "@/styles/tokens";
 
 import InquiryField from "./InquiryField";
 import PanelHeading from "./PanelHeading";
@@ -12,7 +12,7 @@ import { ACTIVE_TAB_BACKGROUND, labelStyle } from "./supportStyles";
 import { IS_INQUIRY_API_READY, receiptMessage, useInquiryForm, type InquiryReceipt } from "./useInquiryForm";
 
 export default function InquiryPanel() {
-  // 시험운영이 끝나면 접수를 닫고 메일만 안내한다(미르 12/1 — 서버도 410 으로 닫는다)
+  // 시험운영이 끝나면 접수를 닫고 메일만 안내한다. 서버도 접수를 410 으로 닫는다.
   const isEnded = useServicePhase() === "ended";
   if (isEnded) return <InquiryByEmail isClosed />;
   return IS_INQUIRY_API_READY ? <InquiryForm /> : <InquiryByEmail />;
@@ -21,7 +21,7 @@ export default function InquiryPanel() {
 /** 메일 안내 — 문의 서버 전에는 「준비 중」, 시험운영 종료 뒤에는 「운영 종료」 */
 function InquiryByEmail({ isClosed = false }: { isClosed?: boolean }) {
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
-  const copyAddress = async () => {
+  const handleCopyAddress = async () => {
     try {
       await navigator.clipboard.writeText(SUPPORT_EMAIL);
       setCopyState("done");
@@ -59,7 +59,7 @@ function InquiryByEmail({ isClosed = false }: { isClosed?: boolean }) {
               <a className="button" href={mailHref} style={{ ...submitButtonStyle, textDecoration: "none" }}>
                 <span className="button__label">메일 쓰기</span>
               </a>
-              <button type="button" className="button" style={copyButtonStyle} onClick={copyAddress}>
+              <button type="button" className="button" style={outlineButtonStyle} onClick={handleCopyAddress}>
                 <span className="button__label">
                   {copyState === "done"
                     ? "복사했습니다 ✓"
@@ -104,7 +104,7 @@ function InfoCard() {
   );
 }
 
-/** 문의 서버 접수 양식(관리자 API v0.3 P3-1, 11/13) — 접수 번호는 서버가 준다. 첨부는 없다(파일 저장소가 없다). */
+/** 문의 서버 접수 양식 — 접수 번호는 서버가 준다. 파일 저장소가 없어 첨부는 받지 않는다. */
 function InquiryForm() {
   const navigate = useSiteNavigate();
   const { user, receipt, receiptCount, isSending, sendError, submit, startAnother, fieldProps } = useInquiryForm();
@@ -225,7 +225,7 @@ function ReceiptCard({ receipt, count, onAnother, onOpenMine }: ReceiptCardProps
           <button
             type="button"
             className="button"
-            style={{ ...secondaryButtonStyle, flex: "1 0 0" }}
+            style={{ ...outlineButtonStyle, flex: "1 0 0" }}
             onClick={onOpenMine}
           >
             <span className="button__label">마이페이지에서 내 문의 보기</span>
@@ -321,8 +321,8 @@ const receiptValueStyle: CSSProperties = {
   overflowWrap: "anywhere",
 };
 
-// 접수 완료 카드의 둘째 단추 — 같은 크기, 테두리만
-const secondaryButtonStyle: CSSProperties = {
+// 주 단추 옆에 서는 둘째 단추(주소 복사 · 내 문의 보기) — 같은 크기, 테두리만
+const outlineButtonStyle: CSSProperties = {
   ...submitButtonStyle,
   backgroundImage: "none",
   background: "transparent",
@@ -361,15 +361,6 @@ const emailTextStyle: CSSProperties = {
   fontSize: "20px",
   color: COLOR.lightText,
   overflowWrap: "anywhere",
-};
-
-const copyButtonStyle: CSSProperties = {
-  ...submitButtonStyle,
-  backgroundImage: "none",
-  background: "transparent",
-  border: `1px solid ${COLOR.blueMid}`,
-  color: COLOR.blue,
-  boxShadow: "none",
 };
 
 const tipListStyle: CSSProperties = {

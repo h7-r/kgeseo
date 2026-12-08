@@ -27,10 +27,10 @@ import { readOnboarding, type OnboardingRequired } from "@/services/account/soci
 import { signIn, useSessionUser } from "@/services/session";
 import { COLOR } from "@/styles/tokens";
 
-import { signupFormPanelStyle, signupPanelStyle, primaryButtonStyle, primaryLabelStyle } from "./quickSignupStyles";
 import GoogleButton from "../auth/GoogleButton";
 import NaverButton from "../auth/NaverButton";
 import SocialOnboardingForm from "../auth/SocialOnboardingForm";
+import { primaryButtonStyle, primaryLabelStyle, signupFormPanelStyle, signupPanelStyle } from "./quickSignupStyles";
 import WelcomePanel from "./WelcomePanel";
 
 const FIELDS: readonly FieldName[] = ["nickname", "region", "email", "password", "passwordConfirm"];
@@ -61,8 +61,8 @@ export default function QuickSignup() {
       setAlertMessage("");
       try {
         const fieldErrors = await form.validateAll();
-        const consentPassed = consent.check();
-        if (Object.keys(fieldErrors).length > 0 || !consentPassed) {
+        const hasConsentPassed = consent.check();
+        if (Object.keys(fieldErrors).length > 0 || !hasConsentPassed) {
           setAlertMessage(describeBlockedSubmit("회원가입", fieldErrors, consent.problem));
           return;
         }
@@ -123,7 +123,7 @@ export default function QuickSignup() {
             variant="home"
             label="닉네임"
             placeholder="이름"
-            grow
+            shouldGrow
             autoComplete="nickname"
             {...bind("nickname")}
           />
@@ -144,7 +144,7 @@ export default function QuickSignup() {
               onBlur={regionProps.onBlur}
               error={regionProps.error}
               isValid={regionProps.isValid}
-              fieldStyle={{ ...inputBoxStyle.home, paddingRight: 0, paddingBottom: "9px" }}
+              fieldStyle={regionFieldStyle}
             />
           </div>
         </div>
@@ -189,7 +189,7 @@ export default function QuickSignup() {
         <ConsentGroup
           variant="home"
           consents={consent.consents}
-          allAgreed={consent.allAgreed}
+          isAllAgreed={consent.isAllAgreed}
           error={consent.error}
           onChange={consent.update}
         />
@@ -197,19 +197,7 @@ export default function QuickSignup() {
         <Honeypot value={bot.honeypot} onChange={bot.setHoneypot} />
 
         {alertMessage && (
-          <div
-            ref={revealAlert}
-            role="alert"
-            style={{
-              whiteSpace: "pre-line",
-              // 위에 고정된 머리글에 가리지 않게
-              scrollMarginTop: "120px",
-              fontFamily: FONT.mono,
-              fontSize: "15px",
-              lineHeight: 1.5,
-              color: COLOR.danger,
-            }}
-          >
+          <div ref={revealAlert} role="alert" style={alertStyle}>
             {alertMessage}
           </div>
         )}
@@ -227,17 +215,7 @@ export default function QuickSignup() {
         <div style={{ padding: "4px 0" }}>
           <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
             <div style={hairlineStyle} />
-            <span
-              style={{
-                fontFamily: FONT.mono,
-                fontSize: "16px",
-                color: COLOR.textSubtle,
-                letterSpacing: "0.9px",
-                whiteSpace: "nowrap",
-              }}
-            >
-              간편 가입
-            </span>
+            <span style={socialDividerLabelStyle}>간편 가입</span>
             <div style={hairlineStyle} />
           </div>
         </div>
@@ -259,17 +237,7 @@ export default function QuickSignup() {
             onError={setSocialMessage}
           />
           <NaverButton returnTo={ROUTES.home} action="가입" onMessage={setSocialMessage} />
-          <span
-            style={{
-              fontFamily: FONT.mono,
-              fontSize: "16px",
-              color: COLOR.textSubtle,
-              letterSpacing: "0.6px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            이미 계정이 있으신가요?&nbsp;
-          </span>
+          <span style={loginPromptStyle}>이미 계정이 있으신가요?&nbsp;</span>
           <button type="button" className="text-link" onClick={() => navigate(ROUTES.login)} style={loginLinkStyle}>
             로그인
           </button>
@@ -301,6 +269,33 @@ const titleStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+const regionFieldStyle: CSSProperties = { ...inputBoxStyle.home, paddingRight: 0, paddingBottom: "9px" };
+
+const alertStyle: CSSProperties = {
+  whiteSpace: "pre-line",
+  // 위에 고정된 머리글에 가리지 않게
+  scrollMarginTop: "120px",
+  fontFamily: FONT.mono,
+  fontSize: "15px",
+  lineHeight: 1.5,
+  color: COLOR.danger,
+};
+
+const socialDividerLabelStyle: CSSProperties = {
+  fontFamily: FONT.mono,
+  fontSize: "16px",
+  color: COLOR.textSubtle,
+  letterSpacing: "0.9px",
+  whiteSpace: "nowrap",
+};
+
+const loginPromptStyle: CSSProperties = {
+  fontFamily: FONT.mono,
+  fontSize: "16px",
+  color: COLOR.textSubtle,
+  letterSpacing: "0.6px",
+  whiteSpace: "nowrap",
+};
 
 const loginLinkStyle: CSSProperties = {
   fontFamily: FONT.mono,

@@ -1,7 +1,7 @@
-import { adminGet, adminSend } from "./client";
+import { adminGet, adminSend, withQuery } from "./client";
 
 /**
- * 공지사항 API v0.2(세진 11/16, 계약 backend/docs/contracts/notices_api_v0.2.md) — 관리자 쪽.
+ * 공지사항 API v0.2(계약 backend/docs/contracts/notices_api_v0.2.md) — 관리자 쪽.
  * 분류 · 상태는 서버 코드값이고 화면 표기는 아래 표로 바꾼다. 상태는 서버가 published_at 으로 계산한다
  * (null = 초안 · 미래 = 예약 · 현재/과거 = 게시). 등록 · 수정 · 삭제는 활동 로그(create/update/delete_notice)에 남는다.
  */
@@ -60,11 +60,8 @@ export const NOTICE_PAGE_SIZE = 50;
 
 /** 최근 작성 먼저. status 를 주면 그 상태만(서버가 거른다). 조회는 기록하지 않는다 */
 export function fetchAdminNoticePage(status: NoticeStatus | undefined, offset: number, signal?: AbortSignal) {
-  const params = new URLSearchParams();
-  if (status) params.set("status", status);
-  if (offset) params.set("offset", String(offset));
-  const query = params.toString();
-  return adminGet<AdminNoticePage>(`/api/v1/admin/notices${query ? `?${query}` : ""}`, signal);
+  const path = withQuery("/api/v1/admin/notices", { status, offset: offset || undefined });
+  return adminGet<AdminNoticePage>(path, signal);
 }
 
 export const fetchAdminNotice = (id: string, signal?: AbortSignal) =>

@@ -20,20 +20,20 @@ export default function RotatingText({ lines, interval = 3600, style, lineStyle 
   const [ref, isVisible] = useReveal("0px 0px -10% 0px", "both");
   const [index, setIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const reducedMotion = useRef(false);
+  const isReducedMotionRef = useRef(false);
 
   useEffect(() => {
-    reducedMotion.current = prefersReducedMotion();
+    isReducedMotionRef.current = prefersReducedMotion();
   }, []);
 
   useEffect(() => {
-    if (!isVisible || isPaused || reducedMotion.current || lines.length < 2) return;
-    const timer = window.setInterval(() => setIndex((n) => (n + 1) % lines.length), interval);
+    if (!isVisible || isPaused || isReducedMotionRef.current || lines.length < 2) return;
+    const timer = window.setInterval(() => setIndex((previous) => (previous + 1) % lines.length), interval);
     return () => clearInterval(timer);
   }, [isVisible, isPaused, interval, lines.length]);
 
   const current = lines[index] ?? lines[0];
-  const longest = lines.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const longest = lines.reduce((widest, line) => (line.length > widest.length ? line : widest), "");
 
   return (
     <div

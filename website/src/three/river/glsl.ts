@@ -14,15 +14,4 @@ export const NOISE = /* glsl */ `
     return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
                mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
   }
-
-  float fbm(vec2 p) {
-    float sum = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < 4; i++) {
-      sum += amp * valueNoise(p);
-      p = mat2(1.6, 1.2, -1.2, 1.6) * p;
-      amp *= 0.5;
-    }
-    return sum;
-  }
 `;

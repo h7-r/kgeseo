@@ -15,14 +15,14 @@ import {
 
 /**
  * 닉네임 판정과 금칙어 찾기. 목록은 저장소 공용 shared/nickname-policy.json 이고, 프론트가 이 파일로 1차 판정한다.
- * 백엔드(backend/app/services/nickname_policy.py)도 11/18부터 같은 파일로 2차 방어한다 — 다만 늘임 줄이기·소리 나는 대로·
+ * 백엔드(backend/app/services/nickname_policy.py)도 같은 파일로 2차 방어한다 — 다만 늘임 줄이기·소리 나는 대로·
  * 두벌식 자판·숫자 읽기는 서버가 보지 않으니, 서버가 막으면 화면도 막지만 그 반대는 아니다.
  *
  * 한국어 욕은 한 끗 차이라 글자 그대로 비교하면 씨빨·쒸발·tlqkf 가 다 빠져나가고, 반대로 넓게 잡으면
  * 시바견·포지션·십 년이 걸린다. 그래서 글을 여러 모양으로 바꿔 보되, 받침 유무처럼 뜻을 가르는 차이는 남겨 둔다.
  */
 
-export const NICKNAME_MIN_LENGTH = POLICY.minLength;
+const NICKNAME_MIN_LENGTH = POLICY.minLength;
 export const NICKNAME_MAX_LENGTH = POLICY.maxLength;
 
 type Category = keyof typeof POLICY.forbidden.categories;
@@ -132,13 +132,13 @@ function soundedOut(pieces: readonly Piece[], linkOnly = false): Piece[] {
 function unstretch(text: readonly Traced[], source: string, keep: 1 | 2): Traced[] {
   const out: Traced[] = [];
   const pieces = composeJamo(text.map(({ char, at }) => ({ char: toCompatJamo(char), at })));
-  let spaced = false;
+  let hasBreak = false;
   pieces.forEach((piece, index) => {
     const { char } = piece;
     if (char === BREAK || !/\p{L}/u.test(char) || (char >= "ㄱ" && char <= "ㅣ")) {
       // 띄어쓰기는 경계로 남긴다 — 줄인 뒤 소리 나는 대로 바꿀 때 낱말을 넘어 잇지 않게.
-      if (/\s/.test(source[piece.at]) && !spaced) {
-        spaced = true;
+      if (/\s/.test(source[piece.at]) && !hasBreak) {
+        hasBreak = true;
         out.push({ char: BREAK, at: piece.at });
       }
       return;
@@ -149,8 +149,8 @@ function unstretch(text: readonly Traced[], source: string, keep: 1 | 2): Traced
     if (syllable && last && before) {
       // 같은 음절 반복은 keep 개까지만(띄어쓰기는 넘지 않는다). 2로도 줄여 봐야 퐁퐁남·딸딸이처럼 원래 겹친 말이 남는다.
       const kept = out.filter((k) => k.char !== BREAK);
-      if (!spaced && last.char === char && (keep === 1 || kept.at(-2)?.char === char)) return;
-      if (!spaced && isDrawl(before, syllable)) {
+      if (!hasBreak && last.char === char && (keep === 1 || kept.at(-2)?.char === char)) return;
+      if (!hasBreak && isDrawl(before, syllable)) {
         if (!syllable.jong || JONG[syllable.jong] === "ㅇ") return;
         // 받침 미루기(바알 → 발)는 낱말 끝에서만. '씨입니다'가 '씹'이 되지 않게.
         // 다음 글자는 군소리(기호·낱자모)를 건너뛰고 본다. 띄어쓰기는 낱말 끝이다.
@@ -164,7 +164,7 @@ function unstretch(text: readonly Traced[], source: string, keep: 1 | 2): Traced
       }
     }
     out.push(piece);
-    spaced = false;
+    hasBreak = false;
   });
   return out;
 }
@@ -223,10 +223,10 @@ function addPattern(index: PatternIndex, pattern: Pattern) {
   index.set(pattern.code[0], bucket);
 }
 
-/** fuzzy 를 켜면 contains 낱말만 뼈대로 비교한다. strict·word 는 늘 적힌 그대로(씹 ≠ 십, 애자 ≠ 에자). */
+/** isFuzzy 를 켜면 contains 낱말만 뼈대로 비교한다. strict·word 는 늘 적힌 그대로(씹 ≠ 십, 애자 ≠ 에자). */
 function buildIndex(
   lists: readonly { category: ProfanityCategory; kind: Kind; words: readonly string[] }[],
-  fuzzy: boolean,
+  isFuzzy: boolean,
 ): Index {
   const index: Index = {
     raw: new Map(),
@@ -240,26 +240,26 @@ function buildIndex(
       const normalized = word.normalize("NFKC").toLowerCase();
       const traced = [...normalized].map((char, at) => ({ char, at }));
       const pieces = toPieces(traced);
-      const isGrouped = fuzzy && kind === "contains";
+      const isGrouped = isFuzzy && kind === "contains";
       // 늘임을 줄인 모양(같은 음절 둘까지·하나까지)도 넣는다. 줄여서 모양이 바뀐 낱말(엿먹어 → 엿먹, nigger → niger)은
       // 걸린 뒤 원래 글에 낱말의 글자가 차례대로 다 있는지 다시 본다(recount) — 냄새가 네앰(→ 냄)에, niger 가 nigger 에 걸리지 않게.
       const hasJamo = pieces.some(({ syllable, char }) => !syllable && char >= "ㄱ" && char <= "ㅣ");
       // word 는 영문만 넣는다. 한글 word 는 조사까지 줄어 경계가 흐려진다(시스템에 → 시스템).
-      const wordOk = kind !== "word" || /^[a-z]+$/.test(normalized);
+      const isWordAllowed = kind !== "word" || /^[a-z]+$/.test(normalized);
       const shapes = new Set(
         [2, 1].map((keep) => codeOf(toPieces(collapse(traced, normalized, keep as 1 | 2)), false)),
       );
       for (const keep of [2, 1] as const) {
         const collapsed = toPieces(collapse(traced, normalized, keep));
         const rawCode = codeOf(collapsed, false);
-        if (hasJamo || !wordOk || (keep === 1 && shapes.size === 1)) continue;
-        const changed = rawCode !== codeOf(pieces, false);
+        if (hasJamo || !isWordAllowed || (keep === 1 && shapes.size === 1)) continue;
+        const isReshaped = rawCode !== codeOf(pieces, false);
         addPattern(isGrouped ? index.collapsedGrouped : index.collapsedRaw, {
           code: codeOf(collapsed, isGrouped),
           word,
           category,
           kind,
-          recount: changed ? (/[a-z]/.test(normalized) ? "runs" : isGrouped ? "grouped" : "raw") : undefined,
+          recount: isReshaped ? (/[a-z]/.test(normalized) ? "runs" : isGrouped ? "grouped" : "raw") : undefined,
         });
       }
       if (!isGrouped) {
@@ -559,7 +559,7 @@ export type NicknameProblem =
   "empty" | "tooShort" | "tooLong" | "space" | "jamo" | "characters" | "reserved" | "abusive" | "inappropriate";
 
 /** 닉네임 칸이 반쪽 폭이라 문구는 16자 안팎으로 짧게 둔다. 걸린 낱말은 보여 주지 않는다. */
-export const NICKNAME_MESSAGES: Readonly<Record<NicknameProblem, string>> = {
+const NICKNAME_MESSAGES: Readonly<Record<NicknameProblem, string>> = {
   empty: "닉네임을 입력해 주세요.",
   tooShort: `${NICKNAME_MIN_LENGTH}자 이상 입력해 주세요.`,
   tooLong: `${NICKNAME_MAX_LENGTH}자까지 쓸 수 있습니다.`,
@@ -572,7 +572,7 @@ export const NICKNAME_MESSAGES: Readonly<Record<NicknameProblem, string>> = {
 };
 
 /** 서버와 같은 순서로 다듬는다: 제어 문자는 다듬기 전에 보고, 그다음 NFKC·앞뒤 공백 제거. */
-export function normalizeNickname(raw: unknown): string {
+function normalizeNickname(raw: unknown): string {
   return String(raw ?? "")
     .normalize("NFKC")
     .trim();

@@ -19,7 +19,7 @@ export interface InputLineProps extends FieldBinding {
   /** 홈 폼 이메일 칸만 밑 여백이 다르다. */
   paddingBottom?: number;
   /** 로그인 비밀번호처럼 규칙 목록을 보이지 않을 칸. */
-  hideRules?: boolean;
+  shouldHideRules?: boolean;
   typo?: string;
   /** 화면이 열리면 바로 커서를 둘 칸(인증 카드의 첫 칸) */
   autoFocus?: boolean;
@@ -47,7 +47,7 @@ export default function InputLine({
   autoComplete,
   inputMode,
   paddingBottom = 9,
-  hideRules,
+  shouldHideRules,
   typo,
   autoFocus,
 }: InputLineProps) {
@@ -75,11 +75,11 @@ export default function InputLine({
     ? { ...inputBoxStyle.card, position: "relative", paddingRight: isPassword ? "40px" : "32px" }
     : { ...inputBoxStyle.home, paddingBottom: `${paddingBottom}px`, position: "relative" };
   const eye = isPassword && (
-    <EyeToggle variant={variant} isRevealed={isRevealed} onToggle={() => setIsRevealed((v) => !v)} />
+    <EyeToggle variant={variant} isRevealed={isRevealed} onToggle={() => setIsRevealed((previous) => !previous)} />
   );
 
   const hint = isCard ? FIELD_HINTS[name] : undefined;
-  const showsRules = isCard && !hideRules && (name === "password" || name === "newPassword");
+  const showsRules = isCard && !shouldHideRules && (name === "password" || name === "newPassword");
   // 오류가 떠 있으면 오류가 우선이다.
   const showsHint =
     isFocused &&
@@ -88,7 +88,7 @@ export default function InputLine({
     !typo &&
     Boolean(hint) &&
     !(showsRules && value) &&
-    !(name === "password" && hideRules);
+    !(name === "password" && shouldHideRules);
 
   return (
     // 홈 폼은 눈 단추를 밑줄 칸 밖에 둔다. 칸 안에 두면 밑줄 1px 만큼 반 픽셀 어긋난다.
@@ -108,9 +108,9 @@ export default function InputLine({
             capsLock.reset();
             onBlur();
           }}
-          onKeyDown={(e) => {
-            capsLock.detect(e);
-            onEnter(e);
+          onKeyDown={(event) => {
+            capsLock.detect(event);
+            onEnter(event);
           }}
           onKeyUp={capsLock.detect}
           // 비밀번호 관리자가 알아보게 한다.
@@ -164,16 +164,6 @@ export default function InputLine({
   );
 }
 
-const inputTextStyle: CSSVars = {
-  fontFamily: FONT.body,
-  fontWeight: 400,
-  fontSize: "18px",
-  "--placeholder-color": COLOR.textDim,
-};
-
-const cardWrapperStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "10px", width: "100%" };
-const homeWrapperStyle: CSSProperties = { position: "relative" };
-
 interface EyeToggleProps {
   variant: FormVariant;
   isRevealed: boolean;
@@ -213,6 +203,16 @@ function EyeToggle({ variant, isRevealed, onToggle }: EyeToggleProps) {
     </button>
   );
 }
+
+const inputTextStyle: CSSVars = {
+  fontFamily: FONT.body,
+  fontWeight: 400,
+  fontSize: "18px",
+  "--placeholder-color": COLOR.textDim,
+};
+
+const cardWrapperStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "10px", width: "100%" };
+const homeWrapperStyle: CSSProperties = { position: "relative" };
 
 const eyeButtonStyle: CSSProperties = {
   position: "absolute",

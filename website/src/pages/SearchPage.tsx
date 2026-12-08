@@ -1,5 +1,3 @@
-import { useIsMobileLayout } from "@/mobile/layoutMode";
-import { MobileSearchPage } from "@/mobile/MobilePages";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -8,10 +6,17 @@ import { submitOnEnter } from "@/hooks/useForm";
 import PageFooter from "@/layout/PageFooter";
 import { searchSite } from "@/lib/searchIndex";
 import { FONT, gradientText, type CSSVars } from "@/lib/style";
+import { useIsMobileLayout } from "@/mobile/layoutMode";
+import { MobileSearchPage } from "@/mobile/MobilePages";
 import { QUERY, useSiteNavigate } from "@/navigation/routes";
 import { COLOR, GRADIENT } from "@/styles/tokens";
 
 const POPULAR_QUERIES = ["앙암바위", "나주", "구독", "환불", "비밀번호", "조작법", "개인정보"];
+
+/** 모바일은 따로 그린다 — 데스크톱판의 무대 배율 훅이 모바일에서 돌지 않게 진입에서만 가른다(src/mobile/MobilePages) */
+export default function SearchPage() {
+  return useIsMobileLayout() ? <MobileSearchPage /> : <DesktopSearchPage />;
+}
 
 /**
  * 찾기 결과. 검색어를 주소(?q=)에 담아 결과를 공유하고 뒤로 가기로 이전 검색에 돌아올 수 있게 한다.
@@ -81,9 +86,9 @@ function DesktopSearchPage() {
 
         {results.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {results.map((result, i) => (
+            {results.map((result, index) => (
               <button
-                key={`${result.path}-${i}`}
+                key={`${result.path}-${index}`}
                 type="button"
                 className="interactive-row"
                 style={resultRowStyle}
@@ -228,8 +233,3 @@ const popularButtonStyle: CSSProperties = {
   color: COLOR.textMuted,
   cursor: "pointer",
 };
-
-/** 모바일은 따로 그린다 — 데스크톱판의 무대 배율 훅이 모바일에서 돌지 않게 진입에서만 가른다(src/mobile/MobilePages) */
-export default function SearchPage() {
-  return useIsMobileLayout() ? <MobileSearchPage /> : <DesktopSearchPage />;
-}

@@ -39,9 +39,9 @@ export function useStore<T>(store: Store<T>, serverValue: T): T {
 // 히어로가 창 전체를 덮는 동안에는 뒤의 3D 배경을 그리지 않는다.
 const heroCoverStore = createStore(false);
 
-export const setHeroCovering = (covering: boolean) => heroCoverStore.set(covering);
+export const setIsHeroCovering = (covering: boolean) => heroCoverStore.set(covering);
 
-export const useHeroCovering = () => useStore(heroCoverStore, false);
+export const useIsHeroCovering = () => useStore(heroCoverStore, false);
 
 // 게임으로 넘어가기 전에 전환 영상을 트는 동안의 목적지 주소. null 이면 전환 중이 아니다.
 const gameDestinationStore = createStore<string | null>(null);

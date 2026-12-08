@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
@@ -13,12 +13,12 @@ import { distortAt } from "./story";
 // 홈 배경 — 실제 나주맵을 고화질로 찍어 둔 필름을 스크롤로 넘긴다. 진행도 0~1 이 곧 필름의 시각이다.
 // 필름은 멈춰 있어도 살아 있어야 해서, 왜곡(아지랑이)과 필름 전체를 덮는 반투명 막은 이 패스가 실시간으로 얹는다.
 
-const VERTEX = /* glsl */ `
+const VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
-const FRAGMENT = /* glsl */ `
+const FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   ${NOISE}
   uniform sampler2D tFilm;
@@ -48,16 +48,14 @@ const FRAGMENT = /* glsl */ `
     vec2 uv = vUv;
     vec2 centered = vUv - 0.5;
     float aspect = uViewport.x / uViewport.y;
-    float d = uDistort;
-    float g = uPulse;
 
     vec2 flow = vec2(valueNoise(vUv * vec2(4.0, 7.0) + uTime * 0.12), valueNoise(vUv * vec2(6.0, 4.0) - uTime * 0.1)) - 0.5;
-    uv += flow * d * 0.005;
+    uv += flow * uDistort * 0.005;
 
     // 구역 바뀜 — 렌즈가 잠깐 숨을 쉰다. 끊겨 보이지 않게 어긋남 없이 부드럽게만.
-    uv -= centered * g * 0.03 * (0.3 + dot(centered, centered) * 3.0);
+    uv -= centered * uPulse * 0.03 * (0.3 + dot(centered, centered) * 3.0);
 
-    vec2 spread = normalize(centered + 1e-4) * (d * 0.0008 + g * 0.004);
+    vec2 spread = normalize(centered + 1e-4) * (uDistort * 0.0008 + uPulse * 0.004);
     vec3 col = vec3(
       texture2D(tFilm, filmUv(uv + spread)).r,
       texture2D(tFilm, filmUv(uv)).g,
@@ -72,11 +70,11 @@ const FRAGMENT = /* glsl */ `
 
     // 막의 테두리. 머리글 아래부터 화면 가장자리를 따라 한 줄.
     vec2 frameCenter = vec2(uViewport.x * 0.5, (uViewport.y - uTopInset) * 0.5);
-    vec2 frameHalf = vec2(uViewport.x * 0.5, (uViewport.y - uTopInset) * 0.5) - FRAME_INSET;
+    vec2 frameHalf = frameCenter - FRAME_INSET;
     float frameEdge = abs(roundedBox(vUv * uViewport - frameCenter, frameHalf, 18.0));
     col += uRim * (1.0 - smoothstep(0.4, 1.4, frameEdge)) * 0.26;
     // 그레인 — 어두운 하늘의 계단을 지운다.
-    col += (hash(gl_FragCoord.xy + fract(uTime * 7.0) * 100.0) - 0.5) * (0.022 + g * 0.06);
+    col += (hash(gl_FragCoord.xy + fract(uTime * 7.0) * 100.0) - 0.5) * (0.022 + uPulse * 0.06);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -88,7 +86,12 @@ const FILM_FPS = 30;
 
 /** 한 번에 쫓아가는 빠르기의 한도(칸/초). 구역을 건너뛰어도 칸을 뭉텅이로 넘지 않아 필름이 이어져 보인다. */
 const MAX_CHASE_FRAMES_PER_SECOND = 75;
+/** 그려야 하는데 이만큼 프레임이 없으면 멈춘 것으로 본다. */
+const STALL_LIMIT_MS = 2500;
 
+const canvasStyle: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
+
+/** 목표까지 남은 거리(gap)를 부드럽게 좁히되 한 프레임에 넘길 칸 수를 한도로 자른다. */
 function chaseStep(gap: number, step: number, lastFrame: number): number {
   const eased = gap * (1 - Math.exp(-step * 4));
   const limit = (MAX_CHASE_FRAMES_PER_SECOND * step) / Math.max(1, lastFrame);
@@ -137,13 +140,16 @@ function useFilmVideo(onFail: () => void): HTMLVideoElement | null {
 
 interface FilmPlaneProps {
   video: HTMLVideoElement;
-  reducedMotion: boolean;
-  followHome: boolean;
+  isReducedMotion: boolean;
+  /** 보이는 동안에만 홈 스크롤을 읽는다. */
+  isVisible: boolean;
   onFirstFrame: () => void;
-  beat: { current: number };
+  /** 마지막으로 그린 시각(ms). 바깥이 그리기가 멈췄는지 잰다. */
+  lastFrameAtRef: { current: number };
 }
 
-function FilmPlane({ video, reducedMotion, followHome, onFirstFrame, beat }: FilmPlaneProps) {
+/** 화면을 덮는 판 하나에 필름을 입히고, 진행도에 맞는 칸으로 넘긴다. */
+function FilmPlane({ video, isReducedMotion, isVisible, onFirstFrame, lastFrameAtRef }: FilmPlaneProps) {
   const { size, invalidate } = useThree();
   const progressRef = useRef(-1);
   const lastSectionRef = useRef(-1);
@@ -172,8 +178,8 @@ function FilmPlane({ video, reducedMotion, followHome, onFirstFrame, beat }: Fil
           uTopInset: { value: 0 },
           uRim: { value: new THREE.Color("#9fb2ea") },
         },
-        vertexShader: VERTEX,
-        fragmentShader: FRAGMENT,
+        vertexShader: VERTEX_SHADER,
+        fragmentShader: FRAGMENT_SHADER,
         depthTest: false,
         depthWrite: false,
       }),
@@ -216,30 +222,30 @@ function FilmPlane({ video, reducedMotion, followHome, onFirstFrame, beat }: Fil
     return () => window.removeEventListener(PAGE_CHANGE_EVENT, snap);
   }, []);
 
-  useEffect(() => (followHome ? followHomeScroll(invalidate) : undefined), [followHome, invalidate]);
+  useEffect(() => (isVisible ? followHomeScroll(invalidate) : undefined), [isVisible, invalidate]);
 
   useFrame(({ clock }, delta) => {
-    beat.current = performance.now();
+    lastFrameAtRef.current = performance.now();
     const step = Math.min(delta, 0.1);
     const goal = journeyInput.progress;
     const lastFrame = Math.max(0, Math.floor(video.duration * FILM_FPS) - 1);
     progressRef.current =
-      progressRef.current < 0 || reducedMotion
+      progressRef.current < 0 || isReducedMotion
         ? goal
         : progressRef.current + chaseStep(goal - progressRef.current, step, lastFrame);
 
     const frame = Math.min(lastFrame, Math.round(progressRef.current * lastFrame));
-    const wanted = (frame + 0.5) / FILM_FPS;
+    const frameTime = (frame + 0.5) / FILM_FPS;
     // 앞선 넘김이 끝나기 전에 또 넘기면 영영 그려지지 않는다. 끝난 뒤 그때의 자리로 넘긴다.
-    if (!video.seeking && Math.abs(video.currentTime - wanted) > 0.4 / FILM_FPS) video.currentTime = wanted;
+    if (!video.seeking && Math.abs(video.currentTime - frameTime) > 0.4 / FILM_FPS) video.currentTime = frameTime;
 
     const uniforms = material.uniforms;
-    if (!reducedMotion) uniforms.uTime.value += step;
-    uniforms.uDistort.value = reducedMotion ? 0 : distortAt(progressRef.current);
+    if (!isReducedMotion) uniforms.uTime.value += step;
+    uniforms.uDistort.value = isReducedMotion ? 0 : distortAt(progressRef.current);
 
     const now = clock.getElapsedTime();
     if (journeyInput.section !== lastSectionRef.current) {
-      if (lastSectionRef.current !== -1 && !reducedMotion) pulseStartRef.current = now;
+      if (lastSectionRef.current !== -1 && !isReducedMotion) pulseStartRef.current = now;
       lastSectionRef.current = journeyInput.section;
     }
     const age = (now - pulseStartRef.current) / PULSE_DURATION;
@@ -257,54 +263,43 @@ function FilmPlane({ video, reducedMotion, followHome, onFirstFrame, beat }: Fil
 }
 
 interface RiverFilmProps {
-  visible?: boolean;
-  reducedMotion?: boolean;
-  /** true 면 홈 스크롤을 직접 읽는다. */
-  followHome?: boolean;
+  isVisible?: boolean;
+  isReducedMotion?: boolean;
   /** 화면을 맡을 수 있는지 — false 면 바깥(SiteBackdrop)이 구역 바탕을 원래대로 돌린다. */
   onReadyChange?: (ready: boolean) => void;
 }
 
-/** 그려야 하는데 이만큼(ms) 프레임이 없으면 멈춘 것으로 본다. */
-const STALL_LIMIT = 2500;
-
-export default function RiverFilm({
-  visible = true,
-  reducedMotion = false,
-  followHome = true,
-  onReadyChange,
-}: RiverFilmProps) {
-  const beat = useRef(0);
+/** 홈 배경 필름. 필름을 다 받아 첫 칸을 그리면 준비됐다고 알리고, 그리기가 멈추면 물러난다. */
+export default function RiverFilm({ isVisible = true, isReducedMotion = false, onReadyChange }: RiverFilmProps) {
+  const lastFrameAtRef = useRef(0);
   const notifyRef = useRef(onReadyChange);
-  const readyRef = useRef(false);
+  const isReadyRef = useRef(false);
   useEffect(() => {
     notifyRef.current = onReadyChange;
   }, [onReadyChange]);
-  const report = useMemo(
-    () => (ready: boolean) => {
-      if (readyRef.current === ready) return;
-      readyRef.current = ready;
-      notifyRef.current?.(ready);
-    },
-    [],
-  );
-  const handleFail = useMemo(() => () => report(false), [report]);
-  const handleFirstFrame = useMemo(() => () => report(true), [report]);
+  // 같은 답을 거듭 알리지 않는다.
+  const report = useCallback((isReady: boolean) => {
+    if (isReadyRef.current === isReady) return;
+    isReadyRef.current = isReady;
+    notifyRef.current?.(isReady);
+  }, []);
+  const handleFail = useCallback(() => report(false), [report]);
+  const handleFirstFrame = useCallback(() => report(true), [report]);
   const video = useFilmVideo(handleFail);
 
   useEffect(() => () => report(false), [report]);
 
   useEffect(() => {
-    if (!visible || reducedMotion || !video) return undefined;
+    if (!isVisible || isReducedMotion || !video) return undefined;
     const since = performance.now();
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      const last = Math.max(beat.current, since);
-      if (performance.now() - last > STALL_LIMIT) report(false);
-      else if (beat.current > since) report(true);
+      const lastFrameAt = Math.max(lastFrameAtRef.current, since);
+      if (performance.now() - lastFrameAt > STALL_LIMIT_MS) report(false);
+      else if (lastFrameAtRef.current > since) report(true);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [visible, reducedMotion, video, report]);
+  }, [isVisible, isReducedMotion, video, report]);
 
   if (!video) return null;
   const devicePixelRatio = typeof window === "undefined" ? 1 : window.devicePixelRatio;
@@ -312,19 +307,19 @@ export default function RiverFilm({
   return (
     <Canvas
       dpr={Math.min(1.5, Math.max(1, devicePixelRatio))}
-      frameloop={!visible ? "never" : reducedMotion ? "demand" : "always"}
+      frameloop={!isVisible ? "never" : isReducedMotion ? "demand" : "always"}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener("webglcontextlost", handleFail);
       }}
-      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+      style={canvasStyle}
     >
       <FilmPlane
         video={video}
-        reducedMotion={reducedMotion}
-        followHome={followHome && visible}
+        isReducedMotion={isReducedMotion}
+        isVisible={isVisible}
         onFirstFrame={handleFirstFrame}
-        beat={beat}
+        lastFrameAtRef={lastFrameAtRef}
       />
     </Canvas>
   );

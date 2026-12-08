@@ -13,24 +13,15 @@ interface InquiriesTabProps {
   onWrite: () => void;
 }
 
-/** 내 문의 — 로그인한 채 접수한 1:1 문의와 운영팀 답변(관리자 API v0.3 P3-1, 11/13). 모바일판은 MobilePages 의 MobileInquiries */
+/** 내 문의 — 로그인한 채 접수한 1:1 문의와 운영팀 답변. 모바일판은 MobilePages 의 MobileInquiries */
 export function InquiriesTab({ inquiries, onWrite }: InquiriesTabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <>
-      <div
-        style={{
-          ...darkCardStyle,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "24px",
-          padding: "20px 24px",
-        }}
-      >
+      <div style={summaryCardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
           <span style={labelTextStyle}>1:1 문의</span>
-          <span style={{ ...valueTextStyle, fontWeight: 700, fontSize: "20px" }}>
+          <span style={summaryValueStyle}>
             {inquiries === "loading"
               ? "불러오는 중…"
               : inquiries === null
@@ -45,13 +36,13 @@ export function InquiriesTab({ inquiries, onWrite }: InquiriesTabProps) {
 
       {inquiries === null ? (
         <div style={emptyStyle}>
-          <span style={{ ...labelTextStyle, fontSize: "15px" }}>
+          <span style={emptyTextStyle}>
             내 문의를 불러오지 못했습니다. 새로고침해 주세요. 급하면 {SUPPORT_EMAIL} 로 보내 주세요.
           </span>
         </div>
       ) : inquiries !== "loading" && inquiries.length === 0 ? (
         <div style={emptyStyle}>
-          <span style={{ ...labelTextStyle, fontSize: "15px" }}>
+          <span style={emptyTextStyle}>
             아직 접수한 문의가 없습니다. 로그인한 채 접수하면 답변을 여기에서 볼 수 있습니다.
           </span>
         </div>
@@ -70,13 +61,11 @@ export function InquiriesTab({ inquiries, onWrite }: InquiriesTabProps) {
               >
                 <span style={typeChipStyle}>{categoryLabel(inquiry.category)}</span>
                 <span style={titleStyle}>{inquiry.title}</span>
-                <span style={{ ...labelTextStyle, fontSize: "14px", flexShrink: 0 }}>
-                  {formatInquiryDate(parseUtc(inquiry.created_at))}
-                </span>
+                <span style={dateStyle}>{formatInquiryDate(parseUtc(inquiry.created_at))}</span>
                 <span style={inquiry.status === "answered" ? answeredChipStyle : statusChipStyle}>
                   {inquiryStatusLabel(inquiry.status)}
                 </span>
-                <span style={{ ...labelTextStyle, fontSize: "14px", width: "16px", flexShrink: 0 }} aria-hidden="true">
+                <span style={chevronStyle} aria-hidden="true">
                   {isOpen ? "▴" : "▾"}
                 </span>
               </button>
@@ -88,14 +77,12 @@ export function InquiriesTab({ inquiries, onWrite }: InquiriesTabProps) {
                     <span style={valueTextStyle}>{inquiry.number}</span>
                   </div>
                   {inquiry.replies.length === 0 ? (
-                    <span style={{ ...labelTextStyle, fontSize: "14px" }}>아직 답변이 없습니다.</span>
+                    <span style={noReplyStyle}>아직 답변이 없습니다.</span>
                   ) : (
                     inquiry.replies.map((reply) => (
                       <div key={`${inquiry.id}:${reply.created_at}`} style={replyStyle}>
-                        <span style={{ ...labelTextStyle, fontSize: "13px" }}>
-                          운영팀 · {formatInquiryDate(parseUtc(reply.created_at))}
-                        </span>
-                        <p style={{ ...contentStyle, margin: 0 }}>{reply.body}</p>
+                        <span style={replyMetaStyle}>운영팀 · {formatInquiryDate(parseUtc(reply.created_at))}</span>
+                        <p style={contentStyle}>{reply.body}</p>
                       </div>
                     ))
                   )}
@@ -109,6 +96,15 @@ export function InquiriesTab({ inquiries, onWrite }: InquiriesTabProps) {
   );
 }
 
+const summaryCardStyle: CSSProperties = {
+  ...darkCardStyle,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "24px",
+  padding: "20px 24px",
+};
+const summaryValueStyle: CSSProperties = { ...valueTextStyle, fontWeight: 700, fontSize: "20px" };
 const emptyStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -118,6 +114,7 @@ const emptyStyle: CSSProperties = {
   border: "1px dashed #262d40",
   boxSizing: "border-box",
 };
+const emptyTextStyle: CSSProperties = { ...labelTextStyle, fontSize: "15px" };
 const rowStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -159,6 +156,8 @@ const titleStyle: CSSProperties = {
   fontSize: "16px",
   color: COLOR.textBright,
 };
+const dateStyle: CSSProperties = { ...labelTextStyle, fontSize: "14px", flexShrink: 0 };
+const chevronStyle: CSSProperties = { ...labelTextStyle, fontSize: "14px", width: "16px", flexShrink: 0 };
 const statusChipStyle: CSSProperties = {
   padding: "4px 10px",
   borderRadius: "999px",
@@ -191,6 +190,8 @@ const metaGridStyle: CSSProperties = {
   rowGap: "6px",
   columnGap: "12px",
 };
+const noReplyStyle: CSSProperties = { ...labelTextStyle, fontSize: "14px" };
+const replyMetaStyle: CSSProperties = { ...labelTextStyle, fontSize: "13px" };
 const replyStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",

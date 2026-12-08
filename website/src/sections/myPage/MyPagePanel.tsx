@@ -14,12 +14,12 @@ import { COLOR } from "@/styles/tokens";
 import { InquiriesTab } from "./InquiriesTab";
 import { AccountTab, SubscriptionTab, type ExportState } from "./MyPageTabs";
 import PasswordModal from "./PasswordModal";
-import WithdrawModal from "./WithdrawModal";
-import { WITHDRAWN_STATE } from "./withdrawnState";
 import ProfileCard, { type ProfileStat } from "./ProfileCard";
 import { AchievementsTab, ItemsTab, ProgressGate, ProgressTab } from "./ProgressTabs";
 import { useMyInquiries } from "./useMyInquiries";
 import { useMyProgress } from "./useMyProgress";
+import WithdrawModal from "./WithdrawModal";
+import { WITHDRAWN_STATE } from "./withdrawnState";
 
 type OpenModal = "password" | "withdraw" | null;
 
@@ -41,19 +41,17 @@ export default function MyPagePanel({ tab, top, onTabChange }: MyPagePanelProps)
   // 내 진행 · 업적 · 아이템은 서버의 내 저장본에서 — 계정이 바뀌면 새로 읽는다.
   const { state: progressState, reload: reloadProgress } = useMyProgress(user?.id);
   const progress = progressState.status === "ready" ? progressState.progress : null;
-  // 읽는 중에는 숫자 자리에 「—」만(단위 없이)
-  const stat = (label: string, value: number | undefined, unit: string): ProfileStat =>
-    value === undefined ? [label, "—", ""] : [label, String(value), unit];
   const stats: readonly ProfileStat[] = [
-    stat("사건 진행률", progress ? (progress.naju?.percent ?? 0) : undefined, "%"),
-    stat("해결한 사건", progress ? (progress.naju?.isCleared ? 1 : 0) : undefined, "건"),
-    stat("획득한 배지", progress?.badges.filter((badge) => badge.isEarned).length, "개"),
+    buildStat("사건 진행률", progress ? (progress.naju?.percent ?? 0) : undefined, "%"),
+    buildStat("해결한 사건", progress ? (progress.naju?.isCleared ? 1 : 0) : undefined, "건"),
+    buildStat("획득한 배지", progress?.badges.filter((badge) => badge.isEarned).length, "개"),
   ];
+  const hasPassword = user ? hasPasswordSignIn(user) : undefined;
 
   const [openModal, setOpenModal] = useState<OpenModal>(null);
   const closeModal = () => setOpenModal(null);
 
-  // 서버의 내 문의 — 탭을 열 때 받는다(문의 서버, 11/13). 모바일판과 같은 훅
+  // 서버의 내 문의 — 탭을 열 때 받는다. 모바일판과 같은 훅
   const myInquiries = useMyInquiries(user?.id, tab === "inquiries");
 
   // 「내보내기」 — 서버의 내 데이터를 JSON 파일로. 만드는 동안 줄 글이 바뀌고, 실패하면 그 자리에 이유가 남는다
@@ -69,6 +67,8 @@ export default function MyPagePanel({ tab, top, onTabChange }: MyPagePanelProps)
     downloadJson(result.data, exportFileName());
     setExportState("idle");
   };
+
+  const goToInquiryForm = () => navigate(withQuery(ROUTES.support, { [QUERY.tab]: "inquiry" }));
 
   const handleSignOut = () => {
     signOut();
@@ -88,7 +88,7 @@ export default function MyPagePanel({ tab, top, onTabChange }: MyPagePanelProps)
     if (action === "signOut") handleSignOut();
     else if (action === "changePassword") setOpenModal("password");
     else if (action === "withdraw") setOpenModal("withdraw");
-    else if (action === "requestByInquiry") navigate(withQuery(ROUTES.support, { [QUERY.tab]: "inquiry" }));
+    else if (action === "requestByInquiry") goToInquiryForm();
     else if (action === "exportData") void handleExport();
   };
 
@@ -114,18 +114,9 @@ export default function MyPagePanel({ tab, top, onTabChange }: MyPagePanelProps)
       <div style={{ height: "1px", width: "100%", background: "#262933" }} />
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px", width: "100%" }}>
-        {tab === "inquiries" && (
-          <InquiriesTab
-            inquiries={myInquiries}
-            onWrite={() => navigate(withQuery(ROUTES.support, { [QUERY.tab]: "inquiry" }))}
-          />
-        )}
+        {tab === "inquiries" && <InquiriesTab inquiries={myInquiries} onWrite={goToInquiryForm} />}
         {tab === "account" && (
-          <AccountTab
-            hasPassword={user ? hasPasswordSignIn(user) : undefined}
-            exportState={exportState}
-            onAction={handleAccountAction}
-          />
+          <AccountTab hasPassword={hasPassword} exportState={exportState} onAction={handleAccountAction} />
         )}
         {tab === "subscription" && <SubscriptionTab />}
         {(tab === "history" || tab === "achievements" || tab === "items") && (
@@ -143,16 +134,21 @@ export default function MyPagePanel({ tab, top, onTabChange }: MyPagePanelProps)
         )}
       </div>
 
-      <PasswordModal open={openModal === "password"} onClose={closeModal} user={user} />
+      <PasswordModal isOpen={openModal === "password"} onClose={closeModal} user={user} />
       <WithdrawModal
-        open={openModal === "withdraw"}
-        hasPassword={user ? hasPasswordSignIn(user) : undefined}
+        isOpen={openModal === "withdraw"}
+        hasPassword={hasPassword}
         user={user}
         onClose={closeModal}
         onWithdrawn={handleWithdrawn}
       />
     </section>
   );
+}
+
+/** 프로필 숫자 한 칸. 읽는 중(값 없음)에는 숫자 자리에 「—」만 두고 단위를 뺀다 */
+function buildStat(label: string, value: number | undefined, unit: string): ProfileStat {
+  return value === undefined ? [label, "—", ""] : [label, String(value), unit];
 }
 
 const rootStyle: CSSProperties = {

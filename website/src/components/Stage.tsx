@@ -59,8 +59,8 @@ export default function Stage({ height, bottomGap = DEFAULT_BOTTOM_GAP, children
 
       // 내용이 한 화면보다 짧아도 푸터가 창 바닥에 붙도록 한 화면 높이를 최소로 둔다.
       const viewportHeight = window.innerHeight / (window.innerWidth / DESIGN_WIDTH);
-      const next = Math.ceil(Math.max(contentBottom + bottomGap + footerHeight, viewportHeight));
-      if (Number.isFinite(next) && next > 0) setMeasuredHeight(next);
+      const nextHeight = Math.ceil(Math.max(contentBottom + bottomGap + footerHeight, viewportHeight));
+      if (Number.isFinite(nextHeight) && nextHeight > 0) setMeasuredHeight(nextHeight);
     };
 
     measure();
@@ -70,17 +70,17 @@ export default function Stage({ height, bottomGap = DEFAULT_BOTTOM_GAP, children
 
     // 탭을 바꿔 새로 붙거나 빠진 자식도 다시 잰다.
     const mutationObserver = new MutationObserver((records) => {
-      let changed = false;
+      let hasChanged = false;
       for (const record of records) {
         record.addedNodes.forEach((node) => {
           if (node instanceof Element) {
             resizeObserver.observe(node);
-            changed = true;
+            hasChanged = true;
           }
         });
-        if (record.removedNodes.length) changed = true;
+        if (record.removedNodes.length) hasChanged = true;
       }
-      if (changed) measure();
+      if (hasChanged) measure();
     });
     mutationObserver.observe(inner, { childList: true });
 

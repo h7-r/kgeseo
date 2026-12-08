@@ -1,8 +1,8 @@
-import { isMobileLayout } from "@/mobile/layoutMode";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { FONT } from "@/lib/style";
+import { isMobileLayout } from "@/mobile/layoutMode";
 import { ROUTES } from "@/navigation/routes";
 import { signInWithNaverCallback } from "@/services/account/naverAuth";
 import { holdOnboarding } from "@/services/account/socialAuthApi";
@@ -20,10 +20,10 @@ export default function SocialCallbackPage() {
   const [message, setMessage] = useState(CHECKING_MESSAGE);
 
   useEffect(() => {
-    let alive = true;
+    let isAlive = true;
     signInWithNaverCallback(searchParams)
       .then(({ result, returnTo }) => {
-        if (!alive) return;
+        if (!isAlive) return;
         if (result.kind === "signedIn") {
           signIn(result.user);
           navigate(returnTo ?? ROUTES.home, { replace: true });
@@ -37,11 +37,11 @@ export default function SocialCallbackPage() {
         });
       })
       .catch((error: unknown) => {
-        if (!alive) return;
+        if (!isAlive) return;
         setMessage((error instanceof Error && error.message) || "네이버 로그인에 실패했습니다.");
       });
     return () => {
-      alive = false;
+      isAlive = false;
     };
   }, [searchParams, navigate]);
 

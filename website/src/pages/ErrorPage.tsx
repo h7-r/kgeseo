@@ -97,16 +97,7 @@ export default function ErrorPage({ kind = "404" }: ErrorPageProps) {
   if (isMobile) {
     return (
       <MobilePage>
-        <div
-          style={{
-            ...sectionStyle,
-            paddingTop: 48,
-            display: "grid",
-            gap: 16,
-            textAlign: "center",
-            justifyItems: "center",
-          }}
-        >
+        <div style={mobileColumnStyle}>
           <div style={{ ...codeStyle, fontSize: "72px" }}>{screen.code}</div>
           <h1 style={{ fontFamily: FONT.display, fontSize: "26px", color: COLOR.textBright, margin: 0 }}>
             {screen.title}
@@ -138,18 +129,7 @@ export default function ErrorPage({ kind = "404" }: ErrorPageProps) {
     <Stage height={900}>
       <div style={centerStyle}>
         <div style={codeStyle}>{screen.code}</div>
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: FONT.display,
-            fontSize: "48px",
-            fontWeight: "inherit",
-            color: COLOR.textBright,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {screen.title}
-        </h1>
+        <h1 style={titleStyle}>{screen.title}</h1>
         <div style={descriptionStyle}>{screen.description}</div>
         {notice && <p style={noticeStyle}>{notice}</p>}
 
@@ -210,6 +190,15 @@ const codeStyle: CSSProperties = {
   ...gradientText(GRADIENT.titleNavy),
 };
 
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontFamily: FONT.display,
+  fontSize: "48px",
+  fontWeight: "inherit",
+  color: COLOR.textBright,
+  whiteSpace: "nowrap",
+};
+
 const descriptionStyle: CSSProperties = {
   fontFamily: FONT.reading,
   fontWeight: 400,
@@ -242,6 +231,15 @@ const linkButtonStyle: CSSProperties = {
   fontSize: "16px",
   color: COLOR.textSubtle,
   cursor: "pointer",
+};
+
+const mobileColumnStyle: CSSProperties = {
+  ...sectionStyle,
+  paddingTop: 48,
+  display: "grid",
+  gap: 16,
+  textAlign: "center",
+  justifyItems: "center",
 };
 
 const mobileLinkStyle: CSSProperties = {

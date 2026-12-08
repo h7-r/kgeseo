@@ -70,8 +70,7 @@ export interface FieldProps {
 interface UseFormResult {
   values: FormValues;
   fieldProps: (name: FieldName) => FieldProps;
-  /** 모든 칸을 검사한다. 비동기 검사까지 끝까지 기다리고, 통과했으면 true */
-  /** 모든 칸을 검사해 걸린 칸과 이유만 돌려준다. 비어 있으면 통과다. */
+  /** 모든 칸을 검사해(비동기 검사까지 기다린다) 걸린 칸과 이유만 돌려준다. 비어 있으면 통과다. */
   validateAll: () => Promise<FieldErrors>;
   /** 서버가 짚어 준 칸 오류(「이미 가입된 이메일」)를 그 칸에 띄운다. 값이 바뀌면 다시 검사하며 지워진다 */
   setRemoteError: (name: FieldName, message: string) => void;
@@ -79,7 +78,6 @@ interface UseFormResult {
   clearFields: (names: readonly FieldName[]) => void;
   /** 한 칸만 밖에서 바꾼다(「혹시 gmail.com 인가요?」를 눌러 고칠 때). */
   setField: (name: FieldName, value: string) => void;
-  submitted: boolean;
 }
 
 const ASYNC_CHECK_DELAY_MS = 400;
@@ -97,7 +95,7 @@ export function useForm({
 }: UseFormOptions): UseFormResult {
   const [values, setValues] = useState<FormValues>(() => initialValues ?? {});
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
   // 프로그램이 비운 칸. 사람이 다시 만지기 전까지는 제출 뒤라도 오류를 보이지 않는다.
   const [cleared, setCleared] = useState<Partial<Record<FieldName, boolean>>>({});
   const [remoteErrors, setRemoteErrors] = useState<FieldErrors>({});
@@ -168,18 +166,18 @@ export function useForm({
     markHandled(name);
     // 서버만 짚어 주는 칸(비밀번호 형식)은 다시 물을 검사가 없다. 고치는 순간 그 안내를 거둔다.
     if (!blurChecks[name] && remoteErrors[name]) setRemoteErrors((prev) => ({ ...prev, [name]: "" }));
-    if (touched[name] || submitted) runAsyncCheck(name, nextValues);
+    if (touched[name] || hasSubmitted) runAsyncCheck(name, nextValues);
   };
 
   const handleBlur = (name: FieldName) => () => {
     // 빈 칸을 스치고 지나간 것만으로는 혼내지 않는다.
-    if (!values[name] && !submitted) return;
+    if (!values[name] && !hasSubmitted) return;
     setTouched((prev) => ({ ...prev, [name]: true }));
     markHandled(name);
     runAsyncCheck(name, values);
   };
 
-  const isShown = (name: FieldName) => Boolean(touched[name] || submitted) && !cleared[name];
+  const isShown = (name: FieldName) => Boolean(touched[name] || hasSubmitted) && !cleared[name];
   const errorOf = (name: FieldName) => (isShown(name) ? ruleErrors[name] || remoteErrors[name] || "" : "");
   const isValidField = (name: FieldName) =>
     isShown(name) && Boolean(values[name]) && !ruleErrors[name] && !remoteErrors[name] && !checking[name];
@@ -196,7 +194,7 @@ export function useForm({
   });
 
   const validateAll = async () => {
-    setSubmitted(true);
+    setHasSubmitted(true);
     // 제출은 사람의 뜻이다 — 프로그램이 비워서 감춘 오류도 이제 보여야 아래 안내와 어긋나지 않는다.
     setCleared({});
     const syncErrors = validateFields(fields, values, { isLogin });
@@ -236,7 +234,7 @@ export function useForm({
     setRemoteErrors((prev) => ({ ...prev, [name]: message }));
   };
 
-  return { values, fieldProps, validateAll, clearFields, setField, setRemoteError, submitted };
+  return { values, fieldProps, validateAll, clearFields, setField, setRemoteError };
 }
 
 interface CapsLockState {
@@ -278,17 +276,17 @@ export function submitOnEnter(submit: () => void) {
  * isSubmitting 상태는 다음 렌더에야 바뀌어 빠른 두 번째 누름을 못 막으므로 잠금은 ref 로 건다.
  */
 export function useSubmitLock() {
-  const lockedRef = useRef(false);
+  const isLockedRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const run = useCallback(async (task: () => Promise<void>) => {
-    if (lockedRef.current) return;
-    lockedRef.current = true;
+    if (isLockedRef.current) return;
+    isLockedRef.current = true;
     setIsSubmitting(true);
     try {
       await task();
     } finally {
-      lockedRef.current = false;
+      isLockedRef.current = false;
       setIsSubmitting(false);
     }
   }, []);
@@ -332,7 +330,8 @@ const FIELD_LABELS: Readonly<Partial<Record<FieldName, string>>> = {
 /** 제출 안내. 지켜보는 입력이 바뀌면 저절로 사라진다 — 이미 고친 칸이 아직 틀렸다고 남지 않게. */
 export function useInputAlert(watched: readonly unknown[]) {
   const [alert, setAlert] = useState({ message: "", watched });
-  const isCurrent = alert.watched.length === watched.length && alert.watched.every((v, i) => v === watched[i]);
+  const isCurrent =
+    alert.watched.length === watched.length && alert.watched.every((value, index) => value === watched[index]);
   const setMessage = (message: string) => setAlert({ message, watched });
   return [isCurrent ? alert.message : "", setMessage] as const;
 }
@@ -365,7 +364,7 @@ export function useConsents() {
   const [consents, setConsents] = useState<Consents>({ terms: false, privacyCollection: false, over14: false });
   const [error, setError] = useState("");
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const allAgreed = consents.terms && consents.privacyCollection && consents.over14;
+  const isAllAgreed = consents.terms && consents.privacyCollection && consents.over14;
 
   const update = (which: ConsentChoice, checked: boolean) => {
     const next: Consents =
@@ -383,8 +382,8 @@ export function useConsents() {
   /** 필수 동의를 검사해 오류를 띄우고 통과 여부를 돌려준다. */
   const check = () => {
     setError(consentProblem(consents));
-    return allAgreed;
+    return isAllAgreed;
   };
 
-  return { consents, allAgreed, error, problem: consentProblem(consents), update, markSubmitted, check };
+  return { consents, isAllAgreed, error, problem: consentProblem(consents), update, markSubmitted, check };
 }

@@ -22,8 +22,8 @@ import { useScrollToSection } from "@/layout/headerScroll";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { fillImageStyle, FONT, glowImageStyle, gradientText, place } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
-import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
+import { useStartLabel } from "@/services/siteStatus";
 import { COLOR, GRADIENT, SHADOW } from "@/styles/tokens";
 
 interface Branch {
@@ -100,6 +100,7 @@ export default function RegionSelect() {
   const branch = BRANCHES[selectedIndex];
   // 모달이 이 둥근 모양에서 시작해 네모로 커진다.
   const preview = useVideoPreview(branch.video, "50%");
+  const startLabel = useStartLabel("지금 탐험하기");
 
   return (
     <>
@@ -150,7 +151,7 @@ export default function RegionSelect() {
           {preview.hasVideo && <PreviewBadge />}
         </div>
         <div key={`caption${selectedIndex}`} className="region-select__caption" style={captionStyle}>
-          {branch.isComingSoon && <ComingSoonChip style={{ fontSize: "16px" }} />}
+          {branch.isComingSoon && <ComingSoonChip style={captionChipStyle} />}
           <div style={photoTitleStyle}>{branch.title}</div>
           <div style={photoDescriptionStyle}>{branch.description}</div>
         </div>
@@ -186,7 +187,7 @@ export default function RegionSelect() {
             <span className="button__label">모든 지역 보기</span>
           </button>
           <button type="button" className="button" style={filledButtonStyle} onClick={() => navigate(START_GAME)}>
-            <span className="button__label">{useStartLabel("지금 탐험하기")}</span>
+            <span className="button__label">{startLabel}</span>
           </button>
         </div>
 
@@ -204,7 +205,7 @@ export default function RegionSelect() {
                 label={item.label}
                 icon={item.icon}
                 iconSize={item.iconSize}
-                selected={index === selectedIndex}
+                isSelected={index === selectedIndex}
                 onSelect={() => setSelectedIndex(index)}
               />
             ))}
@@ -219,24 +220,20 @@ interface BranchDotProps {
   label: string;
   icon: string;
   iconSize: number;
-  selected: boolean;
+  isSelected: boolean;
   onSelect: () => void;
 }
 
 /** 갈래 동그라미 하나. 커서가 가까워지면 밝아진다(고리는 ::after 가 그린다). */
-function BranchDot({ label, icon, iconSize, selected, onSelect }: BranchDotProps) {
+function BranchDot({ label, icon, iconSize, isSelected, onSelect }: BranchDotProps) {
   const proximityRef = useProximity(170);
 
   return (
-    <button type="button" aria-pressed={selected} onClick={onSelect} style={branchItemStyle}>
+    <button type="button" aria-pressed={isSelected} onClick={onSelect} style={branchItemStyle}>
       <div
         ref={proximityRef}
-        className="branch-dot u-proximity-glow"
-        style={{
-          ...dotStyle,
-          border: `2px solid ${selected ? COLOR.navy : "rgba(26,48,95,0.38)"}`,
-          ...(selected ? { boxShadow: "0px 0px 16px 0px rgba(46,72,137,0.38)" } : {}),
-        }}
+        className="region-select__branch-dot u-proximity-glow"
+        style={isSelected ? selectedDotStyle : idleDotStyle}
       >
         <img
           loading="lazy"
@@ -250,16 +247,16 @@ function BranchDot({ label, icon, iconSize, selected, onSelect }: BranchDotProps
             position: "absolute",
             inset: 0,
             borderRadius: "inherit",
-            boxShadow: `inset 0px 0px 10px 0px ${selected ? "rgba(46,72,137,0.2)" : "rgba(255,255,255,0.07)"}`,
+            boxShadow: `inset 0px 0px 10px 0px ${isSelected ? "rgba(46,72,137,0.2)" : "rgba(255,255,255,0.07)"}`,
           }}
         />
       </div>
       <div
         style={{
           fontFamily: FONT.body,
-          fontWeight: selected ? 700 : 500,
+          fontWeight: isSelected ? 700 : 500,
           fontSize: "18px",
-          color: selected ? "#efefef" : COLOR.textMuted,
+          color: isSelected ? "#efefef" : COLOR.textMuted,
           whiteSpace: "nowrap",
         }}
       >
@@ -278,7 +275,7 @@ interface PreviewBadgeProps {
 export function PreviewBadge({ isOnCard = false }: PreviewBadgeProps) {
   return (
     <span
-      className={`preview-badge${isOnCard ? " preview-badge--card" : ""}`}
+      className={`preview-trigger__badge${isOnCard ? " preview-trigger__badge--card" : ""}`}
       style={{ fontFamily: FONT.mono }}
       aria-hidden="true"
     >
@@ -320,6 +317,8 @@ const captionStyle: CSSProperties = {
   textAlign: "center",
   width: "564px",
 };
+
+const captionChipStyle: CSSProperties = { fontSize: "16px" };
 
 const photoTitleStyle: CSSProperties = {
   fontFamily: FONT.mono,
@@ -406,4 +405,12 @@ const dotStyle: CSSProperties = {
   justifyContent: "center",
   overflow: "hidden",
   boxSizing: "border-box",
+};
+
+const idleDotStyle: CSSProperties = { ...dotStyle, border: "2px solid rgba(26,48,95,0.38)" };
+
+const selectedDotStyle: CSSProperties = {
+  ...dotStyle,
+  border: `2px solid ${COLOR.navy}`,
+  boxShadow: "0px 0px 16px 0px rgba(46,72,137,0.38)",
 };

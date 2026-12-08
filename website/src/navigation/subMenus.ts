@@ -2,6 +2,9 @@ import { ANGAM_PIN_LENGTH } from "@/sections/home/homeLayout";
 
 import { ROUTES } from "./routes";
 
+/** 하위 메뉴 줄 높이(설계 px). 머리띠(HEADER_HEIGHT) 바로 아래에 붙는다. */
+export const SUB_NAV_HEIGHT = 56;
+
 /** 하위 메뉴가 찾아갈 덩이 이름. 덩이 요소에 `{...sectionAnchor(id)}` 로 붙인다. */
 export type SectionId =
   | "intro"
@@ -87,6 +90,3 @@ export function itemLabel(label: SectionItem["label"], isSignedIn: boolean): str
 export function getSubMenu(path: string): SubMenu | undefined {
   return Object.hasOwn(SUB_MENUS, path) ? SUB_MENUS[path] : undefined;
 }
-
-/** 하위 메뉴 줄 높이(설계 px). 머리띠(HEADER_HEIGHT) 바로 아래에 붙는다. */
-export const SUB_NAV_HEIGHT = 56;

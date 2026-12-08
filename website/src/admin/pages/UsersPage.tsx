@@ -13,15 +13,16 @@ import {
   type LoadedUsers,
 } from "../api/users";
 import ResourceView from "../auth/ResourceView";
-import { formatDate, formatDateTime, formatNumber, maskEmail } from "../lib/format";
+import { formatDate, formatNumber, maskEmail } from "../lib/format";
 import { stageLabel } from "../lib/gameStage";
-import { ESTIMATE_NOTE, SEARCH_MAX_LENGTH, providerLabel, readMemberSearch, recentLogin } from "../lib/memberSearch";
+import { SEARCH_MAX_LENGTH, providerLabel, readMemberSearch } from "../lib/memberSearch";
 import { appendUnique } from "../lib/paging";
 import { useQueryChoice } from "../lib/useQueryChoice";
 import { ADMIN_PATHS, adminLoginPath } from "../paths";
 import Badge from "../ui/Badge";
 import DataTable, { type Column } from "../ui/DataTable";
 import PillTabs from "../ui/PillTabs";
+import RecentLoginValue from "../ui/RecentLoginValue";
 import StatCard from "../ui/StatCard";
 
 const TABS = [
@@ -37,21 +38,22 @@ const OPEN_TABS = TABS.filter((tab) => !("pendingNote" in tab));
 const SHOWN_PARAM = "shown";
 /** 주소의 ?q= — 검색어. 새로고침 · 상세에서 돌아와도 같은 결과가 나온다. */
 const SEARCH_PARAM = "q";
-const TOO_LONG = `검색어는 ${SEARCH_MAX_LENGTH}자까지 넣을 수 있습니다.`;
-const MAX_RESTORE = USER_PAGE_SIZE * 20;
+const TOO_LONG_MESSAGE = `검색어는 ${SEARCH_MAX_LENGTH}자까지 넣을 수 있습니다.`;
+/** 주소의 ?shown= 으로 한 번에 되살리는 최대 인원 — 주소만 고쳐 한꺼번에 많이 받지 못하게 */
+const MAX_RESTORE_COUNT = USER_PAGE_SIZE * 20;
 
 function readShown(params: URLSearchParams): number {
   const value = Number(params.get(SHOWN_PARAM));
   if (!Number.isInteger(value) || value <= USER_PAGE_SIZE) return USER_PAGE_SIZE;
-  return Math.min(value, MAX_RESTORE);
+  return Math.min(value, MAX_RESTORE_COUNT);
 }
 
 export default function UsersPage() {
   const [tab, setTab] = useQueryChoice("tab", OPEN_TABS, "all");
   const [params, setParams] = useSearchParams();
-  const raw = params.get(SEARCH_PARAM) ?? "";
-  const search = readMemberSearch(raw);
-  const q = search.kind === "nickname" || search.kind === "email" ? search.q : undefined;
+  const rawQuery = params.get(SEARCH_PARAM) ?? "";
+  const search = readMemberSearch(rawQuery);
+  const query = search.kind === "nickname" || search.kind === "email" ? search.q : undefined;
 
   // 검색어가 바뀌면 펼친 만큼(shown)은 처음부터 다시 센다
   const applySearch = (next: string | undefined) =>
@@ -69,10 +71,10 @@ export default function UsersPage() {
   return (
     <>
       <PillTabs label="회원 구분" items={TABS} activeId={tab} onSelect={setTab} />
-      <SearchBar key={`search:${raw}`} initial={raw} hasSearch={q !== undefined} onSearch={applySearch} />
+      <SearchBar key={`search:${rawQuery}`} initial={rawQuery} hasSearch={query !== undefined} onSearch={applySearch} />
       <MemberStatCards />
       {/* 주소의 ?q= 가 너무 길면 검색이 안 된 것이다 — 그 자리에 전체 목록을 그려 열람 기록을 남기지 않는다 */}
-      {tab === "all" && search.kind !== "tooLong" && <UserList key={`list:${q ?? ""}`} q={q} />}
+      {tab === "all" && search.kind !== "tooLong" && <UserList key={`list:${query ?? ""}`} query={query} />}
     </>
   );
 }
@@ -84,16 +86,16 @@ function SearchBar({
 }: {
   initial: string;
   hasSearch: boolean;
-  onSearch: (q: string | undefined) => void;
+  onSearch: (query: string | undefined) => void;
 }) {
   const [value, setValue] = useState(initial);
-  const [error, setError] = useState(() => (readMemberSearch(initial).kind === "tooLong" ? TOO_LONG : ""));
+  const [error, setError] = useState(() => (readMemberSearch(initial).kind === "tooLong" ? TOO_LONG_MESSAGE : ""));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const search = readMemberSearch(value);
     if (search.kind === "tooLong") {
-      setError(TOO_LONG);
+      setError(TOO_LONG_MESSAGE);
       return;
     }
     setError("");
@@ -102,8 +104,8 @@ function SearchBar({
 
   return (
     <div className="adm-filters">
-      <form className="adm-search-form" role="search" onSubmit={submit}>
-        <label className="adm-search">
+      <form className="adm-search__form" role="search" onSubmit={submit}>
+        <label className="adm-search__label">
           <span className="adm-sr-only">닉네임 · 이메일 검색</span>
           <input
             className="adm-input"
@@ -126,7 +128,7 @@ function SearchBar({
       </form>
       <p
         id="adm-user-search-help"
-        className={error ? "adm-field__error" : "adm-search-help"}
+        className={error ? "adm-field__error" : "adm-search__help"}
         role={error ? "alert" : undefined}
       >
         {error || "닉네임은 일부만 맞아도, 이메일은 주소 전체가 같아야 찾습니다. 검색어는 서버 기록에 남지 않습니다."}
@@ -136,26 +138,26 @@ function SearchBar({
 }
 
 /**
- * 전체 · 활성은 통계 요약 API(관리자 · 테스트 계정 제외, is_test 세진 11/13). 전체는 탈퇴 회원을 뺀 수다(탈퇴 1단계 #177).
- * 탈퇴 누적 수 · 월별 탈퇴는 서버가 아직 집계하지 않아 준비 중(unavailable 유지는 미르 11/17 확정). 정지는 기능 전.
+ * 전체 · 활성은 통계 요약 API(관리자 · 테스트 계정 제외). 전체는 탈퇴 회원을 뺀 수다.
+ * 탈퇴 누적 수 · 월별 탈퇴는 서버가 아직 집계하지 않아 준비 중. 정지는 기능 전.
  */
 function MemberStatCards() {
   const [resource] = useAdminResource("stats:members", (signal) => fetchStatsSummary(false, signal));
   const stats = resource.status === "ready" ? resource.data : null;
-  const waiting = resource.status === "loading" ? "불러오는 중" : "불러오지 못했습니다";
+  const pendingText = resource.status === "loading" ? "불러오는 중" : "불러오지 못했습니다";
   return (
     <div className="adm-grid adm-grid--four">
       <StatCard
         label="전체"
         value={stats && formatNumber(stats.members.total)}
-        pendingText={waiting}
+        pendingText={pendingText}
         unit="명"
         caption="누적 · 관리자 · 테스트 계정 제외"
       />
       <StatCard
         label="활성"
         value={stats && formatNumber(stats.activity.members_mau)}
-        pendingText={waiting}
+        pendingText={pendingText}
         unit="명"
         caption="최근 30일 로그인 · 플레이 시작"
       />
@@ -165,12 +167,12 @@ function MemberStatCards() {
   );
 }
 
-function UserList({ q }: { q: string | undefined }) {
+function UserList({ query }: { query: string | undefined }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [initialCount] = useState(() => readShown(params));
-  const [resource, retry] = useAdminResource(`users:${q ?? ""}:${initialCount}`, (signal) =>
-    fetchUsersUpTo(initialCount, q, signal),
+  const [resource, retry] = useAdminResource(`users:${query ?? ""}:${initialCount}`, (signal) =>
+    fetchUsersUpTo(initialCount, query, signal),
   );
   const [extra, setExtra] = useState<LoadedUsers | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -191,7 +193,7 @@ function UserList({ q }: { q: string | undefined }) {
           setIsLoadingMore(true);
           setMoreError(null);
           try {
-            const page = await fetchUserPage(nextOffset, q);
+            const page = await fetchUserPage(nextOffset, query);
             const appended = appendUnique(extra?.users ?? [], page.users, userIdOf);
             setExtra({ users: appended, nextOffset: page.next_offset });
             // 화면에 보이는 인원을 적는다 — 중복을 뺀 수라야 되살릴 때 쪽을 더 받지 않는다
@@ -217,16 +219,18 @@ function UserList({ q }: { q: string | undefined }) {
               목록을 열 때마다 서버 관리자 기록에 남습니다. 이메일은 상세에서만 전체가 보입니다.
             </p>
             <DataTable
-              caption={q ? `「${q}」 검색 결과` : "회원 목록"}
+              caption={query ? `「${query}」 검색 결과` : "회원 목록"}
               rows={users}
               rowKey={userIdOf}
-              emptyText={q ? "찾는 회원이 없습니다. 이메일은 주소 전체를 넣어야 찾습니다." : "가입한 회원이 없습니다."}
-              columns={userColumns(location.pathname + location.search)}
+              emptyText={
+                query ? "찾는 회원이 없습니다. 이메일은 주소 전체를 넣어야 찾습니다." : "가입한 회원이 없습니다."
+              }
+              columns={buildUserColumns(location.pathname + location.search)}
               minWidth={1040}
             />
             <footer className="adm-table-foot">
               <span className="adm-table-foot__count">
-                {q ? `「${q}」 검색 결과 ` : ""}
+                {query ? `「${query}」 검색 결과 ` : ""}
                 {formatNumber(users.length)}명 표시{nextOffset === null ? " · 마지막까지 모두" : ""}
               </span>
               {moreError && (
@@ -252,7 +256,8 @@ function UserList({ q }: { q: string | undefined }) {
   );
 }
 
-function userColumns(listPath: string): Column<AdminUserListItem>[] {
+/** listPath 는 상세에서 「← 회원 목록」으로 돌아올 주소(필터 · 펼친 만큼 포함) */
+function buildUserColumns(listPath: string): Column<AdminUserListItem>[] {
   return [
     {
       key: "nickname",
@@ -294,20 +299,7 @@ function userColumns(listPath: string): Column<AdminUserListItem>[] {
       header: "최근 로그인",
       mono: true,
       width: "196px",
-      render: (user) => {
-        const login = recentLogin(user);
-        if (!login) return <span className="adm-muted">기록 없음</span>;
-        return (
-          <span title={login.isEstimate ? ESTIMATE_NOTE : undefined}>
-            {formatDateTime(login.at)}
-            {login.isEstimate && (
-              <span className="adm-stamp">
-                <Badge tone="gray">추정</Badge>
-              </span>
-            )}
-          </span>
-        );
-      },
+      render: (user) => <RecentLoginValue user={user} />,
     },
     {
       // 날짜만 — 분 단위는 회원 상세에서 본다. 목록은 닉네임 · 이메일에 폭을 준다

@@ -22,17 +22,13 @@ export const JOURNEY_SECTIONS: readonly JourneySection[] = [
   { id: "start", at: 0.97 },
 ];
 
-/** 한 화면에 함께 걸리는 글 덩이 수의 한도. */
-export const MAX_SCRIMS = 6;
-
 /**
  * 필름이 매 프레임 읽는 입력. homeScroll 이 쓴다.
  * React 상태로 두면 스크롤마다 다시 그려지므로 그냥 값으로 둔다.
  */
 export const journeyInput = {
+  /** 필름 속 자리(0~1). */
   progress: 0,
+  /** 지금 있는 구역의 JOURNEY_SECTIONS 순번. */
   section: 0,
-  /** 화면에 걸린 글 덩이 자리 [왼, 위, 오른, 아래](0~1, 왼쪽 위 기준). 필름이 이 자리만 어둡게 누른다. */
-  scrims: Array.from({ length: MAX_SCRIMS }, (): [number, number, number, number] => [0, 0, 0, 0]),
-  scrimCount: 0,
 };

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { API_ORIGIN } from "@/config/env";
+import { SERVICE_NAME } from "@/navigation/routes";
 
 import { toAdminError } from "../api/client";
 import {
@@ -18,6 +19,7 @@ import { formatDateTime } from "../lib/format";
 import { useQueryChoice } from "../lib/useQueryChoice";
 import Badge from "../ui/Badge";
 import DataTable from "../ui/DataTable";
+import FieldRow from "../ui/FieldRow";
 import Panel from "../ui/Panel";
 import PillTabs from "../ui/PillTabs";
 
@@ -26,22 +28,9 @@ const TABS = [
   { id: "admins", label: "관리자 계정" },
 ] as const;
 
-/** name 은 실제 설정 이름(환경 값)일 때만 적는다. */
-function ReadOnlyRow({ label, name, children }: { label: string; name?: string; children: ReactNode }) {
-  return (
-    <div className="adm-field-row">
-      <dt>
-        {label}
-        {name && <span className="adm-field-row__key">{name}</span>}
-      </dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 /**
- * 설정(관리자 API v0.3 P3-2) — 점검 모드는 여기서 켜고 끈다(값 저장). 켜면 웹사이트가 공개 /site/status 를 읽어 점검 화면으로
- * 바뀐다(게임 · API 는 안 막는다, 미르 11/13). 게임 값은 실행 중 서버의 실제 설정을 읽어 보여만 준다 — 바꾸려면 배포.
+ * 설정 — 점검 모드는 여기서 켜고 끈다(값 저장). 켜면 웹사이트가 공개 /site/status 를 읽어 점검 화면으로
+ * 바뀐다(게임 · API 는 안 막는다). 게임 값은 실행 중 서버의 실제 설정을 읽어 보여만 준다 — 바꾸려면 배포.
  */
 export default function SettingsPage() {
   const [tab, setTab] = useQueryChoice("tab", TABS, "general");
@@ -62,21 +51,21 @@ function GeneralSettings() {
         <div className="adm-grid adm-grid--three">
           <Panel title="사이트" meta="읽기 전용">
             <dl className="adm-fields">
-              <ReadOnlyRow label="서비스 이름">ESCAPE THE LEGEND</ReadOnlyRow>
-              <ReadOnlyRow label="관리자 주소">
+              <FieldRow label="서비스 이름">{SERVICE_NAME}</FieldRow>
+              <FieldRow label="관리자 주소">
                 <span className="is-mono">www.k-escape.com/admin</span>
-              </ReadOnlyRow>
-              <ReadOnlyRow label="API 주소" name="VITE_API_ORIGIN">
+              </FieldRow>
+              <FieldRow label="API 주소" name="VITE_API_ORIGIN">
                 {API_ORIGIN ? <span className="is-mono">{API_ORIGIN}</span> : "같은 출처 /api"}
-              </ReadOnlyRow>
+              </FieldRow>
             </dl>
           </Panel>
           <Panel title="게임 · 서버 값" meta="읽기 전용 · 실행 중 서버에서 읽음">
             <dl className="adm-fields">
               {Object.entries(settings.readonly).map(([key, value]) => (
-                <ReadOnlyRow key={key} label={READONLY_LABEL[key] ?? key} name={key.toUpperCase()}>
+                <FieldRow key={key} label={READONLY_LABEL[key] ?? key} name={key.toUpperCase()}>
                   {typeof value === "boolean" ? (value ? "켬" : "끔") : String(value)}
-                </ReadOnlyRow>
+                </FieldRow>
               ))}
             </dl>
             <p className="adm-muted">바꾸려면 서버 환경 값을 고쳐 배포합니다.</p>
@@ -92,23 +81,23 @@ function GeneralSettings() {
 function MaintenancePanel({ initial }: { initial: MaintenanceMode }) {
   const [current, setCurrent] = useState(initial);
   const [message, setMessage] = useState(initial.message);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  const save = async (on: boolean) => {
-    setBusy(true);
-    setNotice("");
+  const save = async (isOn: boolean) => {
+    setIsBusy(true);
+    setFeedback("");
     try {
-      setCurrent(await updateMaintenanceMode(on, message.trim()));
-      setNotice(on ? "점검 모드를 켰습니다. 웹사이트는 점검 화면으로 바뀝니다." : "점검 모드를 껐습니다.");
+      setCurrent(await updateMaintenanceMode(isOn, message.trim()));
+      setFeedback(isOn ? "점검 모드를 켰습니다. 웹사이트는 점검 화면으로 바뀝니다." : "점검 모드를 껐습니다.");
     } catch (error) {
-      setNotice(
+      setFeedback(
         toAdminError(error).kind === "invalidQuery"
           ? "안내 문구는 200자까지입니다."
           : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   };
 
@@ -121,7 +110,7 @@ function MaintenancePanel({ initial }: { initial: MaintenanceMode }) {
           role="switch"
           aria-checked={current.on}
           className="adm-switch"
-          disabled={busy}
+          disabled={isBusy}
           onClick={() => save(!current.on)}
         >
           <span className="adm-sr-only">점검 모드</span>
@@ -133,7 +122,7 @@ function MaintenancePanel({ initial }: { initial: MaintenanceMode }) {
           className="adm-input"
           maxLength={200}
           value={message}
-          disabled={busy}
+          disabled={isBusy}
           onChange={(event) => setMessage(event.target.value)}
           placeholder="예) 새벽 점검 중입니다 (~06:00)"
         />
@@ -142,7 +131,7 @@ function MaintenancePanel({ initial }: { initial: MaintenanceMode }) {
         <button
           type="button"
           className="adm-button adm-button--primary"
-          disabled={busy}
+          disabled={isBusy}
           onClick={() => save(current.on)}
         >
           안내 문구 저장
@@ -154,9 +143,9 @@ function MaintenancePanel({ initial }: { initial: MaintenanceMode }) {
           : "아직 바꾼 적이 없습니다."}{" "}
         켜고 끄는 것은 활동 로그에 「설정 변경」으로 남습니다. 관리자 주소는 점검 중에도 열립니다.
       </p>
-      {notice && (
+      {feedback && (
         <p className="adm-muted" role="status">
-          {notice}
+          {feedback}
         </p>
       )}
     </Panel>
@@ -170,21 +159,21 @@ function AdminAccounts() {
     <div className="adm-grid adm-grid--two">
       <Panel title="지금 로그인한 관리자">
         <dl className="adm-fields">
-          <ReadOnlyRow label="닉네임">{me.nickname}</ReadOnlyRow>
-          <ReadOnlyRow label="이메일">
+          <FieldRow label="닉네임">{me.nickname}</FieldRow>
+          <FieldRow label="이메일">
             <span className="is-mono">{me.email}</span>
-          </ReadOnlyRow>
-          <ReadOnlyRow label="역할">
+          </FieldRow>
+          <FieldRow label="역할">
             <Badge tone="blue">관리자</Badge>
-          </ReadOnlyRow>
+          </FieldRow>
         </dl>
       </Panel>
       <Panel title="관리자 목록" meta="보기 전용 · 지정 · 해제는 서버 스크립트(scripts/set_user_role.py)">
         <ResourceView resource={resource} retry={retry} loadingText="관리자 목록을 불러오는 중…">
-          {(data) => (
+          {(admins) => (
             <DataTable
               caption="관리자 목록"
-              rows={data.items}
+              rows={admins.items}
               rowKey={(row) => row.user_id}
               emptyText="관리자 계정이 없습니다."
               columns={[

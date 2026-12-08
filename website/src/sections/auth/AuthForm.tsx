@@ -27,10 +27,10 @@ import { SIGNED_UP_STATE } from "@/mobile/signedUpState";
 import { QUERY, ROUTES, safeNextPath, withQuery, type RoutePath } from "@/navigation/routes";
 import type { AuthMode } from "@/pages/AuthPage";
 import { authenticate, signUp } from "@/services/account/authApi";
-import { TEST_ACCOUNT } from "@/services/account/testAccount";
 import { STORAGE_UNAVAILABLE_REASON } from "@/services/account/manageAccount";
 import { completeReset, confirmResetCode, requestResetCode } from "@/services/account/passwordApi";
 import { holdOnboarding } from "@/services/account/socialAuthApi";
+import { TEST_ACCOUNT } from "@/services/account/testAccount";
 import {
   clearResetState,
   passwordResetDoneState,
@@ -47,7 +47,7 @@ import { AUTH_FIELDS, AUTH_MODES } from "./authModes";
 import CodeBoxes, { VerifiedCode } from "./CodeBoxes";
 import SocialLogin from "./SocialLogin";
 
-// 사생활 보호 모드처럼 IndexedDB 가 막혀 저장소 호출이 던질 때 보여 준다. 문구는 저장소가 같은 상황에 쓰는 말과 같다.
+// 사생활 보호 모드처럼 브라우저 저장소가 막혀 제출 도중 던져졌을 때 보여 준다.
 const STORAGE_ERROR_MESSAGE: Record<AuthMode, string> = {
   signup: "가입 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.",
   login: STORAGE_UNAVAILABLE_REASON,
@@ -92,7 +92,7 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
 
   const consent = useConsents();
   const bot = useBotGuard();
-  // 서버 응답이나 PBKDF2 해시를 기다리는 동안 두 번 눌리지 않게 잠근다.
+  // 서버 응답을 기다리는 동안 두 번 눌리지 않게 잠근다.
   const { isSubmitting, run: runSubmit } = useSubmitLock();
   // 로그인은 실패하면 비밀번호를 비우므로 입력이 바뀌어도 안내를 남긴다.
   const [alertMessage, setAlertMessage] = useInputAlert(mode === "signup" ? [values, consent.consents] : []);
@@ -105,8 +105,8 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
       setAlertMessage("");
       try {
         const fieldErrors = await form.validateAll();
-        const consentPassed = mode !== "signup" || consent.check();
-        if (Object.keys(fieldErrors).length > 0 || !consentPassed) {
+        const hasConsentPassed = mode !== "signup" || consent.check();
+        if (Object.keys(fieldErrors).length > 0 || !hasConsentPassed) {
           if (mode === "signup") {
             setAlertMessage(describeBlockedSubmit("회원가입", fieldErrors, consent.problem));
           } else if (mode === "login") {
@@ -180,15 +180,15 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
           }
           const resetEmail = readResetState()?.email ?? "";
           clearResetState();
-          // 서버가 이 계정의 모든 세션을 끊었다 — 로그인한 채 찾기를 했어도 화면을 로그아웃으로 맞춘다
-          // (그러지 않으면 로그인 화면이 「이미 로그인」으로 홈에 튕겨 안내가 안 보였다, 11/25 검토)
+          // 서버가 이 계정의 모든 세션을 끊었다 — 로그인한 채 찾기를 했어도 화면을 로그아웃으로 맞춘다.
+          // 그러지 않으면 로그인 화면이 「이미 로그인」으로 홈에 튕겨 아래 안내가 안 보인다
           endLocalSession();
           form.clearFields(["newPassword", "passwordConfirm"]);
-          // 새 비밀번호를 저장하면 서버가 모든 기기의 로그인을 끊는다 — 로그인 화면에서 다시 들어오게 안내한다
+          // 로그인 화면에서 새 비밀번호로 다시 들어오게 안내한다
           navigate(config.next, { state: passwordResetDoneState(resetEmail) });
           return;
         }
-        // 휴대폰에서 가입을 막 마쳤으면 게임으로 바로 넘기지 않고 웹(홈)에 둔다 — 가로로 돌리고 「게임 시작」을 직접 누르게(11/7 미르)
+        // 휴대폰에서 가입을 막 마쳤으면 게임으로 바로 넘기지 않고 웹(홈)에 둔다 — 가로로 돌리고 「게임 시작」을 직접 누르게
         if (mode === "signup" && returnTo === ROUTES.play && isMobileLayout()) {
           navigate(ROUTES.home, { replace: true, state: SIGNED_UP_STATE });
           return;
@@ -231,7 +231,7 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
               variant="card"
               label="닉네임"
               placeholder="이름"
-              grow
+              shouldGrow
               autoFocus
               autoComplete="nickname"
               {...bind("nickname")}
@@ -255,7 +255,7 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
           variant="card"
           label="이메일"
           placeholder="explorer@escape.kr"
-          dimmed={mode === "resetPassword"}
+          isDimmed={mode === "resetPassword"}
           autoComplete={mode === "login" ? "username" : "email"}
           autoFocus={mode === "login" || mode === "forgotPassword" || mode === "verifyCode"}
           inputMode="email"
@@ -272,7 +272,7 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
             placeholder="비밀번호 입력"
             type="password"
             autoComplete="current-password"
-            hideRules
+            shouldHideRules
             {...bind("password")}
           />
         )}
@@ -336,7 +336,7 @@ export default function AuthForm({ mode, onShowTerms }: AuthFormProps) {
         <ConsentGroup
           variant="card"
           consents={consent.consents}
-          allAgreed={consent.allAgreed}
+          isAllAgreed={consent.isAllAgreed}
           error={consent.error}
           onChange={consent.update}
           onShowTerms={onShowTerms}
@@ -440,6 +440,48 @@ function AuthLink({ label, isBold = true, onClick }: { label: string; isBold?: b
   );
 }
 
+/**
+ * 코드 입력 칸 아래 — 메일이 안 왔을 때 다시 받기. 서버도 같은 회원에게 60초에 한 번만 보내므로 화면도 그만큼 기다리게 한다.
+ * 가입 안 된 이메일이어도 똑같이 「보냈습니다」라고 한다(서버 답이 같다).
+ */
+function ResendCode({ email }: { email: string }) {
+  // 앞 화면에서 막 보냈으면 그만큼 기다린 채로 시작한다
+  const [waitSeconds, setWaitSeconds] = useState(() => resendWaitSeconds(email || readResetState()?.email || ""));
+  const [note, setNote] = useState("");
+  const [isSending, setIsSending] = useState(false);
+
+  useEffect(() => {
+    if (waitSeconds <= 0) return;
+    const timer = window.setTimeout(() => setWaitSeconds((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [waitSeconds]);
+
+  const handleResend = async () => {
+    const targetEmail = email.trim() || readResetState()?.email || "";
+    if (!targetEmail || isSending || waitSeconds > 0) return;
+    setIsSending(true);
+    const result = await requestResetCode(targetEmail);
+    setIsSending(false);
+    if (!result.ok) {
+      setNote(result.reason);
+      return;
+    }
+    rememberResetEmail(targetEmail);
+    // 서버는 60초 · 시간당 한도에 걸리면 같은 답을 하고 메일만 안 보낸다 — 「보냈습니다」라고 단정하지 않는다
+    setNote("가입된 이메일이면 새 인증코드를 보냈습니다. 새 코드가 오면 앞서 받은 코드는 쓸 수 없습니다.");
+    setWaitSeconds(resendWaitSeconds(targetEmail));
+  };
+
+  return (
+    <div style={resendBoxStyle} role="note">
+      <span>{note || "메일이 오지 않았다면 스팸함을 확인해 주세요. 코드는 15분 동안 쓸 수 있습니다."}</span>
+      <button type="button" style={resendButtonStyle} onClick={handleResend} disabled={isSending || waitSeconds > 0}>
+        {waitSeconds > 0 ? `${waitSeconds}초 뒤 다시 받기` : isSending ? "보내는 중…" : "코드 다시 받기"}
+      </button>
+    </div>
+  );
+}
+
 const cardStyle: CSSProperties = {
   width: "593px",
   padding: "48px 24px 0",
@@ -458,7 +500,7 @@ const outerShadowStyle: CSSProperties = { filter: "drop-shadow(0px 8px 16px rgba
 
 const innerShadowStyle: CSSProperties = { overflow: "hidden", boxShadow: "0px 8px 32px 0px rgba(47,62,112,0.13)" };
 
-/** 화면 제목 — 쪽마다 h1 하나(보조 기술 · 검사용). 모양은 예전 div 그대로 */
+/** 화면 제목 — 쪽마다 h1 하나(보조 기술 · 검사용). h1 기본 여백은 없앤다 */
 const titleStyle: CSSProperties = {
   margin: 0,
   fontFamily: FONT.display,
@@ -475,48 +517,6 @@ const subtitleStyle: CSSProperties = {
   color: COLOR.textMuted,
   width: "100%",
 };
-
-/**
- * 코드 입력 칸 아래 — 메일이 안 왔을 때 다시 받기. 서버도 같은 회원에게 60초에 한 번만 보내므로 화면도 그만큼 기다리게 한다.
- * 가입 안 된 이메일이어도 똑같이 「보냈습니다」라고 한다(서버 답이 같다).
- */
-function ResendCode({ email }: { email: string }) {
-  // 앞 화면에서 막 보냈으면 그만큼 기다린 채로 시작한다
-  const [waitSec, setWaitSec] = useState(() => resendWaitSeconds(email || readResetState()?.email || ""));
-  const [note, setNote] = useState("");
-  const [isSending, setIsSending] = useState(false);
-
-  useEffect(() => {
-    if (waitSec <= 0) return;
-    const timer = window.setTimeout(() => setWaitSec((sec) => sec - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [waitSec]);
-
-  const resend = async () => {
-    const target = email.trim() || readResetState()?.email || "";
-    if (!target || isSending || waitSec > 0) return;
-    setIsSending(true);
-    const result = await requestResetCode(target);
-    setIsSending(false);
-    if (!result.ok) {
-      setNote(result.reason);
-      return;
-    }
-    rememberResetEmail(target);
-    // 서버는 60초 · 시간당 한도에 걸리면 같은 답을 하고 메일만 안 보낸다 — 단정하지 않는다(11/25 검토)
-    setNote("가입된 이메일이면 새 인증코드를 보냈습니다. 새 코드가 오면 앞서 받은 코드는 쓸 수 없습니다.");
-    setWaitSec(resendWaitSeconds(target));
-  };
-
-  return (
-    <div style={resendBoxStyle} role="note">
-      <span>{note || "메일이 오지 않았다면 스팸함을 확인해 주세요. 코드는 15분 동안 쓸 수 있습니다."}</span>
-      <button type="button" style={resendButtonStyle} onClick={resend} disabled={isSending || waitSec > 0}>
-        {waitSec > 0 ? `${waitSec}초 뒤 다시 받기` : isSending ? "보내는 중…" : "코드 다시 받기"}
-      </button>
-    </div>
-  );
-}
 
 const resendBoxStyle: CSSProperties = {
   display: "flex",

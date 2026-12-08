@@ -14,7 +14,7 @@ function describeScalar(value: unknown): string {
   return "항목 묶음";
 }
 
-export function describeSection(value: unknown): string {
+function describeSection(value: unknown): string {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return describeScalar(value);
   const entries = Object.entries(value);
   const parts = entries

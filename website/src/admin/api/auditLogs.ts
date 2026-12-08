@@ -8,7 +8,7 @@ export interface AuditActor {
 
 /**
  * GET /api/v1/admin/audit-logs(관리자 API v0.2 §3.4 + 감사 기록 확장 계약 admin_audit_log_ext.md §4) 한 줄.
- * 이메일 · IP 원문은 없다. 확장 전 기록(11/16 이전)은 아래 넷이 모두 null 이다.
+ * 이메일 · IP 원문은 없다. 확장 계약 전에 쌓인 기록은 target_type 부터 아래 넷이 모두 null 이다.
  */
 export interface AuditLogEntry {
   id: number;

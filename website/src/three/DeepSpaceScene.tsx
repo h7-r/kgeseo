@@ -55,7 +55,7 @@ function TunnelRings() {
 /** 낱장 기록의 자리. 장면 모듈을 불러올 때 한 번만 흩어 둔다. */
 const SHARD_MATRICES: readonly THREE.Matrix4[] = (() => {
   const dummy = new THREE.Object3D();
-  const list: THREE.Matrix4[] = [];
+  const matrices: THREE.Matrix4[] = [];
   for (let i = 0; i < SHARD_COUNT; i += 1) {
     const angle = Math.random() * Math.PI * 2;
     // 가운데는 카메라가 지나는 길이라 비워 둔다.
@@ -65,9 +65,9 @@ const SHARD_MATRICES: readonly THREE.Matrix4[] = (() => {
     const size = 0.5 + Math.random() * 0.9;
     dummy.scale.set(size * 0.72, size, 1);
     dummy.updateMatrix();
-    list.push(dummy.matrix.clone());
+    matrices.push(dummy.matrix.clone());
   }
-  return list;
+  return matrices;
 })();
 
 /**
@@ -111,14 +111,15 @@ function Shards() {
 
 interface WarpGridProps {
   y?: number;
-  flipped?: boolean;
+  /** 천장 쪽이면 뒤집어 아래를 보게 한다. */
+  isFlipped?: boolean;
 }
 
 /**
  * 물결처럼 휘는 격자 — 이름 "왜곡" 을 그대로 그린 것. 흘러가는 격자가 속도의 기준도 된다.
  * 물결은 정점 셰이더에서 계산해 CPU 가 매 프레임 꼭짓점을 고쳐 올려 보내지 않게 한다.
  */
-function WarpGrid({ y = -7, flipped = false }: WarpGridProps) {
+function WarpGrid({ y = -7, isFlipped = false }: WarpGridProps) {
   const waveUniform = useMemo(() => ({ value: 0 }), []);
   useFrame(({ clock }) => {
     waveUniform.value = clock.getElapsedTime() * 0.35;
@@ -137,34 +138,32 @@ function WarpGrid({ y = -7, flipped = false }: WarpGridProps) {
   );
 
   return (
-    <mesh position={[0, y, -TUNNEL_LENGTH / 2]} rotation={[flipped ? Math.PI / 2 : -Math.PI / 2, 0, 0]}>
+    <mesh position={[0, y, -TUNNEL_LENGTH / 2]} rotation={[isFlipped ? Math.PI / 2 : -Math.PI / 2, 0, 0]}>
       <planeGeometry args={[70, TUNNEL_LENGTH + 80, 40, 40]} />
       <meshBasicMaterial color={COLOR.arc} wireframe transparent opacity={0.075} onBeforeCompile={injectWave} />
     </mesh>
   );
 }
 
-/** 아주 가까운 먼지 층. 조금만 움직여도 크게 흘러 시차를 강조한다. */
 const NEAR_DUST_COUNT = 500;
 const NEAR_DUST_POSITIONS = (() => {
-  const values = new Float32Array(NEAR_DUST_COUNT * 3);
+  const positions = new Float32Array(NEAR_DUST_COUNT * 3);
   for (let i = 0; i < NEAR_DUST_COUNT; i += 1) {
     const angle = Math.random() * Math.PI * 2;
     const distance = 2 + Math.random() * 16;
-    values[i * 3] = Math.cos(angle) * distance;
-    values[i * 3 + 1] = Math.sin(angle) * distance * 0.8;
-    values[i * 3 + 2] = -Math.random() * TUNNEL_LENGTH;
+    positions[i * 3] = Math.cos(angle) * distance;
+    positions[i * 3 + 1] = Math.sin(angle) * distance * 0.8;
+    positions[i * 3 + 2] = -Math.random() * TUNNEL_LENGTH;
   }
-  return values;
+  return positions;
 })();
 
+/** 아주 가까운 먼지 층. 조금만 움직여도 크게 흘러 시차를 강조한다. */
 function NearDust() {
-  const positions = NEAR_DUST_POSITIONS;
-
   return (
     <points>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-position" args={[NEAR_DUST_POSITIONS, 3]} />
       </bufferGeometry>
       <pointsMaterial size={0.05} color={SKY} transparent opacity={0.26} sizeAttenuation depthWrite={false} />
     </points>
@@ -200,20 +199,20 @@ function VanishingPointShift() {
 }
 
 // useFrame 안에서 scrollHeight 를 읽으면 강제 레이아웃이 날 수 있어, 크기가 바뀔 때만 다시 잰다.
-const scrollExtent = { value: 0, dirty: true };
+const scrollExtent = { value: 0, isDirty: true };
 if (typeof window !== "undefined") {
   const markDirty = () => {
-    scrollExtent.dirty = true;
+    scrollExtent.isDirty = true;
   };
   window.addEventListener("resize", markDirty);
   window.addEventListener(PAGE_CHANGE_EVENT, markDirty);
   new ResizeObserver(markDirty).observe(document.documentElement);
 }
 
-function getScrollProgress(): number {
-  if (scrollExtent.dirty) {
+function readScrollProgress(): number {
+  if (scrollExtent.isDirty) {
     scrollExtent.value = document.documentElement.scrollHeight - window.innerHeight;
-    scrollExtent.dirty = false;
+    scrollExtent.isDirty = false;
   }
   const end = scrollExtent.value;
   return end <= 0 ? 0 : clamp01(window.scrollY / end);
@@ -222,7 +221,7 @@ function getScrollProgress(): number {
 const MAX_CAMERA_SPEED = 22; // 초당 단위. 스크롤 막대를 홱 끌어도 화면이 휙 날아가지 않게 자른다.
 
 /** 스크롤에 물린 카메라. 위치는 스크롤이, 바라보는 방향은 마우스가 정한다. */
-function ScrollCamera({ reducedMotion }: { reducedMotion: boolean }) {
+function ScrollCamera({ isReducedMotion }: { isReducedMotion: boolean }) {
   const { camera } = useThree();
   // 쪽을 옮기면 스크롤이 순간 0 이 된다. 관성으로 따라가면 통로를 거꾸로 날아가므로 한 번에 붙인다.
   const shouldSnapRef = useRef(false);
@@ -237,9 +236,9 @@ function ScrollCamera({ reducedMotion }: { reducedMotion: boolean }) {
   const lookGoalRef = useRef(new THREE.Vector3());
 
   useFrame(({ pointer }, delta) => {
-    if (reducedMotion) return;
+    if (isReducedMotion) return;
 
-    const targetZ = -getScrollProgress() * TUNNEL_LENGTH;
+    const targetZ = -readScrollProgress() * TUNNEL_LENGTH;
     if (shouldSnapRef.current) {
       shouldSnapRef.current = false;
       camera.position.z = targetZ;
@@ -267,15 +266,15 @@ function ShaderPrewarm({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
 
   useEffect(() => {
     gl.debug.checkShaderErrors = !import.meta.env.PROD; // 배포에선 동기 로그 조회를 뺀다.
-    let disposed = false;
+    let isDisposed = false;
     let cancelRender: (() => void) | null = null;
     const compile = () => {
       gl.compileAsync(scene, camera)
         .then(() => {
-          if (disposed) return;
+          if (isDisposed) return;
           cancelRender = runWhenIdle(
             () => {
-              if (disposed) return;
+              if (isDisposed) return;
               gl.render(scene, camera);
               invalidate();
               onReadyChange?.(true);
@@ -288,7 +287,7 @@ function ShaderPrewarm({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
     };
     const cancelCompile = runWhenIdle(compile, 1500, 300);
     return () => {
-      disposed = true;
+      isDisposed = true;
       cancelCompile();
       cancelRender?.();
     };
@@ -298,19 +297,23 @@ function ShaderPrewarm({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
 }
 
 interface DeepSpaceSceneProps {
-  visible?: boolean;
-  reducedMotion?: boolean;
+  isVisible?: boolean;
+  isReducedMotion?: boolean;
   onReadyChange?: (ready: boolean) => void;
 }
 
 /** 페이지 뒤에 깔리는 깊은 공간. 스크롤하면 카메라가 통로 안으로 날아간다. */
-export default function DeepSpaceScene({ visible = true, reducedMotion = false, onReadyChange }: DeepSpaceSceneProps) {
+export default function DeepSpaceScene({
+  isVisible = true,
+  isReducedMotion = false,
+  onReadyChange,
+}: DeepSpaceSceneProps) {
   return (
     <Canvas
       // 옅고 안개에 묻힌 장식이라 dpr 1·antialias 끔으로도 겉보기가 같고, 스크롤 중 끊기는 프레임이 크게 준다.
       dpr={1}
       camera={{ position: [0, 0, 0], fov: 62, near: 0.1, far: 260 }}
-      frameloop={visible && !reducedMotion ? "always" : "never"}
+      frameloop={isVisible && !isReducedMotion ? "always" : "never"}
       gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
       style={canvasStyle}
     >
@@ -327,11 +330,11 @@ export default function DeepSpaceScene({ visible = true, reducedMotion = false, 
       <TunnelRings />
       {/* 바닥과 천장으로 위아래를 감싸야 통로 안으로 읽힌다. */}
       <WarpGrid y={-7} />
-      <WarpGrid y={8.5} flipped />
+      <WarpGrid y={8.5} isFlipped />
       <Shards />
       <NearDust />
       <VanishingPointShift />
-      <ScrollCamera reducedMotion={reducedMotion} />
+      <ScrollCamera isReducedMotion={isReducedMotion} />
       <ShaderPrewarm onReadyChange={onReadyChange} />
     </Canvas>
   );

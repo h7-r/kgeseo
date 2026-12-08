@@ -3,12 +3,13 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import Modal from "@/components/Modal";
 import { modalPrimaryStyle, modalSecondaryStyle } from "@/components/modalButtonStyles";
 import { FONT } from "@/lib/style";
+import { MAX_LENGTH } from "@/lib/validation";
 import { withdrawAccount } from "@/services/account/withdrawal";
 import type { SessionUser } from "@/services/session";
 import { COLOR } from "@/styles/tokens";
 
 interface WithdrawModalProps {
-  open: boolean;
+  isOpen: boolean;
   /** 이메일 비밀번호로 로그인하는 계정인가. 소셜 전용(false)이면 이 화면에서는 탈퇴할 수 없다 */
   hasPassword: boolean | undefined;
   user: SessionUser | null;
@@ -32,7 +33,7 @@ const NOTICES = [
 export default function WithdrawModal(props: WithdrawModalProps) {
   return (
     <Modal
-      open={props.open}
+      isOpen={props.isOpen}
       onClose={props.onClose}
       title="회원 탈퇴"
       description="탈퇴하면 계정과 게임 기록이 지워집니다. 아래 내용을 확인해 주세요."
@@ -104,7 +105,7 @@ function WithdrawForm({ hasPassword, user, onClose, onWithdrawn }: WithdrawModal
                 setError("");
               }}
               autoComplete="current-password"
-              maxLength={128}
+              maxLength={MAX_LENGTH.password}
             />
           </label>
         </>

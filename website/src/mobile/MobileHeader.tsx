@@ -29,17 +29,17 @@ export default function MobileHeader() {
   const user = useSessionUser();
   // 새 탭은 서버 답이 올 때까지 계정 줄을 비운다 — 로그인 단추가 잠깐 보였다 이름으로 바뀌지 않게
   const isCheckingSession = useSessionChecking();
-  // 종료 뒤 — 게임 시작 · 계정 단추 대신 종료 안내로(미르 12/1)
+  // 종료 뒤에는 눌러도 막히는 게임 시작 · 계정 단추 대신 종료 안내로 잇는다
   const isServiceEnded = useServicePhase() === "ended";
   const [query, setQuery] = useState("");
 
   // 메뉴가 열린 동안 뒤 페이지가 스크롤되지 않게
   useEffect(() => {
     if (!isMenuOpen) return;
-    const previous = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previous;
+      document.body.style.overflow = previousOverflow;
     };
   }, [isMenuOpen]);
 
@@ -52,11 +52,11 @@ export default function MobileHeader() {
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {isServiceEnded ? (
             // 머리띠 칸이 좁아 짧게 — 메뉴 시트에는 「시험운영 종료 안내」로 적는다
-            <button type="button" style={startStyle} onClick={() => navigate(ROUTES.serviceEnd)}>
+            <button type="button" style={startButtonStyle} onClick={() => navigate(ROUTES.serviceEnd)}>
               종료 안내
             </button>
           ) : (
-            <button type="button" style={startStyle} onClick={() => siteNavigate(START_GAME)}>
+            <button type="button" style={startButtonStyle} onClick={() => siteNavigate(START_GAME)}>
               게임 시작
             </button>
           )}
@@ -78,8 +78,8 @@ export default function MobileHeader() {
             style={searchRowStyle}
             onSubmit={(event) => {
               event.preventDefault();
-              const text = query.trim();
-              if (text) navigate(withQuery(ROUTES.search, { [QUERY.search]: text }));
+              const trimmedQuery = query.trim();
+              if (trimmedQuery) navigate(withQuery(ROUTES.search, { [QUERY.search]: trimmedQuery }));
             }}
           >
             <input
@@ -188,7 +188,12 @@ const logoStyle: CSSProperties = {
   textAlign: "left",
 };
 
-const startStyle: CSSProperties = { ...primaryButtonStyle, minHeight: "44px", padding: "0 16px", fontSize: "14px" };
+const startButtonStyle: CSSProperties = {
+  ...primaryButtonStyle,
+  minHeight: "44px",
+  padding: "0 16px",
+  fontSize: "14px",
+};
 
 const menuButtonStyle: CSSProperties = {
   width: "44px",

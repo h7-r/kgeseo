@@ -42,7 +42,7 @@ function flatten(value: unknown): string {
   if (typeof value === "object") {
     return Object.entries(value)
       .filter(([key]) => !NON_TEXT_KEYS.has(key))
-      .map(([, v]) => flatten(v))
+      .map(([, child]) => flatten(child))
       .join(" ");
   }
   return "";
@@ -101,8 +101,8 @@ function buildIndex(): IndexEntry[] {
   }
 
   entries.push(
-    // 공지는 서버(공지 API)에 있어 정적 색인에 넣지 않는다(미르 11/16) — 고객센터 입구만 찾히게 한 줄
-    // 결과를 누르면 그 탭이 바로 열리게 ?tab= 을 싣는다(11/20 점검 — 전엔 모두 공지 탭으로 갔다)
+    // 공지는 서버(공지 API)에 있어 정적 색인에 넣지 않는다 — 고객센터 입구만 찾히게 한 줄.
+    // 결과를 누르면 그 탭이 바로 열리게 ?tab= 을 싣는다.
     entry("고객센터 · 공지사항", "고객센터", supportTab("notices"), "공지사항 점검 이벤트 업데이트 안내"),
     entry("고객센터 · 자주 묻는 질문", "고객센터", supportTab("faq"), FAQ_ITEMS),
     entry(

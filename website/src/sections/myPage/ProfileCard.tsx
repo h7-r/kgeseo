@@ -21,8 +21,8 @@ interface ProfileCardProps {
 
 /** 마이페이지 맨 위. 헤더 알약을 누르고 들어온 사람이 누구의 페이지인지 바로 알게 한다. */
 export default function ProfileCard({ user, stats, hasProgress, onStart, onSignOut }: ProfileCardProps) {
-  // 가입일 · 가입 방식은 /me 가 created_at · providers 를 주는 서버(BE-3, 11/18)에서 온다 — 옛 서버로 복원돼 모르면 「—」 대신 숨긴다
-  const joined = user.joinedAt
+  // 가입일 · 가입 방식은 /me 가 created_at · providers 를 줄 때만 안다 — 모르면 「—」 대신 숨긴다
+  const joinedDate = user.joinedAt
     ? new Date(user.joinedAt)
         .toLocaleDateString("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" })
         .replace(/\s/g, "")
@@ -57,12 +57,8 @@ export default function ProfileCard({ user, stats, hasProgress, onStart, onSignO
                 {chip}
               </span>
             ))}
-            {joined && <span style={profileChipStyle}>합류 {joined}</span>}
-            {user.isTest && (
-              <span style={{ ...profileChipStyle, color: COLOR.warning, borderColor: "rgba(251,191,36,0.4)" }}>
-                테스트 계정
-              </span>
-            )}
+            {joinedDate && <span style={profileChipStyle}>합류 {joinedDate}</span>}
+            {user.isTest && <span style={testChipStyle}>테스트 계정</span>}
           </div>
         </div>
       </div>
@@ -154,7 +150,8 @@ const profileChipStyle: CSSProperties = {
   color: "#c9d2e6",
   whiteSpace: "nowrap",
 };
-// 이름표와 숫자를 같은 세로축에 가운데로 — 오른쪽 끝 맞춤이면 자릿수마다 이름표가 비껴 보였다(해랑 11/16). 사이 행간도 넉넉히
+const testChipStyle: CSSProperties = { ...profileChipStyle, color: COLOR.warning, borderColor: "rgba(251,191,36,0.4)" };
+// 이름표와 숫자를 같은 세로축에 가운데로 — 오른쪽 끝 맞춤이면 자릿수마다 이름표가 비껴 보인다. 사이 행간도 넉넉히
 const statStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",

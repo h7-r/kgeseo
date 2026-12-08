@@ -5,7 +5,7 @@ import { openVideoModal } from "@/app/siteState";
 import { GAMEPLAY_VIDEOS, type Video } from "@/data/videos";
 import { depthRevealClass, useReveal, useScrollZoom, useTilt } from "@/hooks/motion";
 import { scrollToSection } from "@/layout/headerScroll";
-import { HEADER_HEIGHT, useStageScale } from "@/lib/layout";
+import { DESIGN_WIDTH, HEADER_HEIGHT } from "@/lib/layout";
 import { prefersReducedMotion } from "@/lib/motionPreference";
 import { FONT } from "@/lib/style";
 import { sectionAnchor } from "@/navigation/subMenus";
@@ -69,24 +69,26 @@ export default function GameplayVideos({ top = 0, featuredTop = 0, pagerTop = 0 
   const [selectedIndex, setSelectedIndex] = useState(0);
   // 사람이 직접 고르면 혼자 넘어가지 않는다. 보고 있는 걸 뺏으면 안 된다.
   const [hasInteracted, setHasInteracted] = useState(false);
-  const scale = useStageScale();
   const featuredAnchorRef = useRef<HTMLDivElement>(null);
 
   // 혼자 넘길 때는 시계 대신 큰 카드 영상이 끝나는 때에 넘긴다 — 퍼즐이 풀리는 장면을 끝까지 보여 준다.
   const advance = () => {
-    if (!hasInteracted) setSelectedIndex((n) => (n + 1) % CHALLENGES.length);
+    if (!hasInteracted) setSelectedIndex((index) => (index + 1) % CHALLENGES.length);
   };
 
-  const select = (n: number) => {
+  // 화살표로 처음 · 끝을 넘기면 반대쪽으로 돈다.
+  const select = (index: number) => {
     setHasInteracted(true);
-    setSelectedIndex(((n % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length);
+    setSelectedIndex(((index % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length);
   };
 
   // 위 카드를 고르면 아래 큰 영상이 머리띠 아래 가운데에 오게 내려간다.
-  const selectAndReveal = (n: number) => {
-    select(n);
+  const selectAndReveal = (index: number) => {
+    select(index);
     const anchor = featuredAnchorRef.current;
     if (!anchor) return;
+    // 누를 때만 쓰는 값이라 state 로 두지 않는다(창 폭이 바뀔 때마다 갤러리를 다시 그리게 된다).
+    const scale = window.innerWidth / DESIGN_WIDTH;
     const headerHeight = HEADER_HEIGHT * scale;
     const spare = window.innerHeight - headerHeight - FEATURED_HEIGHT * scale;
     const target = anchor.getBoundingClientRect().top + window.scrollY - headerHeight - Math.max(0, spare / 2);
@@ -104,13 +106,13 @@ export default function GameplayVideos({ top = 0, featuredTop = 0, pagerTop = 0 
           <span>게임 영상</span>
         </div>
         <div style={{ display: "flex", gap: "16px", width: "100%", height: "260px" }}>
-          {CHALLENGES.slice(0, GALLERY_COUNT).map((challenge, i) => (
+          {CHALLENGES.slice(0, GALLERY_COUNT).map((challenge, index) => (
             <GalleryCard
               key={challenge.title}
               {...challenge}
-              order={i}
-              isActive={selectedIndex === i}
-              onSelect={() => selectAndReveal(i)}
+              order={index}
+              isActive={selectedIndex === index}
+              onSelect={() => selectAndReveal(index)}
             />
           ))}
         </div>
@@ -140,23 +142,22 @@ export default function GameplayVideos({ top = 0, featuredTop = 0, pagerTop = 0 
         >
           ‹
         </button>
-        {CHALLENGES.map((challenge, i) => (
-          <button
-            key={challenge.title}
-            type="button"
-            className={selectedIndex === i ? "pager__page is-active" : "pager__page"}
-            style={{
-              ...(selectedIndex === i ? activePageStyle : inactivePageStyle),
-              border: "none",
-              cursor: "pointer",
-            }}
-            onClick={() => select(i)}
-            aria-label={`${i + 1}번째 챌린지 · ${challenge.title}`}
-            aria-current={selectedIndex === i}
-          >
-            {i + 1}
-          </button>
-        ))}
+        {CHALLENGES.map((challenge, index) => {
+          const isSelected = selectedIndex === index;
+          return (
+            <button
+              key={challenge.title}
+              type="button"
+              className={isSelected ? "pager__page is-active" : "pager__page"}
+              style={isSelected ? activePageStyle : inactivePageStyle}
+              onClick={() => select(index)}
+              aria-label={`${index + 1}번째 챌린지 · ${challenge.title}`}
+              aria-current={isSelected}
+            >
+              {index + 1}
+            </button>
+          );
+        })}
         <button
           type="button"
           className="carousel-arrow carousel-arrow--next"
@@ -273,7 +274,7 @@ function FeaturedVideo({ top, challenge, shouldLoop, onEnded, onOpen }: Featured
     return () => observer.disconnect();
   }, [challenge]);
 
-  const open = () => {
+  const openInModal = () => {
     const video = videoRef.current;
     if (!video) return;
     onOpen();
@@ -305,16 +306,16 @@ function FeaturedVideo({ top, challenge, shouldLoop, onEnded, onOpen }: Featured
         role="button"
         tabIndex={0}
         aria-label={`${challenge.video.title} 영상 크게 보기`}
-        onClick={open}
+        onClick={openInModal}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            open();
+            openInModal();
           }
         }}
         style={{ width: "100%", height: "100%", cursor: "pointer" }}
       >
-        <VideoCard {...challenge} large>
+        <VideoCard {...challenge} isLarge>
           <video
             ref={videoRef}
             src={challenge.video.src}
@@ -334,12 +335,12 @@ function FeaturedVideo({ top, challenge, shouldLoop, onEnded, onOpen }: Featured
 }
 
 interface VideoCardProps extends Challenge {
-  large?: boolean;
+  isLarge?: boolean;
   /** 카드 바탕에 깔리는 영상 */
   children: ReactNode;
 }
 
-function VideoCard({ title, category, description, large = false, children }: VideoCardProps) {
+function VideoCard({ title, category, description, isLarge = false, children }: VideoCardProps) {
   return (
     <div className="interactive-card" style={cardStyle}>
       {children}
@@ -354,14 +355,14 @@ function VideoCard({ title, category, description, large = false, children }: Vi
       </div>
       {/* 아래쪽 설명은 바탕색으로 녹여 내린다 */}
       <div style={captionStyle}>
-        <div style={{ fontFamily: FONT.display, fontSize: large ? "32px" : "24px", color: COLOR.textBright }}>
+        <div style={{ fontFamily: FONT.display, fontSize: isLarge ? "32px" : "24px", color: COLOR.textBright }}>
           {title}
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <span style={{ fontFamily: FONT.mono, fontSize: "16px", color: COLOR.accent, textTransform: "uppercase" }}>
             {category}
           </span>
-          {large && <span style={nowPlayingStyle}>NOW PLAYING</span>}
+          {isLarge && <span style={nowPlayingStyle}>NOW PLAYING</span>}
         </div>
         <div style={{ fontFamily: FONT.body, fontSize: "16px", lineHeight: 1.5, color: COLOR.textSubtle }}>
           {description}
@@ -495,6 +496,8 @@ const pageBaseStyle: CSSProperties = {
   justifyContent: "center",
   fontFamily: FONT.mono,
   fontSize: "16px",
+  border: "none",
+  cursor: "pointer",
   boxSizing: "border-box",
 };
 
@@ -508,6 +511,5 @@ const activePageStyle: CSSProperties = {
 const inactivePageStyle: CSSProperties = {
   ...pageBaseStyle,
   background: "rgba(9,14,31,0.8)",
-  border: `1px solid ${COLOR.border}`,
   color: COLOR.textMuted,
 };

@@ -21,7 +21,7 @@ interface HeaderProps {
   user: SessionUser | null;
   /** 서버에 로그인 여부를 묻는 중 — 계정 단추의 글자를 비워 둔다 */
   isCheckingSession?: boolean;
-  /** 시험운영 종료 뒤 — 플레이 · 계정 단추 대신 종료 안내 단추 하나(미르 12/1) */
+  /** 시험운영 종료 뒤 — 플레이 · 계정 단추 대신 종료 안내 단추 하나만 둔다 */
   isServiceEnded?: boolean;
   onServiceEnd: () => void;
   onAccountClick: () => void;
@@ -62,8 +62,8 @@ function Header({
     const measure = () => {
       const next: MenuPositions = {};
       for (const { id } of HEADER_MENU) {
-        const el = itemRefs.current[id];
-        if (el) next[id] = { left: el.offsetLeft, width: el.offsetWidth };
+        const item = itemRefs.current[id];
+        if (item) next[id] = { left: item.offsetLeft, width: item.offsetWidth };
       }
       setPositions((previous) =>
         previous &&
@@ -105,9 +105,9 @@ function Header({
             <button
               key={id}
               type="button"
-              ref={(el) => {
-                itemRefs.current[id] = el;
-                registerProximity(el, 150);
+              ref={(element) => {
+                itemRefs.current[id] = element;
+                registerProximity(element, 150);
               }}
               aria-current={isActive ? "page" : undefined}
               className="text-link u-proximity-text"
@@ -176,7 +176,7 @@ function Header({
                   <span style={{ fontWeight: 500, opacity: 0.8, fontSize: "0.88em" }}>님</span>
                 </span>
               ) : (
-                <span className="button__label" style={isCheckingSession ? { visibility: "hidden" } : undefined}>
+                <span className="button__label" style={isCheckingSession ? hiddenLabelStyle : undefined}>
                   로그인 · 회원가입
                 </span>
               )}
@@ -280,6 +280,9 @@ const signOutStyle: CSSProperties = {
   whiteSpace: "nowrap",
   cursor: "pointer",
 };
+
+// 자리는 지키고 글자만 감춘다.
+const hiddenLabelStyle: CSSProperties = { visibility: "hidden" };
 
 // 모노 글꼴엔 한글이 없어 닉네임과 「님」이 다른 글꼴로 그려지므로 본문 글꼴 하나로 맞추고 대문자 변환을 끈다.
 const userLabelStyle: CSSProperties = {

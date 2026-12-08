@@ -30,14 +30,11 @@ export default function HomePage() {
 }
 
 function DesktopHomePage() {
-  const scale = useStageScale();
-
   return (
     <>
       {/* 무대 밖이어야 sticky 가 잡힌다. */}
       <HeroPin />
-      {/* 무대를 끌어올려 히어로가 끝나는 자리에서 소개가 바로 이어지게 한다. */}
-      <div style={{ marginTop: `-${Math.round(STAGE_PULL_UP * scale)}px` }}>
+      <StagePullUp>
         <Stage height={7044} bottomGap={0}>
           {/* 칠하는 순서 = 디자인 레이어 순서(아래로 갈수록 앞).
               큰 빛과 가입 폼은 반드시 맨 뒤 — 앞으로 옮기면 렌즈가 빛 위로 떠올라 검은 덩어리가 된다. */}
@@ -70,9 +67,18 @@ function DesktopHomePage() {
           <DividerArc centerX={(INTRO_TEXT_END + SIGNUP_FORM_LEFT) / 2} top={INTRO_CENTER_Y - 420} height={840} />
           <QuickSignup />
         </Stage>
-      </div>
+      </StagePullUp>
     </>
   );
+}
+
+/**
+ * 무대를 끌어올려 히어로가 끝나는 자리에서 소개가 바로 이어지게 한다.
+ * 배율을 여기서만 읽어, 창 폭이 바뀔 때 이 칸만 다시 그려지고 안의 구간들은 건너뛴다.
+ */
+function StagePullUp({ children }: { children: ReactNode }) {
+  const scale = useStageScale();
+  return <div style={{ marginTop: `-${Math.round(STAGE_PULL_UP * scale)}px` }}>{children}</div>;
 }
 
 interface ShiftBoxProps {

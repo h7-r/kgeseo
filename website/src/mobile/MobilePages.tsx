@@ -6,22 +6,26 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { useActiveTabInView } from "@/components/useActiveTabInView";
 import { ABOUT_CONTENT, ABOUT_TABS } from "@/data/about";
 import { SUPPORT_EMAIL } from "@/data/contact";
 import { SERVICE_END_NOTICES_LINE } from "@/data/serviceEnd";
 import { MY_PAGE_CONTENT, MY_PAGE_TABS } from "@/data/myPage";
-import type { MyProgress } from "@/lib/myProgress";
-import { useMyInquiries, type MyInquiriesState } from "@/sections/myPage/useMyInquiries";
-import { useMyProgress } from "@/sections/myPage/useMyProgress";
-import { IS_INQUIRY_API_READY } from "@/sections/support/useInquiryForm";
-import { categoryLabel, formatInquiryDate, inquiryStatusLabel, parseUtc } from "@/services/inquiries";
 import { PRICING } from "@/data/pricing";
-import { useActiveTabInView } from "@/components/useActiveTabInView";
 import { FAQ_ITEMS, SUPPORT_TABS } from "@/data/support";
 import { TERMS_TABS } from "@/data/terms";
 import { GAMEPLAY_VIDEOS, VIDEOS, type Video } from "@/data/videos";
 import { useQueryTab } from "@/hooks/useQueryTab";
+import type { MyProgress } from "@/lib/myProgress";
 import { searchSite } from "@/lib/searchIndex";
+import { FONT } from "@/lib/style";
+import { QUERY, ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
+import CreditsCard from "@/sections/credits/CreditsCard";
+import { useMyInquiries, type MyInquiriesState } from "@/sections/myPage/useMyInquiries";
+import { useMyProgress } from "@/sections/myPage/useMyProgress";
+import { IS_INQUIRY_API_READY } from "@/sections/support/useInquiryForm";
+import TermsTabs from "@/sections/terms/TermsTabs";
+import { categoryLabel, formatInquiryDate, inquiryStatusLabel, parseUtc } from "@/services/inquiries";
 import {
   fetchNoticeDetail,
   fetchNotices,
@@ -29,10 +33,6 @@ import {
   noticeCategoryLabel,
   type PublicNotice,
 } from "@/services/notices";
-import { FONT } from "@/lib/style";
-import { QUERY, ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
-import CreditsCard from "@/sections/credits/CreditsCard";
-import TermsTabs from "@/sections/terms/TermsTabs";
 import { signOut, useSessionUser } from "@/services/session";
 import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
@@ -82,7 +82,7 @@ function Tabs<T extends string>({
           type="button"
           role="tab"
           aria-selected={id === active}
-          style={{ ...tabStyle, ...(id === active ? activeTabStyle : null) }}
+          style={id === active ? activeTabStyle : tabStyle}
           onClick={() => onSelect(id)}
         >
           {label}
@@ -218,6 +218,9 @@ export function MobileMediaPage() {
 
 // ── 구독 ──
 
+/** 데스크톱 카드용 혜택 글은 「• 」로 시작한다. 휴대폰은 목록 점이 따로 있어 뗀다. */
+const LEADING_BULLET = /^•\s*/;
+
 export function MobilePricingPage() {
   return (
     <Shell>
@@ -238,7 +241,7 @@ export function MobilePricingPage() {
             <p style={{ ...bodyTextStyle, marginTop: 6 }}>{plan.summary}</p>
             <ul style={plainListStyle}>
               {plan.features.map((feature) => (
-                <li key={feature}>{feature.replace(/^•\s*/, "")}</li>
+                <li key={feature}>{feature.replace(LEADING_BULLET, "")}</li>
               ))}
             </ul>
             {plan.extras.length > 0 && (
@@ -251,9 +254,9 @@ export function MobilePricingPage() {
       <p style={{ ...bodyTextStyle, marginTop: 6 }}>정식 오픈을 가정한 기준 예시입니다.</p>
       <div style={{ display: "grid", gap: 10 }}>
         {PRICING.paymentBoxes.map((box) => (
-          <details key={box.id} style={{ ...cardStyle, padding: "14px 16px" }}>
+          <details key={box.id} style={foldCardStyle}>
             <summary style={summaryStyle}>{box.title}</summary>
-            <p style={{ ...bodyTextStyle, fontSize: "14px" }}>{box.summary}</p>
+            <p style={smallTextStyle}>{box.summary}</p>
             <ul style={plainListStyle}>
               {box.lines.map((line) => (
                 <li key={line}>{line}</li>
@@ -280,8 +283,8 @@ export function MobilePricingPage() {
 type MobileNoticesState = { status: "loading" } | { status: "ready"; items: PublicNotice[] } | { status: "error" };
 
 /**
- * 서버 공지 — 옛 하드코딩 9건은 쓰지 않는다(미르 11/16). 못 불러오면 안내 + 문의 메일.
- * 제목을 누르면 본문을 받아 펼치고, 7건째부터는 「공지 더 보기」로 다음 쪽을 붙인다(11/20 점검 — 전엔 제목 6건뿐이었다).
+ * 서버 공지. 못 불러오면 코드에 박아 둔 공지로 대신하지 않고 안내와 문의 메일만 보인다.
+ * 제목을 누르면 본문을 받아 펼치고, 한 쪽을 넘으면 「공지 더 보기」로 다음 쪽을 붙인다.
  */
 function MobileNotices() {
   const [state, setState] = useState<MobileNoticesState>({ status: "loading" });
@@ -319,15 +322,15 @@ function MobileNotices() {
       setIsLoadingMore(false);
     }
   };
-  const note = (text: string) => (
-    <p style={{ fontFamily: FONT.body, fontSize: "14px", lineHeight: 1.6, color: COLOR.textMuted, margin: "16px 0 0" }}>
-      {text}
-    </p>
-  );
-  if (state.status === "loading") return note("공지를 불러오는 중입니다…");
-  if (state.status === "error")
-    return note(`공지를 불러오지 못했어요. 잠시 후 다시 시도하거나 ${SUPPORT_EMAIL} 로 알려 주세요.`);
-  if (state.items.length === 0) return note("아직 등록된 공지가 없습니다.");
+  if (state.status === "loading") return <p style={noticeNoteStyle}>공지를 불러오는 중입니다…</p>;
+  if (state.status === "error") {
+    return (
+      <p style={noticeNoteStyle}>
+        {`공지를 불러오지 못했어요. 잠시 후 다시 시도하거나 ${SUPPORT_EMAIL} 로 알려 주세요.`}
+      </p>
+    );
+  }
+  if (state.items.length === 0) return <p style={noticeNoteStyle}>아직 등록된 공지가 없습니다.</p>;
   return (
     <>
       <ul style={{ ...plainListStyle, paddingLeft: 0, listStyle: "none", gap: 10 }}>
@@ -378,9 +381,7 @@ function MobileNoticeItem({ notice }: { notice: PublicNotice }) {
           >
             {notice.title}
           </div>
-          <div style={{ fontFamily: FONT.mono, fontSize: "12px", color: COLOR.textDim, marginTop: 4 }}>
-            {formatNoticeDate(notice.published_at)}
-          </div>
+          <div style={metaLineStyle}>{formatNoticeDate(notice.published_at)}</div>
         </summary>
         <p style={{ ...bodyTextStyle, fontSize: "14px", whiteSpace: "pre-line", margin: 0, padding: "0 14px 14px" }}>
           {body ?? (isFailed ? "본문을 불러오지 못했습니다. 접었다 다시 펼치면 다시 받습니다." : "불러오는 중…")}
@@ -416,14 +417,14 @@ export function MobileSupportPage() {
       <Tabs items={SUPPORT_TABS} active={tab} onSelect={setTab} />
       {tab === "notices" && (isEnded ? <MobileNoticesClosed /> : <MobileNotices />)}
       {tab === "faq" && (
-        <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+        <div style={foldListStyle}>
           {FAQ_ITEMS.map((item) => (
-            <details key={item.question} style={{ ...cardStyle, padding: "14px 16px" }}>
+            <details key={item.question} style={foldCardStyle}>
               <summary style={summaryStyle}>
                 <span style={{ ...badgeStyle, marginRight: 8 }}>{item.category}</span>
                 {item.question}
               </summary>
-              <p style={{ ...bodyTextStyle, fontSize: "14px" }}>{item.answer ?? "답변을 준비하고 있습니다."}</p>
+              <p style={smallTextStyle}>{item.answer ?? "답변을 준비하고 있습니다."}</p>
             </details>
           ))}
         </div>
@@ -449,7 +450,6 @@ export function MobileMyPage() {
   const [tab, setTab] = useQueryTab(MY_PAGE_TABS, "history");
   const user = useSessionUser();
   const navigate = useSiteNavigate();
-  const content = MY_PAGE_CONTENT;
   // 내 진행 · 업적 · 아이템은 서버의 내 저장본에서(데스크톱과 같은 값)
   const { state: progressState } = useMyProgress(user?.id);
   // 저장이 있을 때만 「이어 하기」 — 데스크톱 ProfileCard 와 같은 기준
@@ -478,7 +478,7 @@ export function MobileMyPage() {
       {(tab === "history" || tab === "achievements" || tab === "items") && (
         <div style={{ marginTop: 16 }}>
           {progressState.status !== "ready" ? (
-            <p style={{ ...bodyTextStyle, fontSize: "14px", color: COLOR.textMuted }}>
+            <p style={mutedNoteStyle}>
               {progressState.status === "loading"
                 ? "내 기록을 불러오는 중입니다…"
                 : progressState.status === "signedOut"
@@ -492,32 +492,35 @@ export function MobileMyPage() {
       )}
       {tab === "inquiries" && <MobileInquiries inquiries={inquiries} />}
       {tab === "account" && <MobileAccountSettings />}
-      {tab === "subscription" && <Rows rows={content.subscription.plan} />}
+      {tab === "subscription" && <Rows rows={MY_PAGE_CONTENT.subscription.plan} />}
     </Shell>
   );
 }
 
 /** 모바일 내 문의 — 데스크톱 InquiriesTab 과 같은 서버 값 · 같은 안내 문구를 줄로 */
 function MobileInquiries({ inquiries }: { inquiries: MyInquiriesState }) {
-  const noteStyle = { ...bodyTextStyle, fontSize: "14px", color: COLOR.textMuted, marginTop: 16 };
-  if (inquiries === "loading") return <p style={noteStyle}>내 문의를 불러오는 중입니다…</p>;
+  if (inquiries === "loading") return <p style={inquiryNoteStyle}>내 문의를 불러오는 중입니다…</p>;
   if (inquiries === null) {
     return (
-      <p style={noteStyle}>내 문의를 불러오지 못했습니다. 새로고침해 주세요. 급하면 {SUPPORT_EMAIL} 로 보내 주세요.</p>
+      <p style={inquiryNoteStyle}>
+        내 문의를 불러오지 못했습니다. 새로고침해 주세요. 급하면 {SUPPORT_EMAIL} 로 보내 주세요.
+      </p>
     );
   }
   if (inquiries.length === 0) {
-    return <p style={noteStyle}>아직 접수한 문의가 없습니다. 로그인한 채 접수하면 답변을 여기에서 볼 수 있습니다.</p>;
+    return (
+      <p style={inquiryNoteStyle}>아직 접수한 문의가 없습니다. 로그인한 채 접수하면 답변을 여기에서 볼 수 있습니다.</p>
+    );
   }
   // 접수 번호가 앞에 있어 같은 날 같은 유형이 여럿이어도 줄이 겹치지 않는다. 누르면 내가 쓴 내용과 답변이 펼쳐진다
   return (
-    <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+    <div style={foldListStyle}>
       {inquiries.map((inquiry) => (
-        <details key={inquiry.id} style={{ ...cardStyle, padding: "14px 16px" }}>
+        <details key={inquiry.id} style={foldCardStyle}>
           <summary style={summaryStyle}>
             <span style={{ ...badgeStyle, marginRight: 8 }}>{inquiryStatusLabel(inquiry.status)}</span>
             {inquiry.title}
-            <div style={{ fontFamily: FONT.mono, fontSize: "12px", color: COLOR.textDim, marginTop: 4 }}>
+            <div style={metaLineStyle}>
               {inquiry.number} · {categoryLabel(inquiry.category)} · {formatInquiryDate(parseUtc(inquiry.created_at))}
             </div>
           </summary>
@@ -540,14 +543,6 @@ function MobileInquiries({ inquiries }: { inquiries: MyInquiriesState }) {
   );
 }
 
-const replyStyle: CSSProperties = {
-  marginTop: 12,
-  padding: "12px 14px",
-  borderRadius: 12,
-  background: "rgba(8,22,61,0.55)",
-  border: `1px solid ${COLOR.border}`,
-};
-
 /** 모바일 내 진행 · 업적 · 아이템 — 데스크톱 탭과 같은 요약을 줄로 */
 function MobileProgressRows({ tab, progress }: { tab: string; progress: MyProgress }) {
   if (tab === "achievements") {
@@ -560,11 +555,7 @@ function MobileProgressRows({ tab, progress }: { tab: string; progress: MyProgre
       ...progress.caseItems.map((item) => ["사건 소지품", `${item.name} × ${item.count}`] as const),
       ...progress.ownedItems.map((item) => ["계정 아이템", `${item.name} × ${item.quantity}`] as const),
     ];
-    return rows.length ? (
-      <Rows rows={rows} />
-    ) : (
-      <p style={{ ...bodyTextStyle, fontSize: "14px", color: COLOR.textMuted }}>아직 가진 물건이 없습니다.</p>
-    );
+    return rows.length ? <Rows rows={rows} /> : <p style={mutedNoteStyle}>아직 가진 물건이 없습니다.</p>;
   }
   const naju = progress.naju;
   return (
@@ -608,9 +599,9 @@ export function MobileSearchPage() {
     setDraft(query);
   }
   const results = useMemo(() => searchSite(query), [query]);
-  const run = (next: string) => {
-    const trimmed = next.trim();
-    if (trimmed) setParams({ [QUERY.search]: trimmed });
+  const submitQuery = (text: string) => {
+    const trimmedQuery = text.trim();
+    if (trimmedQuery) setParams({ [QUERY.search]: trimmedQuery });
   };
   return (
     <Shell>
@@ -619,7 +610,7 @@ export function MobileSearchPage() {
         style={{ display: "flex", gap: 8, marginTop: 16 }}
         onSubmit={(event) => {
           event.preventDefault();
-          run(draft);
+          submitQuery(draft);
         }}
       >
         <input
@@ -636,7 +627,7 @@ export function MobileSearchPage() {
         </button>
       </form>
       {query && (
-        <p style={{ ...bodyTextStyle, fontSize: "14px" }}>
+        <p style={smallTextStyle}>
           「{query}」 검색 결과 {results.length}건
         </p>
       )}
@@ -683,7 +674,7 @@ export function MobileSearchPage() {
               style={{ ...secondaryButtonStyle, minHeight: 44 }}
               onClick={() => {
                 setDraft(word);
-                run(word);
+                submitQuery(word);
               }}
             >
               {word}
@@ -718,7 +709,12 @@ const tabStyle: CSSProperties = {
   whiteSpace: "nowrap",
   cursor: "pointer",
 };
-const activeTabStyle: CSSProperties = { background: COLOR.navy, color: COLOR.white, borderColor: COLOR.navy };
+const activeTabStyle: CSSProperties = {
+  ...tabStyle,
+  background: COLOR.navy,
+  color: COLOR.white,
+  borderColor: COLOR.navy,
+};
 const subheadingStyle: CSSProperties = {
   margin: "28px 0 0",
   fontFamily: FONT.body,
@@ -755,6 +751,26 @@ const badgeStyle: CSSProperties = {
   fontFamily: FONT.mono,
   fontSize: "12px",
   color: COLOR.textMuted,
+};
+const foldCardStyle: CSSProperties = { ...cardStyle, padding: "14px 16px" };
+const foldListStyle: CSSProperties = { display: "grid", gap: 10, marginTop: 16 };
+const smallTextStyle: CSSProperties = { ...bodyTextStyle, fontSize: "14px" };
+const mutedNoteStyle: CSSProperties = { ...smallTextStyle, color: COLOR.textMuted };
+const inquiryNoteStyle: CSSProperties = { ...mutedNoteStyle, marginTop: 16 };
+const noticeNoteStyle: CSSProperties = {
+  fontFamily: FONT.body,
+  fontSize: "14px",
+  lineHeight: 1.6,
+  color: COLOR.textMuted,
+  margin: "16px 0 0",
+};
+const metaLineStyle: CSSProperties = { fontFamily: FONT.mono, fontSize: "12px", color: COLOR.textDim, marginTop: 4 };
+const replyStyle: CSSProperties = {
+  marginTop: 12,
+  padding: "12px 14px",
+  borderRadius: 12,
+  background: "rgba(8,22,61,0.55)",
+  border: `1px solid ${COLOR.border}`,
 };
 const inputStyle: CSSProperties = {
   flex: 1,

@@ -31,7 +31,7 @@ export interface Syllable {
   jong: number;
 }
 
-export function isHangulSyllable(char: string): boolean {
+function isHangulSyllable(char: string): boolean {
   const code = char.charCodeAt(0);
   return code >= SYLLABLE_FIRST && code <= SYLLABLE_LAST;
 }
@@ -64,7 +64,7 @@ const JONG_SPLIT: Readonly<Record<string, readonly [string, string]>> = {
   ㅀ: ["ㄹ", "ㅎ"],
   ㅄ: ["ㅂ", "ㅅ"],
 };
-const JONG_JOIN = new Map(Object.entries(JONG_SPLIT).map(([joined, [a, b]]) => [a + b, joined]));
+const JONG_JOIN = new Map(Object.entries(JONG_SPLIT).map(([joined, [first, second]]) => [first + second, joined]));
 
 const VOWEL_JOIN = new Map([
   ["ㅗㅏ", "ㅘ"],

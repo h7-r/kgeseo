@@ -13,6 +13,7 @@ import {
  */
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const GOOGLE_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
+const SCRIPT_LOAD_ERROR_MESSAGE = "Google 스크립트를 불러오지 못했습니다.";
 
 interface GoogleIdentity {
   initialize: (config: { client_id: string; callback: (response: { credential?: string }) => void }) => void;
@@ -42,7 +43,7 @@ function loadScript(): Promise<void> {
   if (scriptPromise) return scriptPromise;
 
   scriptPromise = new Promise((resolve, reject) => {
-    const loadError = () => new Error("Google 스크립트를 불러오지 못했습니다.");
+    const loadError = () => new Error(SCRIPT_LOAD_ERROR_MESSAGE);
     const existing = document.querySelector(`script[src="${GOOGLE_SCRIPT_SRC}"]`);
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
@@ -99,7 +100,7 @@ export async function mountGoogleButton(parent: HTMLElement, handlers: GoogleBut
   const clientId = requireClientId();
   await loadScript();
   const identity = window.google?.accounts?.id;
-  if (!identity) throw new Error("Google 스크립트를 불러오지 못했습니다.");
+  if (!identity) throw new Error(SCRIPT_LOAD_ERROR_MESSAGE);
   if (!isInitialized) {
     identity.initialize({
       client_id: clientId,

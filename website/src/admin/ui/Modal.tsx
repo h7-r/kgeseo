@@ -7,31 +7,31 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   /** 넓은 표를 담을 때 */
-  wide?: boolean;
+  isWide?: boolean;
 }
 
 /**
  * 가운데 뜨는 창. 숫자 카드를 눌러 「누가 · 몇 명」을 펼쳐 보일 때 쓴다.
  * ESC · 바깥 클릭 · 닫기 단추로 닫히고, 열리는 동안 초점은 창 안에 둔다(WAI-ARIA dialog).
  */
-export default function Modal({ title, meta, onClose, children, wide }: ModalProps) {
+export default function Modal({ title, meta, onClose, children, isWide }: ModalProps) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const opener = useRef<Element | null>(null);
+  const openerRef = useRef<Element | null>(null);
 
   useEffect(() => {
-    opener.current = document.activeElement;
+    openerRef.current = document.activeElement;
     closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", handleKeyDown);
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = overflow;
-      if (opener.current instanceof HTMLElement) opener.current.focus();
+      if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
     };
   }, [onClose]);
 
@@ -41,7 +41,7 @@ export default function Modal({ title, meta, onClose, children, wide }: ModalPro
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={wide ? "adm-modal adm-modal--wide" : "adm-modal"}
+        className={isWide ? "adm-modal adm-modal--wide" : "adm-modal"}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="adm-modal__head">

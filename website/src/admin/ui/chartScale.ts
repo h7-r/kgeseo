@@ -1,5 +1,11 @@
 import { useEffect, useState, type RefObject } from "react";
 
+/** 그래프의 값 하나 — 가로축 이름과 값. */
+export interface Point {
+  label: string;
+  value: number;
+}
+
 /** 눈금이 1 · 2 · 2.5 · 5 × 10ⁿ 으로 떨어지게 위쪽 끝을 올린다. */
 export function niceScale(max: number, tickCount = 4): { top: number; ticks: number[] } {
   if (max <= 0) return { top: tickCount, ticks: Array.from({ length: tickCount + 1 }, (_, i) => i) };

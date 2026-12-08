@@ -29,7 +29,7 @@ export default function HeaderSearch({ size = 22, onSubmit }: HeaderSearchProps)
   useEffect(() => {
     if (!isOpen) return;
     const handleMouseDown = (event: MouseEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
+      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
       if (inputRef.current?.value.trim()) return;
       setIsOpen(false);
     };

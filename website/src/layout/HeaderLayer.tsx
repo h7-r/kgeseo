@@ -11,7 +11,6 @@ import {
   withQuery,
   type RoutePath,
 } from "@/navigation/routes";
-import { measureSectionPositions } from "@/navigation/sectionGeometry";
 import { SUB_NAV_HEIGHT, getSubMenu, itemLabel } from "@/navigation/subMenus";
 import { signOut, useSessionChecking, useSessionUser } from "@/services/session";
 import { useServicePhase } from "@/services/siteStatus";
@@ -19,12 +18,11 @@ import { useServicePhase } from "@/services/siteStatus";
 import Header, { type HeaderMenuId } from "./Header";
 import {
   cancelSectionScroll,
-  scrollToSection,
+  jumpToSection,
   useCurrentSection,
   useHeaderScrollState,
   useSectionSettle,
 } from "./headerScroll";
-import { revealAllSections } from "./revealAll";
 import SubNav from "./SubNav";
 
 /*
@@ -85,17 +83,12 @@ export default function HeaderLayer() {
       setSubMenuPath(target);
       navigate(target);
     },
-    [navigate, setSubMenuPath],
+    [navigate],
   );
 
   const handleSubSelect = useCallback(
     (id: string) => {
-      if (!getSubMenu(path)) return;
-      // 스크롤로 잡힐 때와 같은 자리(머리띠 아래 한가운데)로 간다.
-      const measureTarget = () =>
-        measureSectionPositions(path, scale, headerHeight).find((section) => section.id === id)?.snapTop;
-      revealAllSections(measureTarget());
-      scrollToSection(measureTarget);
+      if (getSubMenu(path)) jumpToSection(path, scale, headerHeight, id);
     },
     [path, scale, headerHeight],
   );

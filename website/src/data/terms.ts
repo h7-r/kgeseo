@@ -3,17 +3,11 @@
  * 실제 서비스 개시 전에는 법무 검토를 받아야 한다 — 상호·주소·대표자·사업자번호는 아직 빈 값이다.
  */
 import { SUPPORT_EMAIL } from "./contact";
+import type { TermsTabId } from "./termsTabs";
 import { TERMS_VERSION } from "./termsVersion";
 
-export const TERMS_TABS = [
-  { id: "terms", label: "이용약관" },
-  { id: "privacy", label: "개인정보처리방침" },
-  { id: "disclaimer", label: "면책조항" },
-  { id: "copyright", label: "저작권 및 라이선스" },
-  { id: "legal", label: "법적 고지" },
-] as const;
-
-export type TermsTabId = (typeof TERMS_TABS)[number]["id"];
+// 탭 이름은 termsTabs 에 있다. 이 파일을 받는 쪽이 한곳에서 다 쓰도록 다시 내보낸다.
+export { TERMS_TABS, type TermsTabId } from "./termsTabs";
 
 /**
  * 탭마다 브라우저에서 잰 글 높이. 푸터를 가장 긴 탭에 맞춰 못 박으므로
@@ -31,22 +25,22 @@ export const TERMS_HEIGHTS: Record<TermsTabId, number> = {
 type TermsSection =
   { kind: "title"; text: string } | { kind: "article"; text: string } | { kind: "body"; lines: readonly string[] };
 
-/** 게시일 · 시행일(미르 11/11) — 네 탭의 시행일 · 부칙 · 시험운영 조항이 모두 이 값을 쓴다 */
+/** 게시일 · 시행일 — 네 탭의 시행일 · 부칙 · 시험운영 조항이 모두 이 값을 쓴다 */
 const EFFECTIVE_DATE = "2026년 11월 12일";
 /**
  * 개인정보 처리방침의 시행일 — 방침만 고쳤을 때는 이 값만 올린다(제11조: 바꾸면 시행 7일 전부터 공지).
  * 고칠 때마다 제11조 변경 이력에 한 줄을 더하고, 앞 판의 날짜는 아래처럼 따로 둔다.
- * 12/4(미르 11/26): 비밀번호 찾기 메일을 AWS(SES)로 보내 위탁 항목에 「이메일 발송」을 더했다.
+ * 이 판은 비밀번호 찾기 메일을 AWS(SES)로 보내면서 위탁 항목에 「이메일 발송」을 더했다.
  */
 const PRIVACY_EFFECTIVE_DATE = "2026년 12월 4일";
 /**
- * 앞 판(2026-11-demo-v2, 미르 11/23): 고객 문의 기록 보유기간 30일 → 1년 또는 서비스 종료일(12/31) 중 먼저. 서버에 30일 뒤 지우는 기능이 없었다.
- * 문의에 남는 접속 IP 는 수집일부터 1년(미르 11/13)이라 기준일은 서로 다르다.
+ * 앞 판(2026-11-demo-v2)의 시행일: 고객 문의 기록 보유기간을 30일에서 「1년 또는 서비스 종료일 중 먼저」로 바꿨다(서버에 30일 뒤 지우는 기능이 없다).
+ * 문의에 남는 접속 IP 는 수집일부터 1년이라 기준일은 서로 다르다.
  */
 const PRIVACY_INQUIRY_RETENTION_DATE = "2026년 12월 1일";
 
 /**
- * 시험운영 값(운영 주체 · 책임자 · 날짜 · 위탁 · 국외 이전 · 쿠키는 미르 11/11 확정). 보유기간은 임시로 정한 값이다.
+ * 시험운영 값(운영 주체 · 책임자 · 날짜 · 위탁 · 국외 이전 · 쿠키는 확정). 보유기간은 임시로 정한 값이다.
  * 바꿀 일이 있으면 여기만 고치면 네 탭에 함께 반영된다.
  */
 const DEMO = {

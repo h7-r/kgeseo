@@ -10,12 +10,29 @@ import { INTRO_CENTER_Y, INTRO_LEFT, INTRO_WIDTH } from "./homeLayout";
 
 const DIVIDER = "1px solid rgba(26,48,95,0.25)";
 
+const statCellBaseStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "10px",
+  alignItems: "center",
+  textAlign: "center",
+  boxSizing: "content-box",
+};
+
 // 디자인은 숫자를 덩이 밖에 따로 띄우고 덩이 안엔 칸막이만 둔다.
 // 좌표대로 두면 행간을 넓힐 때 숫자가 단추 위로 올라타서, 칸막이 줄 안에 숫자를 넣는다.
 const STATS = [
-  { value: "1", label: "공개 맵 · 나주", cellStyle: { width: "129px", paddingRight: "48px", borderRight: DIVIDER } },
-  { value: "4", label: "출시 예정 지역", cellStyle: { width: "129px", padding: "0 48px", borderRight: DIVIDER } },
-  { value: "∞", label: "숨겨진 보상", cellStyle: { width: "117px", paddingLeft: "48px" } },
+  {
+    value: "1",
+    label: "공개 맵 · 나주",
+    cellStyle: { ...statCellBaseStyle, width: "129px", paddingRight: "48px", borderRight: DIVIDER },
+  },
+  {
+    value: "4",
+    label: "출시 예정 지역",
+    cellStyle: { ...statCellBaseStyle, width: "129px", padding: "0 48px", borderRight: DIVIDER },
+  },
+  { value: "∞", label: "숨겨진 보상", cellStyle: { ...statCellBaseStyle, width: "117px", paddingLeft: "48px" } },
 ] satisfies { value: string; label: string; cellStyle: CSSProperties }[];
 
 /** 두 번째 화면 왼쪽 — 큰 제목, 설명, 단추, 숫자 지표. */
@@ -23,13 +40,9 @@ export default function Intro() {
   const navigate = useSiteNavigate();
 
   return (
-    <div
-      style={{ ...placeCentered(INTRO_LEFT, INTRO_CENTER_Y, INTRO_WIDTH), ...columnStyle }}
-      {...SCRIM_ATTR}
-      {...sectionAnchor("intro")}
-    >
+    <div style={columnStyle} {...SCRIM_ATTR} {...sectionAnchor("intro")}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "18px" }}>
-        <div style={{ ...bigTitleStyle, width: "595px", color: COLOR.textBright }}>ESCAPE</div>
+        <div style={escapeTitleStyle}>ESCAPE</div>
         <div className="u-shine-text" style={legendTitleStyle}>
           THE LEGEND
         </div>
@@ -49,20 +62,10 @@ export default function Intro() {
       </div>
 
       <div style={{ display: "flex", gap: "40px", alignItems: "center" }}>
-        <button
-          type="button"
-          className="button"
-          style={{ ...filledButtonStyle, cursor: "pointer" }}
-          onClick={() => navigate(ROUTES.about)}
-        >
+        <button type="button" className="button" style={filledButtonStyle} onClick={() => navigate(ROUTES.about)}>
           <span className="button__label">게임 소개</span>
         </button>
-        <button
-          type="button"
-          className="button"
-          style={{ ...ghostButtonStyle, cursor: "pointer" }}
-          onClick={() => navigate(ROUTES.media)}
-        >
+        <button type="button" className="button" style={ghostButtonStyle} onClick={() => navigate(ROUTES.media)}>
           <span className="button__label">지역 탐험하기</span>
         </button>
       </div>
@@ -70,18 +73,7 @@ export default function Intro() {
       {/* 빠진 배지(45)와 간격(18)만큼 띄워, 위 덩이만 올라가고 숫자 지표는 제자리에 남는다. */}
       <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", width: "100%", marginTop: "63px" }}>
         {STATS.map(({ value, label, cellStyle }) => (
-          <div
-            key={label}
-            style={{
-              ...cellStyle,
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-              alignItems: "center",
-              textAlign: "center",
-              boxSizing: "content-box",
-            }}
-          >
+          <div key={label} style={cellStyle}>
             <div style={statValueStyle}>{value}</div>
             <div style={statLabelStyle}>{label}</div>
           </div>
@@ -91,9 +83,15 @@ export default function Intro() {
   );
 }
 
-const columnStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "18px", alignItems: "flex-start" };
+const columnStyle: CSSProperties = {
+  ...placeCentered(INTRO_LEFT, INTRO_CENTER_Y, INTRO_WIDTH),
+  display: "flex",
+  flexDirection: "column",
+  gap: "18px",
+  alignItems: "flex-start",
+};
 
-// 줄 높이(152)가 글자(180)보다 작아 그라디언트가 잘린다. 칸만 위아래로 넓혔다가 되돌린다.
+// 줄 높이(144)가 글자(170)보다 작아 그라디언트가 잘린다. 칸만 위아래로 넓혔다가 되돌린다.
 const bigTitleStyle: CSSProperties = {
   fontFamily: FONT.display,
   fontSize: "170px",
@@ -101,6 +99,8 @@ const bigTitleStyle: CSSProperties = {
   padding: "0.15em 0",
   margin: "-0.15em 0",
 };
+
+const escapeTitleStyle: CSSProperties = { ...bigTitleStyle, width: "595px", color: COLOR.textBright };
 
 const legendTitleStyle: CSSProperties = {
   ...bigTitleStyle,
@@ -130,6 +130,7 @@ const buttonBaseStyle: CSSProperties = {
   textTransform: "uppercase",
   whiteSpace: "nowrap",
   boxSizing: "border-box",
+  cursor: "pointer",
 };
 
 const filledButtonStyle: CSSProperties = {

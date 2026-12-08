@@ -9,9 +9,9 @@ import { useIsMobileLayout } from "@/mobile/layoutMode";
 import InAppNotice from "@/mobile/InAppNotice";
 import MobilePage from "@/mobile/MobilePage";
 import { sectionStyle } from "@/mobile/mobileStyles";
-import AuthIntro from "@/sections/auth/AuthIntro";
 import TermsTabs from "@/sections/terms/TermsTabs";
 
+import AuthIntro from "./AuthIntro";
 import { TERMS_ANCHOR_ID, type TermsAnchor } from "./useTermsAnchor";
 
 // 카드(593)와 소개 글(560) 폭은 디자인 그대로 두고 양쪽 여백만 같게 맞춘다.
@@ -62,7 +62,7 @@ export default function AuthStage({ terms, children }: AuthStageProps) {
     return (
       <MobilePage>
         <div style={{ ...sectionStyle, paddingTop: 20 }}>
-          {/* 간편 로그인이 앱 안 브라우저에서 막힐 수 있어 로그인 전에도 안내한다(코덱스 구현 06회차) */}
+          {/* 간편 로그인이 앱 안 브라우저에서 막힐 수 있어 로그인 전에도 안내한다 */}
           <div style={{ marginBottom: 12 }}>
             <InAppNotice />
           </div>

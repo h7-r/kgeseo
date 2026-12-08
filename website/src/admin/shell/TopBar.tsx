@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 
+import { SERVICE_NAME } from "@/navigation/routes";
+
 import { useAdminMe } from "../auth/adminSession";
 import LogoutButton from "../auth/LogoutButton";
 import { ADMIN_PATHS } from "../paths";
-import { isPreviewActive } from "../preview/usePreview";
+import { isPreviewActive } from "../preview/previewMode";
 
 interface TopBarProps {
   isMenuOpen: boolean;
@@ -27,7 +29,7 @@ export default function TopBar({ isMenuOpen, onToggleMenu }: TopBarProps) {
         <span className="adm-brand__mark" aria-hidden="true">
           E
         </span>
-        <span className="adm-brand__name">ESCAPE THE LEGEND</span>
+        <span className="adm-brand__name">{SERVICE_NAME}</span>
         <span className="adm-brand__tag">관리자</span>
       </Link>
       <div className="adm-topbar__end">

@@ -10,10 +10,10 @@ import { clamp01 } from "@/lib/math";
 import { FONT, type CSSVars } from "@/lib/style";
 
 import PlayerIcon, { type IconName } from "./PlayerIcon";
+import { SEEK_STEP_SECONDS } from "./useVideoPlayback";
 
-const monoStyle: CSSProperties = { fontFamily: FONT.mono };
-const durationStyle: CSSProperties = { opacity: 0.55 };
-const spacerStyle: CSSProperties = { flex: 1 };
+const SEEK_BACK_LABEL = `${SEEK_STEP_SECONDS}초 뒤로 (←)`;
+const SEEK_FORWARD_LABEL = `${SEEK_STEP_SECONDS}초 앞으로 (→)`;
 
 interface ControlBarProps {
   isPlaying: boolean;
@@ -55,18 +55,18 @@ export default function ControlBar({
       <button
         type="button"
         className="player__button"
-        onClick={() => onSeekBy(-5)}
-        aria-label="5초 뒤로 (←)"
-        title="5초 뒤로 (←)"
+        onClick={() => onSeekBy(-SEEK_STEP_SECONDS)}
+        aria-label={SEEK_BACK_LABEL}
+        title={SEEK_BACK_LABEL}
       >
         <PlayerIcon name="back" />
       </button>
       <button
         type="button"
         className="player__button"
-        onClick={() => onSeekBy(5)}
-        aria-label="5초 앞으로 (→)"
-        title="5초 앞으로 (→)"
+        onClick={() => onSeekBy(SEEK_STEP_SECONDS)}
+        aria-label={SEEK_FORWARD_LABEL}
+        title={SEEK_FORWARD_LABEL}
       >
         <PlayerIcon name="forward" />
       </button>
@@ -191,7 +191,7 @@ export function ProgressBar({
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();
-      seekBy(event.key === "ArrowRight" ? 5 : -5);
+      seekBy(event.key === "ArrowRight" ? SEEK_STEP_SECONDS : -SEEK_STEP_SECONDS);
     }
   };
 
@@ -227,8 +227,12 @@ export function ProgressBar({
 
 /** 초 → "0:07" */
 function formatTime(seconds: number): string {
-  const safe = !Number.isFinite(seconds) || seconds < 0 ? 0 : seconds;
-  const minutes = Math.floor(safe / 60);
-  const rest = Math.floor(safe % 60);
-  return `${minutes}:${String(rest).padStart(2, "0")}`;
+  const safeSeconds = !Number.isFinite(seconds) || seconds < 0 ? 0 : seconds;
+  const minutes = Math.floor(safeSeconds / 60);
+  const restSeconds = Math.floor(safeSeconds % 60);
+  return `${minutes}:${String(restSeconds).padStart(2, "0")}`;
 }
+
+const monoStyle: CSSProperties = { fontFamily: FONT.mono };
+const durationStyle: CSSProperties = { opacity: 0.55 };
+const spacerStyle: CSSProperties = { flex: 1 };

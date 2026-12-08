@@ -1,12 +1,13 @@
+import { apiUrl } from "@/config/env";
 import type { SessionUser } from "@/services/session";
 
 import { errorCode, toSessionUserFromBackend } from "./authApi";
 import type { ConsentKind } from "./db";
-import { apiUrl } from "@/config/env";
 
 export type SocialProvider = "google" | "naver";
 
-const PROVIDER_LABEL: Record<SocialProvider, string> = { google: "Google", naver: "네이버" };
+/** 화면 문구에 넣는 소셜 서비스 이름 */
+export const SOCIAL_PROVIDER_LABEL: Record<SocialProvider, string> = { google: "Google", naver: "네이버" };
 
 /** 백엔드 단계에서 난 오류. status 가 null 이면 서버에 닿지도 못했다. code 는 detail.code 가 있을 때만. */
 export class BackendAuthError extends Error {
@@ -129,15 +130,15 @@ export function clearOnboarding() {
   pendingOnboarding = null;
 }
 
-export const ACCOUNT_LINK_MESSAGE = "이미 다른 방법으로 가입된 이메일입니다. 처음 가입한 방법으로 로그인해 주세요.";
-export const CONNECTION_ERROR_MESSAGE = "로그인 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
+const ACCOUNT_LINK_MESSAGE = "이미 다른 방법으로 가입된 이메일입니다. 처음 가입한 방법으로 로그인해 주세요.";
+const CONNECTION_ERROR_MESSAGE = "로그인 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
 /** 증표가 없거나(새로고침) 만료·사용됨. 소셜 로그인부터 다시 한다. */
 export const ONBOARDING_RESTART_MESSAGE = "가입 확인 시간이 지났습니다. 처음부터 다시 시도해 주세요.";
 const TERMS_CHANGED_MESSAGE = "약관이 바뀌었습니다. 처음부터 다시 진행해 주세요.";
 
 /** 키가 없거나 서버 설정 전(503). 환경변수 이름은 화면에 내지 않는다. */
 export function socialNotReadyMessage(provider: SocialProvider): string {
-  return `${PROVIDER_LABEL[provider]} 로그인을 준비하고 있습니다. 지금은 이메일로 이용해 주세요.`;
+  return `${SOCIAL_PROVIDER_LABEL[provider]} 로그인을 준비하고 있습니다. 지금은 이메일로 이용해 주세요.`;
 }
 
 /** provider 가 준 값(구글 credential · 네이버 code/state)이 쓸 수 없을 때. */
@@ -149,7 +150,7 @@ export function socialInvalidResponseMessage(provider: SocialProvider): string {
 
 /** 계정에 이메일이 없어 가입·로그인을 이어 갈 수 없다(401 email_required). 사용자가 provider 쪽에서 고칠 수 있는 일이다. */
 function socialEmailRequiredMessage(provider: SocialProvider): string {
-  return `${PROVIDER_LABEL[provider]} 계정에서 이메일 제공에 동의해 주세요. 동의한 뒤 다시 시도하면 됩니다.`;
+  return `${SOCIAL_PROVIDER_LABEL[provider]} 계정에서 이메일 제공에 동의해 주세요. 동의한 뒤 다시 시도하면 됩니다.`;
 }
 
 /** 서버가 code 로 까닭을 밝힌 실패. 같은 상태 코드라도 code 가 있으면 이쪽이 먼저다. */
@@ -158,12 +159,13 @@ const SOCIAL_AUTH_MESSAGE_BY_CODE: Readonly<Record<string, (provider: SocialProv
   email_required: socialEmailRequiredMessage,
 };
 
-/** code 없는(옛 모양) 실패는 상태 코드로 고른다. 401·422 는 provider 가 준 값 문제라 처음부터 다시 한다. */
+/** code 없는 실패는 상태 코드로 고른다. 401·422 는 provider 가 준 값 문제라 처음부터 다시 한다. */
 function socialAuthMessageByStatus(provider: SocialProvider, status: number): string {
   if (status === 503) return socialNotReadyMessage(provider);
   if (status === 401 || status === 422) return socialInvalidResponseMessage(provider);
-  if (status === 502) return `${PROVIDER_LABEL[provider]} 계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.`;
-  return `${PROVIDER_LABEL[provider]} 로그인 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.`;
+  if (status === 502)
+    return `${SOCIAL_PROVIDER_LABEL[provider]} 계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.`;
+  return `${SOCIAL_PROVIDER_LABEL[provider]} 로그인 중 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.`;
 }
 
 /** /auth/google · /auth/naver 실패를 화면 문구로. 서버의 영문 detail 은 쓰지 않고 code 먼저, 없으면 status 로 고른다. */

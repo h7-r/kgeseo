@@ -1,10 +1,10 @@
-import type { SessionUser } from "@/services/session";
-
-import { normalizeEmail, type ConsentKind } from "./db";
 import { apiUrl } from "@/config/env";
 import { TERMS_VERSION } from "@/data/termsVersion";
 import { lockedLoginMessage, parseRetryAfter, rateLimitedMessage } from "@/lib/retryAfter";
 import { parseBackendTimestamp } from "@/lib/serverTime";
+import type { SessionUser } from "@/services/session";
+
+import { normalizeEmail, type ConsentKind } from "./db";
 import { TEST_ACCOUNT } from "./testAccount";
 
 /** 백엔드 인증 API(/api/v1/auth). 개발 서버는 vite proxy 로 127.0.0.1:8000 에 넘긴다. */
@@ -138,9 +138,6 @@ function isBackendUser(value: unknown): value is BackendUser {
   );
 }
 
-// 서버 시각 읽기는 lib/serverTime 으로 옮겼다(/me 복원 쪽도 같은 것을 쓴다). 옛 import 가 그대로 되게 다시 내보낸다
-export { parseBackendTimestamp };
-
 /** 로그인·가입 응답의 { user } 를 세션 모양으로 바꾼다. 모양이 어긋나면 null — 빈 사용자로 로그인시키지 않는다. */
 export function toSessionUserFromBackend(body: unknown): SessionUser | null {
   const user = typeof body === "object" && body !== null && "user" in body ? body.user : undefined;
@@ -183,7 +180,7 @@ export function isNicknameTaken(nickname: string | undefined): Promise<boolean> 
 }
 
 /** { code, message } 오류의 한글 안내. */
-function errorMessage(body: unknown): string | undefined {
+export function errorMessage(body: unknown): string | undefined {
   const detail = errorDetail(body);
   if (typeof detail !== "object" || detail === null || !("message" in detail)) return undefined;
   return typeof detail.message === "string" ? detail.message : undefined;
@@ -236,11 +233,11 @@ const TERMS_CHANGED_MESSAGE = "약관이 바뀌었습니다. 새로고침 뒤 �
 interface FieldFailureRule {
   field: SignUpField;
   reason: string;
-  /** 옛 응답은 code 없이 영문 문장만 보낸다. 그 문장도 같은 칸으로 받는다. */
+  /** code 없이 영문 문장만 오는 응답도 있다. 그 문장도 같은 칸으로 받는다. */
   sentence?: string;
 }
 
-// 422 형식 오류는 code 만, 409 중복은 code 와 문장 둘 다 온다(BE 가 {code,message} 로 바꾸는 중 — 문장은 유지).
+// 422 형식 오류는 code 만, 409 중복은 code 와 문장 둘 다 온다. 문장만 보내는 서버 판도 있어 문장 비교를 남겨 둔다.
 const SIGNUP_FIELD_FAILURES: Readonly<Record<string, FieldFailureRule>> = {
   invalid_email: { field: "email", reason: "올바른 이메일 형식이 아닙니다." },
   invalid_password: { field: "password", reason: "비밀번호 형식을 확인해 주세요." },
@@ -250,7 +247,11 @@ const SIGNUP_FIELD_FAILURES: Readonly<Record<string, FieldFailureRule>> = {
     reason: "이미 가입된 이메일입니다. 로그인해 주세요.",
     sentence: "Email already registered.",
   },
-  nickname_taken: { field: "nickname", reason: "이미 사용 중인 닉네임입니다.", sentence: "Nickname already registered." },
+  nickname_taken: {
+    field: "nickname",
+    reason: "이미 사용 중인 닉네임입니다.",
+    sentence: "Nickname already registered.",
+  },
 };
 
 /** 오류 본문의 영문 문장. detail 이 문자열이면 그것, { code, message } 면 message 다. */
@@ -259,7 +260,7 @@ function errorSentence(body: unknown): string | undefined {
   return typeof detail === "string" ? detail : errorMessage(body);
 }
 
-/** code 가 있으면 code 로만, 없으면(옛 응답) 문장으로 같은 오류인지 본다. 문장을 안 받는 오류는 code 로만 맞춘다. */
+/** code 가 있으면 code 로만, 없으면 문장으로 같은 오류인지 본다. 문장을 안 받는 오류는 code 로만 맞춘다. */
 function matchesError(body: unknown, code: string, sentence?: string): boolean {
   const actualCode = errorCode(body);
   if (actualCode) return actualCode === code;

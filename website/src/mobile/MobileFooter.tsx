@@ -1,12 +1,12 @@
 /** 모바일 바닥글 — 데스크톱 PageFooter 와 같은 내용을 한 단으로 */
 import type { CSSProperties } from "react";
 
+import { SUPPORT_EMAIL } from "@/data/contact";
 import { FONT } from "@/lib/style";
 import { PAGE_FOOTER_LINKS, useSiteNavigate } from "@/navigation/routes";
 import { COLOR } from "@/styles/tokens";
 
 import { GUTTER, safeBottom } from "./mobileStyles";
-import { SUPPORT_EMAIL } from "@/data/contact";
 
 export default function MobileFooter() {
   const navigate = useSiteNavigate();

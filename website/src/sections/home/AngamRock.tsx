@@ -7,8 +7,8 @@ import { usePinnedReveal } from "@/hooks/motion";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { FONT, gradientText, place } from "@/lib/style";
 import { ROUTES, START_GAME, useSiteNavigate } from "@/navigation/routes";
-import { useServicePhase, useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
+import { useServicePhase, useStartLabel } from "@/services/siteStatus";
 import { COLOR, GRADIENT, surfaceFillStyle } from "@/styles/tokens";
 
 import CircleVideo from "./CircleVideo";
@@ -49,26 +49,15 @@ export default function AngamRock() {
   return (
     <>
       {/* 글자에 건 translate 를 핀 애니메이션이 덮어쓰지 않게 핀은 바깥 칸에 건다. */}
-      <div className="u-pin" data-pin-group="angam-rock" style={{ ...place(0, 6358, 1838), textAlign: "center" }}>
+      <div className="u-pin" data-pin-group="angam-rock" style={headlineSlotStyle}>
         <div className="u-shine-text" style={headlineStyle} {...SCRIM_ATTR}>
           전설 속으로, 탈출을 시작하라
         </div>
       </div>
 
-      <div
-        className="u-pin"
-        data-pin-group="angam-rock"
-        style={{
-          ...place(160, 6531, 820),
-          position: "absolute",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-        }}
-        {...sectionAnchor("angam")}
-      >
+      <div className="u-pin" data-pin-group="angam-rock" style={ringColumnStyle} {...sectionAnchor("angam")}>
         {/* 링 테두리는 사진과 따로 그린다. 묶여 있으면 사진과 링이 다른 때에 나타날 수 없다. */}
-        <div style={{ ...ringSlotStyle, position: "relative", zIndex: 1 }}>
+        <div style={ringSlotStyle}>
           <div style={photoFrameStyle}>
             {/* 포스터는 영상의 첫 장면이다. 다른 사진을 두면 영상으로 바뀔 때 화면이 튄다. */}
             <CircleVideo src={NAJU_FILM.src} poster={NAJU_FILM.poster} style={circleVideoStyle} />
@@ -124,13 +113,7 @@ export default function AngamRock() {
         </div>
       </div>
 
-      <div
-        ref={revealRef}
-        {...SCRIM_ATTR}
-        className="u-pin"
-        data-pin-group="angam-rock"
-        style={{ ...place(1040, 6490, 720), display: "flex", flexDirection: "column", gap: "32px" }}
-      >
+      <div ref={revealRef} {...SCRIM_ATTR} className="u-pin" data-pin-group="angam-rock" style={missionColumnStyle}>
         {/* 배지에 바로 .u-pin-reveal 을 주면 위아래 여백이 붙어 배지가 뚱뚱해진다. 빈 상자로 감싼다. */}
         <div className="u-pin-reveal" style={{ alignSelf: "flex-start" }}>
           <div style={missionBadgeStyle}>
@@ -252,6 +235,22 @@ export default function AngamRock() {
   );
 }
 
+const headlineSlotStyle: CSSProperties = { ...place(0, 6358, 1838), textAlign: "center" };
+
+const ringColumnStyle: CSSProperties = {
+  ...place(160, 6531, 820),
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+};
+
+const missionColumnStyle: CSSProperties = {
+  ...place(1040, 6490, 720),
+  display: "flex",
+  flexDirection: "column",
+  gap: "32px",
+};
+
 // 링 자리(650) 한가운데에 사진틀(570)과 똑같이 겹친다 — (650 - 570) / 2 = 40.
 const photoRingSlotStyle: CSSProperties = {
   position: "absolute",
@@ -271,6 +270,8 @@ const ringSlotStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   boxSizing: "border-box",
+  position: "relative",
+  zIndex: 1,
 };
 
 const photoFrameStyle: CSSProperties = {
