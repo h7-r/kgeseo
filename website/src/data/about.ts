@@ -1,3 +1,4 @@
+import type { Pair } from "@/data/pair";
 import { VIDEOS_FOR_ABOUT, type Video } from "@/data/videos";
 
 /** 게임 소개 다섯 탭의 글과 영상. */
@@ -14,8 +15,7 @@ export type AboutTabId = (typeof ABOUT_TABS)[number]["id"];
 interface AboutTabContent {
   /** 탭 순서(1부터). 아래 쪽번호와 이전·다음 화살표가 이 값으로 움직인다. */
   page: number;
-  /** [항목, 내용] */
-  rows: readonly (readonly [label: string, value: string])[];
+  rows: readonly Pair[];
   video: Video;
   videoCaption: string;
   paragraphs: readonly string[];

@@ -8,14 +8,12 @@ import { COLOR } from "@/styles/tokens";
 import PaymentDetailModal from "./PaymentDetailModal";
 import { bulletStyle } from "./pricingStyles";
 
-type PaymentBoxProps = PaymentBoxContent;
-
 /**
  * 결제 정보 한 상자. 항목 앞 점은 글자가 아니라 따로 그린다 —
  * 그래야 줄이 넘어갈 때 둘째 줄이 점 아래로 파고들지 않는다.
  * 상자를 누르면 같은 주제를 풀어 쓴 모달이 뜬다.
  */
-export default function PaymentBox({ id, icon, title, summary, lines }: PaymentBoxProps) {
+export default function PaymentBox({ id, icon, title, summary, lines }: PaymentBoxContent) {
   const tilt = useTilt(3);
   const [ref, isVisible] = useReveal();
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -82,7 +80,7 @@ export default function PaymentBox({ id, icon, title, summary, lines }: PaymentB
           ))}
         </div>
       </div>
-      <PaymentDetailModal topic={id} title={title} open={isDetailOpen} onClose={() => setIsDetailOpen(false)} />
+      <PaymentDetailModal topic={id} title={title} isOpen={isDetailOpen} onClose={() => setIsDetailOpen(false)} />
     </div>
   );
 }

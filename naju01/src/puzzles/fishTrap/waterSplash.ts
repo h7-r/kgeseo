@@ -190,7 +190,7 @@ export function createWaterSplash() {
       }
       crown.count = j;
       crown.instanceMatrix.needsUpdate = true;
-      (crown.material as THREE.MeshBasicMaterial).opacity = 0.5;
+      crown.material.opacity = 0.5;
 
       for (let k = 0; k < DROPS; k++) {
         if (!dropAlive[k]) {

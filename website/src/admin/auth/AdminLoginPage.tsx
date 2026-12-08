@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { SERVICE_NAME } from "@/navigation/routes";
+
 import { toAdminError } from "../api/client";
 import { ADMIN_ROLE, fetchMe, loginWithPassword, logout, type LoginResult } from "../api/session";
 import { loginInputError } from "../lib/loginInput";
@@ -9,31 +11,6 @@ import { adminNextPath } from "../paths";
 
 type FieldErrors = { email?: string; password?: string };
 type FailedLogin = Extract<LoginResult, { ok: false }>;
-
-/** 실패 문구는 비밀번호 칸 아래에 — 422 만 서버 code 가 가리키는 칸(이메일 · 비밀번호)에 붙인다 */
-function loginErrors(result: FailedLogin): FieldErrors {
-  if (result.failure === "input") {
-    const { field, message } = loginInputError(result.code);
-    return { [field]: message };
-  }
-  return { password: loginMessage(result) };
-}
-
-function loginMessage(result: FailedLogin): string {
-  switch (result.failure) {
-    case "invalid":
-      return "이메일 또는 비밀번호가 올바르지 않습니다.";
-    case "locked":
-      return lockedLoginMessage(result.retryAfterSeconds);
-    // 서버는 일반 회원 · 틀린 비밀번호를 가르지 않고 같은 410 을 준다(관리자 계정이 드러나지 않게) — 문구도 둘을 함께 말한다
-    case "serviceEnded":
-      return "시험운영이 종료되어 관리자 계정만 로그인할 수 있습니다. 관리자라면 이메일과 비밀번호를 다시 확인해 주세요.";
-    case "offline":
-      return "서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요.";
-    default:
-      return `서버 오류가 났습니다. (오류 ${result.status})`;
-  }
-}
 
 /** 관리자 로그인. 로그인이 되더라도 /me 의 역할이 관리자일 때만 안으로 들인다. */
 export default function AdminLoginPage() {
@@ -49,17 +26,17 @@ export default function AdminLoginPage() {
   const [nonAdminName, setNonAdminName] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "관리자 로그인 · ESCAPE THE LEGEND";
+    document.title = `관리자 로그인 · ${SERVICE_NAME}`;
   }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next: FieldErrors = {
+    const inputErrors: FieldErrors = {
       email: email.trim() ? undefined : "이메일을 입력해 주세요.",
       password: password ? undefined : "비밀번호를 입력해 주세요.",
     };
-    setErrors(next);
-    if (next.email || next.password) return;
+    setErrors(inputErrors);
+    if (inputErrors.email || inputErrors.password) return;
 
     setIsSubmitting(true);
     try {
@@ -75,7 +52,7 @@ export default function AdminLoginPage() {
       }
       navigate(adminNextPath(params.get("next")), { replace: true });
     } catch (error) {
-      const kind = toAdminError(error).kind;
+      const { kind } = toAdminError(error);
       setErrors({
         password: kind === "offline" ? "서버에 연결할 수 없습니다." : "로그인 확인 중 서버 오류가 났습니다.",
       });
@@ -85,7 +62,7 @@ export default function AdminLoginPage() {
     }
   };
 
-  const signOutAndRetry = () => {
+  const handleSignOutAndRetry = () => {
     logout();
     setNonAdminName(null);
     setEmail("");
@@ -94,7 +71,7 @@ export default function AdminLoginPage() {
   return (
     <main className="adm-login">
       <section className="adm-login__card" aria-labelledby="adm-login-title">
-        <p className="adm-login__brand">ESCAPE THE LEGEND</p>
+        <p className="adm-login__brand">{SERVICE_NAME}</p>
         <h1 id="adm-login-title" className="adm-login__title">
           관리자 로그인
         </h1>
@@ -108,7 +85,7 @@ export default function AdminLoginPage() {
             <button
               type="button"
               className="adm-button adm-button--primary adm-button--block"
-              onClick={signOutAndRetry}
+              onClick={handleSignOutAndRetry}
             >
               로그아웃하고 다른 계정으로
             </button>
@@ -175,4 +152,29 @@ export default function AdminLoginPage() {
       <p className="adm-login__footer">관리자 전용 화면입니다. 회원 정보 열람은 서버에 기록됩니다.</p>
     </main>
   );
+}
+
+/** 실패 문구는 비밀번호 칸 아래에 — 422 만 서버 code 가 가리키는 칸(이메일 · 비밀번호)에 붙인다 */
+function loginErrors(result: FailedLogin): FieldErrors {
+  if (result.failure === "input") {
+    const { field, message } = loginInputError(result.code);
+    return { [field]: message };
+  }
+  return { password: loginMessage(result) };
+}
+
+function loginMessage(result: FailedLogin): string {
+  switch (result.failure) {
+    case "invalid":
+      return "이메일 또는 비밀번호가 올바르지 않습니다.";
+    case "locked":
+      return lockedLoginMessage(result.retryAfterSeconds);
+    // 서버는 일반 회원 · 틀린 비밀번호를 가르지 않고 같은 410 을 준다(관리자 계정이 드러나지 않게) — 문구도 둘을 함께 말한다
+    case "serviceEnded":
+      return "시험운영이 종료되어 관리자 계정만 로그인할 수 있습니다. 관리자라면 이메일과 비밀번호를 다시 확인해 주세요.";
+    case "offline":
+      return "서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요.";
+    default:
+      return `서버 오류가 났습니다. (오류 ${result.status})`;
+  }
 }

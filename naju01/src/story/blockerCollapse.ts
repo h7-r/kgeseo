@@ -61,8 +61,8 @@ export function createCollapseSequence({
   durations = DEFAULT_DURATION,
   onClear,
 }: CollapseOptions): CollapseSequence {
-  const [vx, vz] = lookAt ?? blocker.center;
-  const lookY = (heightAt?.(vx, vz) ?? 0) + 1.2;
+  const [lookX, lookZ] = lookAt ?? blocker.center;
+  const lookY = (heightAt?.(lookX, lookZ) ?? 0) + 1.2;
 
   let stage: CollapseStage = "turn";
   let t = 0;
@@ -85,8 +85,8 @@ export function createCollapseSequence({
           camera.rotation.order = "YXZ";
           startAngle = { y: camera.rotation.y, x: camera.rotation.x };
           // three 의 +Z 가 화면 뒤라 atan2 부호가 이렇게 된다
-          const dx = vx - camera.position.x * METERS_PER_UNIT;
-          const dz = vz - camera.position.z * METERS_PER_UNIT;
+          const dx = lookX - camera.position.x * METERS_PER_UNIT;
+          const dz = lookZ - camera.position.z * METERS_PER_UNIT;
           const horizontal = Math.hypot(dx, dz);
           targetAngle = {
             y: Math.atan2(-dx, -dz),

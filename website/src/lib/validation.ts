@@ -120,7 +120,7 @@ export function suggestEmailTypo(raw: unknown): string {
   const value = normalizeInput(raw).trim().toLowerCase();
   const domain = value.split("@")[1];
   if (!domain || COMMON_MAIL_DOMAINS.includes(domain)) return "";
-  const closest = COMMON_MAIL_DOMAINS.find((d) => editDistance(domain, d) <= 2);
+  const closest = COMMON_MAIL_DOMAINS.find((known) => editDistance(domain, known) <= 2);
   return closest ? `혹시 ${value.split("@")[0]}@${closest} 인가요?` : "";
 }
 
@@ -185,7 +185,7 @@ export const RULES = {
     !value ? "비밀번호를 입력해 주세요." : value.length > MAX.password ? `${MAX.password}자까지 쓸 수 있습니다.` : "",
   code: (value?: string) =>
     !value?.trim() ? "인증코드를 입력해 주세요." : !/^\d{6}$/.test(value.trim()) ? "인증코드는 숫자 6자리입니다." : "",
-  // 서버 한도(문의 제목 100자 · 내용 4000자)를 접수 전에 알린다 — 넘기면 서버가 422 로 거절했다(11/20 점검)
+  // 서버 한도(문의 제목 100자 · 내용 4000자)를 접수 전에 알린다 — 넘기면 서버가 422 로 거절한다.
   title: (value?: string) =>
     !value?.trim() ? "제목을 입력해 주세요." : value.length > 100 ? "제목은 100자까지 쓸 수 있습니다." : "",
   content: (value?: string) =>

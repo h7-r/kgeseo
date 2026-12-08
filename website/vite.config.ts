@@ -59,9 +59,9 @@ function minifyGlsl(): Plugin {
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), "VITE_");
-  const production = command === "build";
-  apiOrigin(env.VITE_API_ORIGIN, production);
-  if (env.VITE_GAME_URL) gameEntry(env.VITE_GAME_URL, env.VITE_GAME_ENTRY_PATH || "/character-creation", production);
+  const isProduction = command === "build";
+  apiOrigin(env.VITE_API_ORIGIN, isProduction);
+  if (env.VITE_GAME_URL) gameEntry(env.VITE_GAME_URL, env.VITE_GAME_ENTRY_PATH || "/character-creation", isProduction);
   return {
     root: fileURLToPath(new URL(".", import.meta.url)),
     plugins: [react(), devErrorCollector(), stripHtmlComments(), minifyGlsl()],

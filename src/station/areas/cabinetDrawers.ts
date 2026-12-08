@@ -52,11 +52,15 @@ export function computeCabinetDrawers(
 
   /** 만질 수 있는 서랍 한 칸의 앞면 가운데 */
   const handlePosition = (i: number): Vector3Tuple => {
-    const c = cabinets[i];
-    const r = row(i);
-    const centerY = (CABINET_SEAMS[r] + CABINET_SEAMS[r + 1]) / 2;
+    const cabinet = cabinets[i];
+    const rowIndex = row(i);
+    const centerY = (CABINET_SEAMS[rowIndex] + CABINET_SEAMS[rowIndex + 1]) / 2;
     const frontZ = CABINET_FRONT_Z * common.height;
-    return [c.x + Math.sin(c.rotation) * frontZ, centerY * common.height, c.z + Math.cos(c.rotation) * frontZ];
+    return [
+      cabinet.x + Math.sin(cabinet.rotation) * frontZ,
+      centerY * common.height,
+      cabinet.z + Math.cos(cabinet.rotation) * frontZ,
+    ];
   };
 
   /**
@@ -66,9 +70,9 @@ export function computeCabinetDrawers(
   const riderOffset = (itemId: string): [number, number] => {
     const i = DRAWER_RIDERS[itemId];
     if (i === undefined) return [0, 0];
-    const d = ((opening(i)?.amount ?? 0) - (defaultOpening(i)?.amount ?? 0)) * common.height;
-    const c = cabinets[i];
-    return [Math.sin(c.rotation) * d, Math.cos(c.rotation) * d];
+    const slide = ((opening(i)?.amount ?? 0) - (defaultOpening(i)?.amount ?? 0)) * common.height;
+    const cabinet = cabinets[i];
+    return [Math.sin(cabinet.rotation) * slide, Math.cos(cabinet.rotation) * slide];
   };
 
   return { row, opening, isOpen, handlePosition, riderOffset };

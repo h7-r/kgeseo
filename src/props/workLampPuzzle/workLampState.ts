@@ -60,8 +60,8 @@ interface TrashItem {
 
 /**
  * 쓰레기 여덟. 자리·모양은 그림 쪽이 갖는다.
- * 일반 넷은 한눈에 일반쓰레기로 읽히는 것만 — 플라스틱·종이처럼 보여 「판단」이 되던 칫솔·빨대·영수증은
- * 애매해서 뺐고, 깨진 컵도 「누가 봐도」가 아니라 뺐다(해랑 11/12). 환경부 「내 손안의 분리배출」 기준으로도 넷 다 종량제 봉투다.
+ * 일반 넷은 한눈에 일반쓰레기로 읽히는 것만 — 칫솔·빨대·영수증은 플라스틱·종이처럼 보여 「판단」이 되고,
+ * 깨진 컵도 「누가 봐도」가 아니라 쓰지 않는다. 환경부 「내 손안의 분리배출」 기준으로도 넷 다 종량제 봉투다.
  */
 export const TRASH_ITEMS: readonly TrashItem[] = [
   { id: "petBottle", name: "페트병", bin: "plastic" },
@@ -110,8 +110,11 @@ interface WorkLampState {
   windowSwitches: boolean[];
 }
 
+/** 아직 일어나지 않은 일의 시각(초) */
+const NOT_YET = -99;
+
 const createTrashOnFloor = () =>
-  Object.fromEntries(TRASH_ITEMS.map((t) => [t.id, "floor"])) as Record<TrashId, TrashPlace>;
+  Object.fromEntries(TRASH_ITEMS.map((item) => [item.id, "floor"])) as Record<TrashId, TrashPlace>;
 
 const state: WorkLampState = {
   location: "floor",
@@ -122,12 +125,12 @@ const state: WorkLampState = {
   endDoorReleased: false,
   heldWire: null,
   pluggedWires: { round: null, square: null, triangle: null },
-  wireSparkAt: -99,
+  wireSparkAt: NOT_YET,
   trash: createTrashOnFloor(),
   heldTrash: null,
-  trashRejectedAt: -99,
+  trashRejectedAt: NOT_YET,
   rejectingBin: null,
-  flowStartedAt: { general: -99, plastic: -99 },
+  flowStartedAt: { general: NOT_YET, plastic: NOT_YET },
   windowSwitches: createInitialLights(),
 };
 
@@ -157,9 +160,9 @@ function isHandFull() {
 export function pickUpWorkLamp() {
   if (state.location === "hand") return false;
   if (isHandFull()) return false;
-  const unplugging = isJunctionSlot(state.location);
+  const isUnplugging = isJunctionSlot(state.location);
   state.location = "hand";
-  playSound(unplugging ? "boxDown" : "boxUp", { volume: 0.85 });
+  playSound(isUnplugging ? "boxDown" : "boxUp", { volume: 0.85 });
   signal.notify();
   return true;
 }
@@ -193,7 +196,7 @@ export function dropWorkLamp(spot: Vector3Tuple | null = null) {
 export const getWorkLampFloorSpot = () => state.floorSpot;
 
 /** 세 칸을 다 읽었나 — 차단기함 자물쇠를 만질 이유가 생기는 시점 */
-export const hasSeenAllMarks = () => JUNCTION_SLOTS.every((k) => state.seenMarks.includes(k));
+export const hasSeenAllMarks = () => JUNCTION_SLOTS.every((slot) => state.seenMarks.includes(slot));
 
 /** 차단기를 올렸나 — 복도등 절반이 들어왔나 */
 export const isCorridorPowered = () => state.power;
@@ -237,7 +240,7 @@ const isWiringCorrect = () =>
   state.pluggedWires.round === "round" &&
   state.pluggedWires.square === "square" &&
   state.pluggedWires.triangle === "triangle";
-export const getPluggedWireCount = () => WIRE_SHAPES.filter((k) => state.pluggedWires[k]).length;
+export const getPluggedWireCount = () => WIRE_SHAPES.filter((socket) => state.pluggedWires[socket]).length;
 
 export function pickUpWire(shape: string) {
   if (!isWireShape(shape)) return false;
@@ -300,8 +303,8 @@ export const getTrashPlace = (id: TrashId): TrashPlace | "hand" =>
 export const getTrashRejectedAt = () => state.trashRejectedAt;
 export const getRejectingBin = () => state.rejectingBin;
 /** 이 통에 제대로 들어간 수 */
-export const getBinCount = (bin: TrashBin) => TRASH_ITEMS.filter((t) => state.trash[t.id] === bin).length;
-export const isSortingDone = () => TRASH_ITEMS.every((t) => state.trash[t.id] === t.bin);
+export const getBinCount = (bin: TrashBin) => TRASH_ITEMS.filter((item) => state.trash[item.id] === bin).length;
+export const isSortingDone = () => TRASH_ITEMS.every((item) => state.trash[item.id] === item.bin);
 
 /** 바닥의 쓰레기를 줍는다 — 비상 전원이 들어온 뒤에만(어둠 속에선 안 보인다). */
 export function pickUpTrash(id: TrashId) {
@@ -327,7 +330,7 @@ export function dropTrash() {
 export function throwTrash(bin: string) {
   const id = state.heldTrash;
   if (!id || !isTrashBin(bin)) return false;
-  const item = TRASH_ITEMS.find((t) => t.id === id);
+  const item = TRASH_ITEMS.find((candidate) => candidate.id === id);
   state.heldTrash = null;
   if (item?.bin !== bin) {
     state.trashRejectedAt = performance.now() / 1000;
@@ -348,7 +351,7 @@ export function throwTrash(bin: string) {
 
 /** 이 통의 몫을 다 채웠나 — 그 통의 전선에 전류가 흐른다 */
 export const isBinComplete = (bin: TrashBin) =>
-  TRASH_ITEMS.filter((t) => t.bin === bin).every((t) => state.trash[t.id] === bin);
+  TRASH_ITEMS.filter((item) => item.bin === bin).every((item) => state.trash[item.id] === bin);
 /** 전류가 흐르기 시작한 시각(초) — 앞머리가 선을 타고 가는 연출에 쓴다 */
 export const getBinFlowStartedAt = (bin: TrashBin) => state.flowStartedAt[bin];
 /** 두 통 다 흐른다 — 그림 액자에 전기가 들어왔다 */
@@ -357,7 +360,7 @@ export const isPaintingPowered = () => isBinComplete("general") && isBinComplete
 // 그림 퍼즐 — 객차 조명 시험반
 export const isWindowSwitchOn = (index: number) => state.windowSwitches[index];
 /** "100110" 처럼 켬 = 1. 그림 속 창의 불도 이 값을 따른다. */
-const getWindowSwitchKey = () => state.windowSwitches.map((v) => (v ? "1" : "0")).join("");
+const getWindowSwitchKey = () => state.windowSwitches.map((isOn) => (isOn ? "1" : "0")).join("");
 /**
  * 시험반 스위치 하나를 젖힌다. 사람 있는 창만 켜진 그 순간 완전 전원이 들어오고 스위치가 잠긴다
  * (다시 끄면 복도가 도로 꺼지는 건 벌이지 퍼즐이 아니다).
@@ -371,7 +374,7 @@ export function toggleWindowSwitch(index: number) {
   if (getWindowSwitchKey() === LAST_TRAIN_PASSENGERS) {
     state.fullPower = true;
     playSound("boxDown", { volume: 1 });
-    // 자판기 구역에 불이 들어온 순간 다음 쪽지(캔음료) — 첫 쪽지는 분리수거 쪽(튜토피드백 01회차)
+    // 자판기 구역에 불이 들어온 순간 다음 쪽지(캔음료) — 첫 쪽지는 분리수거 쪽
     giveVendingHint();
   }
   signal.notify();
@@ -388,13 +391,13 @@ function resetWorkLamp() {
   state.endDoorReleased = false;
   state.heldWire = null;
   state.pluggedWires = { round: null, square: null, triangle: null };
-  state.wireSparkAt = -99;
+  state.wireSparkAt = NOT_YET;
   state.trash = createTrashOnFloor();
   state.heldTrash = null;
-  state.trashRejectedAt = -99;
+  state.trashRejectedAt = NOT_YET;
   state.rejectingBin = null;
   state.windowSwitches = createInitialLights();
-  state.flowStartedAt = { general: -99, plastic: -99 };
+  state.flowStartedAt = { general: NOT_YET, plastic: NOT_YET };
   if (wireSparkTimer) {
     clearTimeout(wireSparkTimer);
     wireSparkTimer = null;
@@ -408,11 +411,10 @@ export const useWorkLampLocation = () => useSyncExternalStore(subscribe, getWork
 export const useIsCorridorPowered = () => useSyncExternalStore(subscribe, isCorridorPowered, isCorridorPowered);
 export const useHasFullPower = () => useSyncExternalStore(subscribe, hasFullPower, hasFullPower);
 export const useHeldTrash = () => useSyncExternalStore(subscribe, getHeldTrash, getHeldTrash);
-const getTrashKey = () => TRASH_ITEMS.map((t) => getTrashPlace(t.id)).join("|");
+const getTrashKey = () => TRASH_ITEMS.map((item) => getTrashPlace(item.id)).join("|");
 /** 쓰레기 자리를 문자열로 — 바뀌면 다시 그린다 */
 export const useTrashKey = () => useSyncExternalStore(subscribe, getTrashKey, getTrashKey);
 export const useWindowSwitchKey = () => useSyncExternalStore(subscribe, getWindowSwitchKey, getWindowSwitchKey);
-export const useIsPaintingPowered = () => useSyncExternalStore(subscribe, isPaintingPowered, isPaintingPowered);
 export const useIsEndDoorReleased = () => useSyncExternalStore(subscribe, isEndDoorReleased, isEndDoorReleased);
 export const useHeldWireShape = () => useSyncExternalStore(subscribe, getHeldWireShape, getHeldWireShape);
 export const useIsWiringCorrect = () => useSyncExternalStore(subscribe, isWiringCorrect, isWiringCorrect);

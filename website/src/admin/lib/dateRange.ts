@@ -1,18 +1,20 @@
 /**
  * 달력 기간 고르기의 셈 — 한국 날짜(YYYY-MM-DD) 문자열만 다룬다. "@/" 별칭 없이 써서 node 테스트가 바로 읽는다.
- * 브라우저 시간대와 상관없이 KST 로 센다(lib/auditLog.kstDate 와 같은 규칙).
+ * 브라우저 시간대와 상관없이 KST 로 센다 — 서버의 날짜 질의가 모두 KST 다.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+/** 달력 한 달 칸 수 — 6줄 × 7일 */
+const CALENDAR_CELL_COUNT = 42;
 
 export const isIsoDate = (value: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** "2026-11-12" → 그날 00:00 UTC 의 밀리초(날짜 셈용 — 시간대 없는 달력 산수) */
-export const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`);
+const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`);
 
-export const isoOf = (dayMs: number): string => new Date(dayMs).toISOString().slice(0, 10);
+const isoOf = (dayMs: number): string => new Date(dayMs).toISOString().slice(0, 10);
 
 export const addDays = (iso: string, days: number): string => isoOf(dayNumber(iso) + days * DAY_MS);
 
@@ -20,7 +22,17 @@ export const addDays = (iso: string, days: number): string => isoOf(dayNumber(is
 export const spanDays = (from: string, to: string): number =>
   Math.round((dayNumber(to) - dayNumber(from)) / DAY_MS) + 1;
 
-export const todayKst = (now = Date.now()): string => new Date(now + KST_OFFSET_MS).toISOString().slice(0, 10);
+export const todayKst = (now = Date.now()): string => isoOf(now + KST_OFFSET_MS);
+
+/** 최근 N일 집계 화면의 기간 탭. id 가 곧 일수다. */
+export const DAY_RANGES = [
+  { id: "7", label: "7일" },
+  { id: "30", label: "30일" },
+  { id: "92", label: "92일" },
+] as const;
+
+/** "2026-11-12" → "11-12". 그래프 가로축처럼 좁은 자리에서 연도를 뗀다. */
+export const monthDayLabel = (iso: string): string => iso.slice(5);
 
 export interface DateRange {
   from: string;
@@ -50,8 +62,8 @@ export function calendarCells(year: number, month: number): CalendarCell[] {
   const first = Date.UTC(year, month - 1, 1);
   const lead = new Date(first).getUTCDay();
   const cells: CalendarCell[] = [];
-  for (let i = 0; i < 42; i++) {
-    const dayMs = first + (i - lead) * DAY_MS;
+  for (let index = 0; index < CALENDAR_CELL_COUNT; index++) {
+    const dayMs = first + (index - lead) * DAY_MS;
     cells.push({ iso: isoOf(dayMs), isOutside: new Date(dayMs).getUTCMonth() !== month - 1 });
   }
   return cells;

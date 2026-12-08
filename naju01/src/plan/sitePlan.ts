@@ -127,16 +127,17 @@ interface CliffProfile {
  */
 export function cliffProfileAt(x: number): CliffProfile {
   const t = (x - CLIFF.x[0]) / (CLIFF.x[1] - CLIFF.x[0]);
-  const wave = (a: number, b: number, c: number) => Math.sin(t * Math.PI * a + b) * c;
+  const wave = (frequency: number, phase: number, amplitude: number) =>
+    Math.sin(t * Math.PI * frequency + phase) * amplitude;
   // −1 ~ 1 남짓
-  const s1 = wave(1.7, 0.6, 0.55) + wave(3.9, 2.1, 0.3) + wave(7.3, 4.4, 0.15);
-  const s2 = wave(2.3, 1.9, 0.5) + wave(5.1, 0.4, 0.32) + wave(9.7, 3.2, 0.18);
-  const s3 = wave(1.3, 2.7, 0.6) + wave(4.4, 5.0, 0.28);
+  const crestSway = wave(1.7, 0.6, 0.55) + wave(3.9, 2.1, 0.3) + wave(7.3, 4.4, 0.15);
+  const toeSway = wave(2.3, 1.9, 0.5) + wave(5.1, 0.4, 0.32) + wave(9.7, 3.2, 0.18);
+  const heightSway = wave(1.3, 2.7, 0.6) + wave(4.4, 5.0, 0.28);
   return {
-    crest: CLIFF.zTop + (0.5 + s1 * 0.5) * 2.6,
-    toe: CLIFF.zBottom - (0.5 + s2 * 0.5) * 1.5,
+    crest: CLIFF.zTop + (0.5 + crestSway * 0.5) * 2.6,
+    toe: CLIFF.zBottom - (0.5 + toeSway * 0.5) * 1.5,
     // 0.8 ~ 1.0 배. 능선처럼 솟았다 내려앉는다.
-    height: CLIFF.height * (0.9 + s3 * 0.1),
+    height: CLIFF.height * (0.9 + heightSway * 0.1),
   };
 }
 
@@ -260,12 +261,6 @@ export interface Shoulder {
 /** 길바닥 바깥 어깨. 그림과 걷는 판정이 반드시 같은 숫자를 봐야 갓길을 밟아도 안 꺼진다. */
 export const SHOULDER_DEFAULTS: Shoulder = { width: 0.9, drop: 0.35, reach: 0.6 };
 
-/** 고리 1바퀴 = Z1 → Z2 → Z4 → Z3 → Z1 (§1 RESOLVED 02) */
-export const LOOP: { order: ZoneCode[]; plannedLength: number } = {
-  order: ["Z1", "Z2", "Z4", "Z3", "Z1"],
-  plannedLength: 75.1,
-};
-
 export interface BlockerDef {
   code: string;
   name: string;
@@ -332,7 +327,7 @@ export const BLOCKERS: BlockerDef[] = [
     floor: 0,
     height: 3.5,
   },
-  // ★ B4 (10/14 미르 지시) — 씬3 동안 T4 서측 하강로 들머리를 낙석으로 막았다가, 씬3 이 끝나면 무너뜨려 연다.
+  // B4 — 씬3 동안 T4 서측 하강로 들머리를 낙석으로 막았다가, 씬3 이 끝나면 무너뜨려 연다.
   //   B2(씬2 → T3) 와 같은 방식. 들머리 (36, 24.5) → (31, 23) 첫 구간의 길 띠(폭 2.5 m)를 덮는다.
   //   발 11.5 = 비탈 아래로 묻어 틈이 안 보이게 · 머리 16.2 m(Z3 바닥 +14 에서 2.2 m).
   //   겉모습은 공개 에셋 교체의 「놓기」돌 6개가 맡는다(manifest 놓기 「차단물: B4」, loaders/publicAssets).

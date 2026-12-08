@@ -100,6 +100,9 @@ const DIAL_AIM_RADIUS = DIAL.radius + SPOKE_OUT;
  * 얼굴 대부분을 덮되, 바퀴 전체(WHEEL_RADIUS)보다는 좁혀 옆 비석을 보는 시선은 덜 잡는다
  */
 const DOOR_AIM_RADIUS = 2.2;
+/** 안내판 그림의 고리 셋 — 바깥부터 반지름 · 굵기(viewBox 100 기준) */
+const DIAGRAM_RADII = [40, 31, 22];
+const DIAGRAM_WIDTHS = [7, 6, 5];
 const countFilled = (slots: boolean[]) => slots.filter(Boolean).length;
 /**
  * 틈이 가리키는 바퀴 눈금 번호(0~35). 고리 각 angle 은 「틈이 위 눈금에서 문을 마주 보고 왼쪽으로 간 각」이고
@@ -107,6 +110,8 @@ const countFilled = (slots: boolean[]) => slots.filter(Boolean).length;
  * (ringDoorArt 의 a = 90° − n·10°)에 새겨져 있다. 그래서 눈금 번호 = angle ÷ 한 눈금(10°)
  */
 const gapNotch = (angle: number) => Math.round(wrapDegrees(angle) / NOTCH_DEGREES) % NOTCHES;
+/** 바퀴 새김 빛 — 프레임마다 새로 만들지 않으려고 */
+const faceGlowColor = new THREE.Color();
 
 function createDoorAssets() {
   const wheelFaceTexture = makeWheelFaceTexture();
@@ -168,8 +173,6 @@ function disposeDoorAssets(assets: ReturnType<typeof createDoorAssets>) {
 
 /** 안내판 그림 — 사람이 보는 대로(문을 마주 보고). 틈은 위 눈금에서 왼쪽으로 angle 만큼. 색은 톱니돌 물림만 가른다 */
 function RingDiagram({ angles, engaged }: { angles: number[]; engaged: boolean[] }) {
-  const radii = [40, 31, 22];
-  const widths = [7, 6, 5];
   const arc = (r: number, angle: number) => {
     const from = toRadians(-angle + GAP_DEGREES / 2);
     const to = toRadians(-angle + GAP_DEGREES / 2 + 360 - GAP_DEGREES);
@@ -182,10 +185,10 @@ function RingDiagram({ angles, engaged }: { angles: number[]; engaged: boolean[]
       {RINGS.map((_, k) => (
         <path
           key={k}
-          d={arc(radii[k], angles[k])}
+          d={arc(DIAGRAM_RADII[k], angles[k])}
           fill="none"
           stroke={engaged[k] ? "#D8DED9" : "#5A6664"}
-          strokeWidth={widths[k]}
+          strokeWidth={DIAGRAM_WIDTHS[k]}
           strokeLinecap="round"
         />
       ))}
@@ -214,7 +217,7 @@ export default function RingDoor() {
     floatsRef.current = floats;
     gearsRef.current = gears;
   }, [floats, gears]);
-  // 안내판 그림 — 프레임마다 새로 만들면 안내판이 같은 내용인지 못 가려 매 프레임 다시 그린다(성능 진단 11/13)
+  // 안내판 그림 — 프레임마다 새로 만들면 안내판이 같은 내용인지 못 가려 매 프레임 다시 그린다
   const diagram = useMemo(() => <RingDiagram angles={shownAngles} engaged={gears} />, [shownAngles, gears]);
   const diagramRef = useRef(diagram);
   useLayoutEffect(() => {
@@ -308,7 +311,7 @@ export default function RingDoor() {
     openedAt.current = gameNow() / 1000;
     isHolding.current = false;
     setIsOpen(true);
-    // 문이 열리는 장면 — 덜컹이고 바퀴가 다 굴러갈 때까지(화면 고정 3.7 s 보다 길다) 숨이 줄지 않는다(미르 11/10)
+    // 문이 열리는 장면 — 덜컹이고 바퀴가 다 굴러갈 때까지(화면 고정 3.7 s 보다 길다) 숨이 줄지 않는다
     guardBreathFor("ring-door-open", RATTLE_SECONDS + ROLL_SECONDS + 0.4);
     // 바퀴가 다 굴러간 뒤에야 지나갈 수 있다
     gameSetTimeout(() => setDoorOpen(true), (RATTLE_SECONDS + ROLL_SECONDS * 0.8) * 1000);
@@ -369,7 +372,7 @@ export default function RingDoor() {
     const notches = angles.current.map(gapNotch);
     const answer = ringDoorAnswer(notches);
     isJudging.current = true;
-    // 판정을 기다리는 동안도 숨을 지킨다 — 맞으면 openDoor 가 이어 지키고, 틀리거나 끊기면 여기서 풀린다(Codex 01)
+    // 판정을 기다리는 동안도 숨을 지킨다 — 맞으면 openDoor 가 이어 지키고, 틀리거나 끊기면 여기서 풀린다
     const releaseJudgeGuard = guardBreath("ring-door-judge");
     try {
       // 연결이 끊겨 쥔 이벤트가 있고 고리가 그대로면 같은 이벤트를, 바뀌었으면 새 시도를 보낸다(쥔 것은 버려진다)
@@ -516,14 +519,14 @@ export default function RingDoor() {
       holdTime.current = NOTCH_SECONDS; // 누르자마자 한 눈금
       return true;
     });
-    const release = (event: KeyboardEvent) => {
+    const handleKeyUp = (event: KeyboardEvent) => {
       if (event.code === "KeyE") isHolding.current = false;
     };
-    const blur = () => {
+    const handleBlur = () => {
       isHolding.current = false;
     };
-    window.addEventListener("keyup", release);
-    window.addEventListener("blur", blur);
+    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleBlur);
     // ESC 로 잠금이 풀리면 돌리던 물레를 멈춘다 — 첫 ESC 는 돌리기 전으로(pointerHold)
     const removeEscape = onEscapeUnlock(() => {
       if (!isHolding.current) return false;
@@ -533,8 +536,8 @@ export default function RingDoor() {
     return () => {
       removeEscape();
       setKeyInterceptor(null);
-      window.removeEventListener("keyup", release);
-      window.removeEventListener("blur", blur);
+      window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleBlur);
     };
   }, [isShown]);
 
@@ -600,7 +603,7 @@ export default function RingDoor() {
     });
     // 바퀴 얼굴 새김 — 문이 열리면 새긴 홈마다 따뜻한 흰빛이 스민다
     const faceGlow = isLit ? 0.35 + 0.05 * Math.sin(time * 4) : 0;
-    assets.materials.wheelFace.emissive.lerp(GLOW.clone().multiplyScalar(faceGlow), Math.min(1, dt * 5));
+    assets.materials.wheelFace.emissive.lerp(faceGlowColor.copy(GLOW).multiplyScalar(faceGlow), Math.min(1, dt * 5));
     // 여기서는 열지 않는다 — 서버 판정을 받은 tryOpenDoor 만 연다
     shownDial.current += (dialAngle.current - shownDial.current) * Math.min(1, dt * 9);
     if (dialGroup.current) dialGroup.current.rotation.z = -toRadians(shownDial.current) + shake * 2;

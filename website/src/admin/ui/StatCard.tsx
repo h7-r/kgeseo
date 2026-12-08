@@ -26,26 +26,29 @@ export default function StatCard({
   isAlert,
   onOpen,
 }: StatCardProps) {
-  const full = value === null ? pendingText : `${value}${unit ?? ""}`;
+  const isPending = value === null;
+  const fullText = isPending ? pendingText : `${value}${unit ?? ""}`;
+  const valueState = isPending ? " is-pending" : isAlert ? " is-alert" : "";
   const body = (
     <>
       <div className="adm-stat__head">
         <span className="adm-stat__label">{label}</span>
         {delta && <span className={`adm-delta adm-delta--${delta.tone}`}>{delta.text}</span>}
-        {onOpen && value !== null && !delta && <span className="adm-stat__more">자세히 ›</span>}
+        {onOpen && !isPending && !delta && <span className="adm-stat__more">자세히 ›</span>}
       </div>
-      <p className={`adm-stat__value${value === null ? " is-pending" : isAlert ? " is-alert" : ""}`} title={full}>
+      <p className={`adm-stat__value${valueState}`} title={fullText}>
         {value ?? "—"}
-        {value !== null && unit && <span className="adm-stat__unit">{unit}</span>}
+        {!isPending && unit && <span className="adm-stat__unit">{unit}</span>}
       </p>
-      <span className="adm-stat__caption">{value === null ? pendingText : caption}</span>
+      <span className="adm-stat__caption">{isPending ? pendingText : caption}</span>
     </>
   );
-  if (onOpen && value !== null)
+  if (onOpen && !isPending) {
     return (
       <button type="button" className="adm-stat adm-stat--button" onClick={onOpen} aria-label={`${label} 자세히 보기`}>
         {body}
       </button>
     );
+  }
   return <div className="adm-stat">{body}</div>;
 }

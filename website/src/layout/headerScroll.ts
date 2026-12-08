@@ -19,9 +19,40 @@ const sectionScroll: { frame: number; cancel: (() => void) | null } = { frame: 0
 const settleRest = { until: 0 };
 const SETTLE_REST_MS = 400;
 
+const SOLID_THRESHOLD = 8;
+const HIDE_DELTA = 14;
+const ALWAYS_SHOWN_ABOVE = 160;
+
+/** 스크롤이 멈춘 뒤 이만큼 조용하면 멈춘 것으로 본다(ms). scrollend 가 없는 브라우저를 위한 값이다. */
+const SETTLE_IDLE_MS = 160;
+/** 굴리던 방향의 다음 구간이 화면 높이의 이 비율 안이면 그 구간까지 마저 간다. 크면 조금만 굴려도 넘어간다. */
+const SETTLE_AHEAD = 0.3;
+/** 굴리다 지나친 구간은 화면 높이의 이 비율 안일 때만 되돌아간다. */
+const SETTLE_BEHIND = 0.15;
+
 /** 스스로 굴리는 중이거나 막 끝났으면 머리띠를 숨기지 않는다. */
 function isHeaderHeld(now: number): boolean {
   return now < headerHold.until;
+}
+
+/**
+ * 스크롤 이벤트마다가 아니라 프레임에 한 번만 update 를 부른다. 걸자마자 한 번 부르고, 돌려준 함수로 끊는다.
+ */
+function watchScrollPerFrame(update: () => void): () => void {
+  let frame = 0;
+  const runUpdate = () => {
+    frame = 0;
+    update();
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(runUpdate);
+  };
+  update();
+  window.addEventListener("scroll", schedule, { passive: true });
+  return () => {
+    if (frame) cancelAnimationFrame(frame);
+    window.removeEventListener("scroll", schedule);
+  };
 }
 
 export function cancelSectionScroll(): void {
@@ -33,16 +64,20 @@ export function useScrollToSection(): (id: string) => void {
   const scale = useStageScale();
   const { pathname } = useLocation();
   return useCallback(
-    (id: string) => {
-      const headerHeight = Math.round(HEADER_HEIGHT * scale);
-      const measureTarget = () =>
-        measureSectionPositions(pathname, scale, headerHeight).find((section) => section.id === id)?.snapTop;
-      // 구간 안 단추로 건너뛰어도 메뉴 단추와 똑같이 그 구간을 다 보여 준다.
-      revealAllSections(measureTarget());
-      scrollToSection(measureTarget);
-    },
+    (id: string) => jumpToSection(pathname, scale, Math.round(HEADER_HEIGHT * scale), id),
     [pathname, scale],
   );
+}
+
+/**
+ * 구간 id 의 맞춤 자리(머리띠 아래 한가운데)로 굴린다. 스크롤로 잡힐 때와 같은 자리다.
+ * 건너뛴 사람은 그 구간을 바로 읽으려는 것이라 등장 효과를 끝난 모습으로 보여 준다.
+ */
+export function jumpToSection(path: string, scale: number, headerHeight: number, id: string): void {
+  const measureTarget = () =>
+    measureSectionPositions(path, scale, headerHeight).find((section) => section.id === id)?.snapTop;
+  revealAllSections(measureTarget());
+  scrollToSection(measureTarget);
 }
 
 /**
@@ -93,18 +128,14 @@ export function scrollToSection(
   window.addEventListener("pointerdown", handleUserInput);
 
   const step = (now: number) => {
-    const k = duration ? Math.min(1, (now - startTime) / duration) : 1;
-    const eased = -2 * k * k * k + 3 * k * k;
+    const progress = duration ? Math.min(1, (now - startTime) / duration) : 1;
+    const eased = -2 * progress * progress * progress + 3 * progress * progress;
     window.scrollTo({ top: Math.max(0, start + distance * eased), behavior: "instant" });
-    if (k < 1) sectionScroll.frame = requestAnimationFrame(step);
+    if (progress < 1) sectionScroll.frame = requestAnimationFrame(step);
     else finish(true);
   };
   sectionScroll.frame = requestAnimationFrame(step);
 }
-
-const SOLID_THRESHOLD = 8;
-const HIDE_DELTA = 14;
-const ALWAYS_SHOWN_ABOVE = 160;
 
 /** 맨 위를 벗어났나(isSolid) · 내려가는 중이라 숨길까(isHidden). 매 프레임 리렌더하지 않도록 문턱을 넘을 때만 바뀐다. */
 export function useHeaderScrollState() {
@@ -112,36 +143,27 @@ export function useHeaderScrollState() {
   const [isHidden, setIsHidden] = useState(false);
   const lastY = useRef(0);
 
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const y = window.scrollY;
-      const delta = y - lastY.current;
+  useEffect(
+    () =>
+      watchScrollPerFrame(() => {
+        const scrollY = window.scrollY;
+        const delta = scrollY - lastY.current;
 
-      setIsSolid(y > SOLID_THRESHOLD);
-      // 스스로 굴리는 중에 숨으면 맞춘 화면 위에 빈 띠가 생긴다.
-      if (isHeaderHeld(performance.now())) {
-        setIsHidden(false);
-        lastY.current = y;
-        return;
-      }
-      if (y < ALWAYS_SHOWN_ABOVE) setIsHidden(false);
-      else if (delta > HIDE_DELTA) setIsHidden(true);
-      else if (delta < -HIDE_DELTA) setIsHidden(false);
+        setIsSolid(scrollY > SOLID_THRESHOLD);
+        // 스스로 굴리는 중에 숨으면 맞춘 화면 위에 빈 띠가 생긴다.
+        if (isHeaderHeld(performance.now())) {
+          setIsHidden(false);
+          lastY.current = scrollY;
+          return;
+        }
+        if (scrollY < ALWAYS_SHOWN_ABOVE) setIsHidden(false);
+        else if (delta > HIDE_DELTA) setIsHidden(true);
+        else if (delta < -HIDE_DELTA) setIsHidden(false);
 
-      if (Math.abs(delta) > HIDE_DELTA) lastY.current = y;
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-    };
-  }, []);
+        if (Math.abs(delta) > HIDE_DELTA) lastY.current = scrollY;
+      }),
+    [],
+  );
 
   return { isSolid, isHidden };
 }
@@ -152,36 +174,18 @@ export function useCurrentSection(path: string, scale: number, enabled: boolean,
 
   useEffect(() => {
     if (!enabled || !getSubMenu(path)) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const y = window.scrollY + window.innerHeight * 0.33;
+    return watchScrollPerFrame(() => {
+      const probeY = window.scrollY + window.innerHeight * 0.33;
       let current: string | null = null;
       for (const section of measureSectionPositionsCached(path, scale, headerHeight)) {
-        if (section.snapTop <= y) current = section.id;
+        if (section.snapTop <= probeY) current = section.id;
       }
       setCurrentId(current);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-    };
+    });
   }, [path, scale, enabled, headerHeight]);
 
   return currentId;
 }
-
-/** 스크롤이 멈춘 뒤 이만큼 조용하면 멈춘 것으로 본다(ms). scrollend 가 없는 브라우저를 위한 값이다. */
-const SETTLE_IDLE_MS = 160;
-/** 굴리던 방향의 다음 구간이 화면 높이의 이 비율 안이면 그 구간까지 마저 간다. 크면 조금만 굴려도 넘어간다. */
-const SETTLE_AHEAD = 0.3;
-/** 굴리다 지나친 구간은 화면 높이의 이 비율 안일 때만 되돌아간다. */
-const SETTLE_BEHIND = 0.15;
 
 interface ScrollRange {
   start: number;
@@ -207,21 +211,21 @@ function measureRestRanges(path: string, scale: number, headerHeight: number): S
 }
 
 function findRestTarget(
-  y: number,
+  scrollY: number,
   startY: number,
   direction: number,
   ranges: readonly ScrollRange[],
 ): number | undefined {
-  if (ranges.some(({ start, end }) => y >= start - 2 && y <= end + 2)) return undefined;
-  const below = ranges.find(({ start }) => start > y)?.start;
-  const above = ranges.findLast(({ end }) => end < y)?.end;
+  if (ranges.some(({ start, end }) => scrollY >= start - 2 && scrollY <= end + 2)) return undefined;
+  const below = ranges.find(({ start }) => start > scrollY)?.start;
+  const above = ranges.findLast(({ end }) => end < scrollY)?.end;
   const ahead = direction > 0 ? below : above;
   const behind = direction > 0 ? above : below;
   const viewportHeight = window.innerHeight;
-  if (ahead != null && Math.abs(ahead - y) <= viewportHeight * SETTLE_AHEAD) return ahead;
+  if (ahead != null && Math.abs(ahead - scrollY) <= viewportHeight * SETTLE_AHEAD) return ahead;
   // 이번에 지나쳐 온 구간으로만 되돌아간다. 맞춰 서 있던 구간을 떠난 것까지 되돌리면 휠이 제자리로 끌려온다.
   const hasPassed = behind != null && (behind - startY) * direction > 2;
-  if (hasPassed && Math.abs(behind - y) <= viewportHeight * SETTLE_BEHIND) return behind;
+  if (hasPassed && Math.abs(behind - scrollY) <= viewportHeight * SETTLE_BEHIND) return behind;
   return undefined;
 }
 
@@ -244,11 +248,11 @@ export function useSectionSettle(path: string, scale: number, headerHeight: numb
       timer = window.setTimeout(settle, SETTLE_IDLE_MS);
     };
     const settle = () => {
-      const y = window.scrollY;
-      const from = startY ?? y;
+      const scrollY = window.scrollY;
+      const from = startY ?? scrollY;
       startY = null;
       if (isPointerDown || sectionScroll.cancel || performance.now() < settleRest.until) return;
-      const target = findRestTarget(y, from, direction, measureRestRanges(path, scale, headerHeight));
+      const target = findRestTarget(scrollY, from, direction, measureRestRanges(path, scale, headerHeight));
       if (target == null) return;
       scrollToSection(
         () => target,
@@ -257,12 +261,12 @@ export function useSectionSettle(path: string, scale: number, headerHeight: numb
       );
     };
     const handleScroll = () => {
-      const y = window.scrollY;
-      if (y !== lastY) {
+      const scrollY = window.scrollY;
+      if (scrollY !== lastY) {
         startY ??= lastY;
-        direction = Math.sign(y - lastY);
+        direction = Math.sign(scrollY - lastY);
       }
-      lastY = y;
+      lastY = scrollY;
       waitForIdle();
     };
     const handlePointerDown = () => {

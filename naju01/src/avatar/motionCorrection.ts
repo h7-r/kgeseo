@@ -333,9 +333,10 @@ const getPoseRules = (v: CorrectionValues): PoseRule[] => [
 
 // 쉴 때 자세에서 그 뼈의 부모까지 쌓인 회전 — 모델 기준 축을 부모 기준으로 옮길 때 쓴다.
 function computeParentRestRotation(bone: THREE.Object3D): THREE.Quaternion {
-  const out = new THREE.Quaternion();
-  for (let node = bone.parent; node && node instanceof THREE.Bone; node = node.parent) out.premultiply(node.quaternion);
-  return out;
+  const parentRotation = new THREE.Quaternion();
+  for (let node = bone.parent; node && node instanceof THREE.Bone; node = node.parent)
+    parentRotation.premultiply(node.quaternion);
+  return parentRotation;
 }
 
 function mergeBoneCorrection(table: CorrectionTable, name: string, patch: BoneCorrection) {
@@ -345,38 +346,38 @@ function mergeBoneCorrection(table: CorrectionTable, name: string, patch: BoneCo
 /** 쉴 때 자세 기준으로 뼈마다 보정 회전·축을 미리 만든다. */
 export function computeCorrectionTable(skin: THREE.SkinnedMesh, values: CorrectionValues): CorrectionTable {
   skin.skeleton.pose();
-  const out: CorrectionTable = new Map();
+  const table: CorrectionTable = new Map();
   getPoseRules(values).forEach(([name, axisInModel, degrees, moveOnly]) => {
     const bone = skin.skeleton.getBoneByName(name);
     if (!bone || !degrees) return;
     const axis = axisInModel.clone().applyQuaternion(computeParentRestRotation(bone).invert()).normalize();
     const rotation = new THREE.Quaternion().setFromAxisAngle(axis, THREE.MathUtils.degToRad(degrees));
     // 같은 뼈에 여러 축이 걸리면 곱해 쌓는다. '늘'과 '이동 중에만'은 따로 쌓는다(팔벌림 + 걷기팔붙임).
-    const entry = out.get(name) ?? {};
+    const entry = table.get(name) ?? {};
     const key = moveOnly ? "moveRotation" : "rotation";
     const previous = entry[key];
     entry[key] = previous ? rotation.multiply(previous) : rotation;
-    out.set(name, entry);
+    table.set(name, entry);
   });
   KNEE_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
-    if (bone) mergeBoneCorrection(out, name, { knee: bone.quaternion.clone() });
+    if (bone) mergeBoneCorrection(table, name, { knee: bone.quaternion.clone() });
   });
   STRIDE_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
-    if (bone) mergeBoneCorrection(out, name, { stride: bone.quaternion.clone() });
+    if (bone) mergeBoneCorrection(table, name, { stride: bone.quaternion.clone() });
   });
   ELBOW_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
-    if (bone) mergeBoneCorrection(out, name, { elbow: bone.quaternion.clone() });
+    if (bone) mergeBoneCorrection(table, name, { elbow: bone.quaternion.clone() });
   });
   WRIST_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
-    if (bone) mergeBoneCorrection(out, name, { wrist: bone.quaternion.clone() });
+    if (bone) mergeBoneCorrection(table, name, { wrist: bone.quaternion.clone() });
   });
   ARM_SWING_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
-    if (bone) mergeBoneCorrection(out, name, { armSwing: true });
+    if (bone) mergeBoneCorrection(table, name, { armSwing: true });
   });
   SWAY_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
@@ -384,7 +385,7 @@ export function computeCorrectionTable(skin: THREE.SkinnedMesh, values: Correcti
     // 모델 앞축을 이 뼈의 쉴 때 로컬 프레임으로 옮긴다(뼈 세계 회전의 역).
     const world = computeParentRestRotation(bone).multiply(bone.quaternion);
     const axis = FORWARD_AXIS.clone().applyQuaternion(world.invert()).normalize();
-    mergeBoneCorrection(out, name, { swayAxis: axis });
+    mergeBoneCorrection(table, name, { swayAxis: axis });
   });
   ARM_ROLL_BONES.forEach(([name, childName, sign]) => {
     const bone = skin.skeleton.getBoneByName(name);
@@ -392,16 +393,16 @@ export function computeCorrectionTable(skin: THREE.SkinnedMesh, values: Correcti
     if (!bone || !child) return;
     // 자식 위치는 이 뼈의 부모 기준이 아니라 이 뼈 기준으로 옮겨야 제 길이 축이 된다.
     const axis = child.position.clone().normalize().applyQuaternion(bone.quaternion.clone().invert()).normalize();
-    mergeBoneCorrection(out, name, { rollAxis: axis, rollSign: sign });
+    mergeBoneCorrection(table, name, { rollAxis: axis, rollSign: sign });
   });
   TWIST_BONES.forEach((name) => {
     const bone = skin.skeleton.getBoneByName(name);
     if (!bone) return;
     const world = computeParentRestRotation(bone).multiply(bone.quaternion);
     const axis = UP_AXIS.clone().applyQuaternion(world.invert()).normalize();
-    mergeBoneCorrection(out, name, { twistAxis: axis });
+    mergeBoneCorrection(table, name, { twistAxis: axis });
   });
-  return out;
+  return table;
 }
 
 // 클립 전체의 평균 회전 — 보폭을 키울 때 가운데로 삼는다. 쉴 때 자세를 가운데로 쓰면
@@ -525,9 +526,9 @@ export function applyClipCorrection(
   });
   // 허벅지는 보폭 확대 뒤의 값으로 앞뒤를 재야 하므로 무릎보다 먼저 처리한다.
   const ordered = [...clip.tracks].sort((a, b) => {
-    const ka = TRACK_BONE_NAME.exec(a.name)?.[1] ?? "";
-    const kb = TRACK_BONE_NAME.exec(b.name)?.[1] ?? "";
-    return (ka.startsWith("calf") ? 1 : 0) - (kb.startsWith("calf") ? 1 : 0);
+    const boneA = TRACK_BONE_NAME.exec(a.name)?.[1] ?? "";
+    const boneB = TRACK_BONE_NAME.exec(b.name)?.[1] ?? "";
+    return (boneA.startsWith("calf") ? 1 : 0) - (boneB.startsWith("calf") ? 1 : 0);
   });
   ordered.forEach((track) => {
     const match = TRACK_BONE_NAME.exec(track.name);
@@ -617,11 +618,11 @@ export function readCorrectionOverrides(param: "walk" | "fold" | "idle"): Record
   if (!import.meta.env.DEV || typeof window === "undefined") return null;
   const query = new URLSearchParams(window.location.search).get(param);
   if (!query) return null;
-  const out: Record<string, number> = {};
+  const overrides: Record<string, number> = {};
   query.split(",").forEach((pair) => {
     const [key, value] = pair.split(":");
     const number = Number(value);
-    if (key && Number.isFinite(number)) out[key.trim()] = number;
+    if (key && Number.isFinite(number)) overrides[key.trim()] = number;
   });
-  return Object.keys(out).length ? out : null;
+  return Object.keys(overrides).length ? overrides : null;
 }

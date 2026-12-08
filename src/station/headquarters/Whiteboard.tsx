@@ -30,27 +30,27 @@ export default function Whiteboard({
 }: WhiteboardProps) {
   const [x, z] = pos;
   const texture = useMemo(() => makeWhiteboardTexture(), []);
-  const bh = WHITEBOARD_H;
-  const bw = WHITEBOARD_W;
-  const cy = WHITEBOARD_LIFT + bh / 2; // 판 중심 높이
+  const boardHeight = WHITEBOARD_H;
+  const boardWidth = WHITEBOARD_W;
+  const centerY = WHITEBOARD_LIFT + boardHeight / 2; // 판 중심 높이
   const frame: [number, number, number, number][] = [
-    [0, cy + bh / 2 + FRAME / 2, bw + FRAME * 2, FRAME], // 위
-    [0, cy - bh / 2 - FRAME / 2, bw + FRAME * 2, FRAME], // 아래
-    [-bw / 2 - FRAME / 2, cy, FRAME, bh], // 좌
-    [bw / 2 + FRAME / 2, cy, FRAME, bh], // 우
+    [0, centerY + boardHeight / 2 + FRAME / 2, boardWidth + FRAME * 2, FRAME], // 위
+    [0, centerY - boardHeight / 2 - FRAME / 2, boardWidth + FRAME * 2, FRAME], // 아래
+    [-boardWidth / 2 - FRAME / 2, centerY, FRAME, boardHeight], // 좌
+    [boardWidth / 2 + FRAME / 2, centerY, FRAME, boardHeight], // 우
   ];
   const outlines = outline?.outline && <Outlines thickness={outline.outlineWidth} color={outline.outlineColor} />;
   return (
     <group position={[x, y, z]} rotation={[0, rot, 0]} scale={scale}>
       {/* 판 뒷면(두께) */}
-      <mesh position={[0, cy, -0.03]} castShadow receiveShadow>
-        <boxGeometry args={[bw, bh, 0.06]} />
+      <mesh position={[0, centerY, -0.03]} castShadow receiveShadow>
+        <boxGeometry args={[boardWidth, boardHeight, 0.06]} />
         <meshToonMaterial color="#D9D6CE" gradientMap={TOON_GRADIENT} />
         {outlines}
       </mesh>
       {/* 판 앞면 — 조명에 눌리지 않게 basic. color 로 살짝 눌러 흰 판이 폐역 톤에서 혼자 튀지 않게 한다. */}
-      <mesh position={[0, cy, 0.001]}>
-        <planeGeometry args={[bw, bh]} />
+      <mesh position={[0, centerY, 0.001]}>
+        <planeGeometry args={[boardWidth, boardHeight]} />
         <meshBasicMaterial map={texture} color="#B9B7B0" toneMapped={false} />
       </mesh>
       {frame.map(([fx, fy, fw, fh], i) => (
@@ -61,19 +61,19 @@ export default function Whiteboard({
         </mesh>
       ))}
       {/* 펜 받침 */}
-      <mesh position={[0, cy - bh / 2 - FRAME, 0.1]} castShadow>
-        <boxGeometry args={[bw * 0.8, 0.08, 0.22]} />
+      <mesh position={[0, centerY - boardHeight / 2 - FRAME, 0.1]} castShadow>
+        <boxGeometry args={[boardWidth * 0.8, 0.08, 0.22]} />
         <meshToonMaterial color={cFrame} gradientMap={TOON_GRADIENT} />
         {outlines}
       </mesh>
       {[-1, 1].map((sx) => (
         <group key={sx}>
-          <mesh position={[sx * (bw / 2 - 0.3), WHITEBOARD_LIFT / 2, 0]} castShadow>
+          <mesh position={[sx * (boardWidth / 2 - 0.3), WHITEBOARD_LIFT / 2, 0]} castShadow>
             <boxGeometry args={[0.12, WHITEBOARD_LIFT + 0.2, 0.12]} />
             <meshToonMaterial color={cFrame} gradientMap={TOON_GRADIENT} />
             {outlines}
           </mesh>
-          <mesh position={[sx * (bw / 2 - 0.3), 0.06, 0]} castShadow>
+          <mesh position={[sx * (boardWidth / 2 - 0.3), 0.06, 0]} castShadow>
             <boxGeometry args={[0.18, 0.12, 1.5]} />
             <meshToonMaterial color={cFrame} gradientMap={TOON_GRADIENT} />
             {outlines}
@@ -81,7 +81,7 @@ export default function Whiteboard({
         </group>
       ))}
       <mesh position={[0, 0.55, 0]} castShadow>
-        <boxGeometry args={[bw - 0.6, 0.1, 0.1]} />
+        <boxGeometry args={[boardWidth - 0.6, 0.1, 0.1]} />
         <meshToonMaterial color={cFrame} gradientMap={TOON_GRADIENT} />
         {outlines}
       </mesh>

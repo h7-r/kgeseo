@@ -13,7 +13,7 @@ const pad = (value: number) => String(value).padStart(2, "0");
 const TIMEZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
 /**
- * 서버 시각을 밀리초로. 서버는 UTC 를 시간대 표기 없이 보낸다(웹 authApi 의 parseBackendTimestamp 와 같은 규칙).
+ * 서버 시각을 밀리초로. 서버는 UTC 를 시간대 표기 없이 보낸다(lib/serverTime 의 parseBackendTimestamp 와 같은 규칙).
  * 마이크로초는 브라우저마다 읽는 법이 달라 밀리초까지만 쓴다.
  */
 export function parseServerTime(value: string): number | undefined {

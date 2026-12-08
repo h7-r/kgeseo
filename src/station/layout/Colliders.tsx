@@ -37,26 +37,26 @@ export function AutoCollider({ name, enabled = true, margin = 0.9, remeasureKey,
     // GLB 는 내려받은 뒤에야 자식으로 붙고, 그리기 전에는 월드 행렬이 원점이다.
     // 행렬을 직접 갱신하고 제대로 된 크기가 나올 때까지 다시 잰다.
     const measure = () => {
-      const g = ref.current;
-      if (!g) return false;
-      g.updateWorldMatrix(true, true);
-      const b = new THREE.Box3().setFromObject(g);
-      if (b.isEmpty() || !isFinite(b.min.x)) return false;
-      const height = b.max.y - b.min.y;
-      const width = b.max.x - b.min.x;
-      const depth = b.max.z - b.min.z;
+      const group = ref.current;
+      if (!group) return false;
+      group.updateWorldMatrix(true, true);
+      const bounds = new THREE.Box3().setFromObject(group);
+      if (bounds.isEmpty() || !isFinite(bounds.min.x)) return false;
+      const height = bounds.max.y - bounds.min.y;
+      const width = bounds.max.x - bounds.min.x;
+      const depth = bounds.max.z - bounds.min.z;
       if (width < 0.05 || depth < 0.05) return false; // 아직 모델이 안 붙었다
       if (height < MIN_HEIGHT) return true; // 납작한 물건 — 안 막고 끝낸다
-      const cx = (b.min.x + b.max.x) / 2;
-      const cz = (b.min.z + b.max.z) / 2;
+      const cx = (bounds.min.x + bounds.max.x) / 2;
+      const cz = (bounds.min.z + bounds.max.z) / 2;
       dynamicColliders.set(name, {
         minX: cx - (width / 2) * margin,
         maxX: cx + (width / 2) * margin,
         minZ: cz - (depth / 2) * margin,
         maxZ: cz + (depth / 2) * margin,
         // 손에 든 물건이 책상 위를 지나가려면 높이가 있어야 한다. 없으면 책상이 천장까지 솟은 벽이 된다.
-        minY: b.min.y,
-        maxY: b.max.y,
+        minY: bounds.min.y,
+        maxY: bounds.max.y,
       });
       return true;
     };
@@ -122,11 +122,11 @@ export function VendingMachineCollider({
   }, [name, enabled, box]);
   useFrame(() => {
     if (!enabled || !followsPush) return;
-    const b = dynamicColliders.get(name);
-    if (!b) return;
-    const d = getPushOffset();
-    b.minZ = box.minZ + d;
-    b.maxZ = box.maxZ + d;
+    const registered = dynamicColliders.get(name);
+    if (!registered) return;
+    const pushOffset = getPushOffset();
+    registered.minZ = box.minZ + pushOffset;
+    registered.maxZ = box.maxZ + pushOffset;
   });
   return null;
 }

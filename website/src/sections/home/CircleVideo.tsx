@@ -42,9 +42,9 @@ export default function CircleVideo({ src, poster, style }: CircleVideoProps) {
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      const y = window.scrollY;
-      const speed = Math.abs(y - lastY) / Math.max(1, now - lastTime);
-      lastY = y;
+      const scrollY = window.scrollY;
+      const speed = Math.abs(scrollY - lastY) / Math.max(1, now - lastTime);
+      lastY = scrollY;
       lastTime = now;
       if (!isVisible) return;
       const target = Math.min(MAX_PLAYBACK_RATE, 1 + speed * SCROLL_GAIN);

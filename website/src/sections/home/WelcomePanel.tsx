@@ -7,7 +7,7 @@ import { useStartLabel } from "@/services/siteStatus";
 import { signOut, type SessionUser } from "@/services/session";
 import { COLOR } from "@/styles/tokens";
 
-import { signupPanelStyle, primaryButtonStyle, primaryLabelStyle } from "./quickSignupStyles";
+import { primaryButtonStyle, primaryLabelStyle, signupPanelStyle } from "./quickSignupStyles";
 
 interface WelcomePanelProps {
   user: SessionUser;
@@ -35,6 +35,7 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const startLabel = useStartLabel("모험 시작하기");
   const infoItems = [
     ["나의 지역", user.region || "미정"],
     ["첫 번째 사건", "나주 · 앙암바위"],
@@ -42,17 +43,7 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
   ];
 
   return (
-    <div
-      style={{
-        ...signupPanelStyle,
-        height: "660px",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        gap: "24px",
-      }}
-      className={`u-stagger${isActive ? " is-active" : ""}`}
-    >
+    <div style={panelStyle} className={`u-stagger${isActive ? " is-active" : ""}`}>
       {/* 모노의 넓은 자간이 한글에 걸리면 글자가 흩어져 보여 영문만 모노로 쓴다. */}
       <div className="u-stagger__item" style={welcomeHeaderStyle}>
         <span style={onlineDotStyle} aria-hidden="true" />
@@ -76,7 +67,7 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
       </div>
 
       {/* 판 폭에서 어중간하게 꺾이지 않게 뜻 단위로 직접 줄을 나눈다. */}
-      <p className="u-stagger__item u-stagger__item--step-1" style={{ ...welcomeTextStyle, whiteSpace: "nowrap" }}>
+      <p className="u-stagger__item u-stagger__item--step-1" style={welcomeTextStyle}>
         전설 속에 봉인된 첫 번째 사건이 조사관님을
         <br />
         기다리고 있습니다. 지역의 단서를 모아 봉인을 풀고,
@@ -85,8 +76,8 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
       </p>
 
       <div className="u-stagger__item u-stagger__item--step-2" style={infoCardStyle}>
-        {infoItems.map(([label, value], i) => (
-          <div key={label} style={{ ...infoCellStyle, ...(i ? { borderLeft: "1px solid rgba(50,82,150,0.22)" } : {}) }}>
+        {infoItems.map(([label, value], index) => (
+          <div key={label} style={index === 0 ? infoCellStyle : infoDividedCellStyle}>
             <span style={infoLabelStyle}>{label}</span>
             <span style={infoValueStyle}>{value}</span>
           </div>
@@ -97,12 +88,12 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
         <button
           type="button"
           className="button button--primary"
-          style={{ ...primaryButtonStyle, cursor: "pointer", wordSpacing: "inherit" }}
+          style={startButtonStyle}
           onClick={() => navigate(START_GAME)}
         >
           <div style={glossStyle} />
-          <span className="button__label" style={{ position: "relative", ...primaryLabelStyle }}>
-            {useStartLabel("모험 시작하기")}
+          <span className="button__label" style={startLabelStyle}>
+            {startLabel}
           </span>
         </button>
 
@@ -112,12 +103,7 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
             마이페이지에서 기록 보기 →
           </button>
           <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            className="text-link"
-            style={{ ...textLinkStyle, color: COLOR.textSubtle }}
-            onClick={signOut}
-          >
+          <button type="button" className="text-link" style={signOutLinkStyle} onClick={signOut}>
             로그아웃
           </button>
         </div>
@@ -126,6 +112,15 @@ export default function WelcomePanel({ user }: WelcomePanelProps) {
   );
 }
 
+const panelStyle: CSSProperties = {
+  ...signupPanelStyle,
+  height: "660px",
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center",
+  gap: "24px",
+};
+
 const welcomeHeaderStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -133,8 +128,10 @@ const welcomeHeaderStyle: CSSProperties = {
   fontSize: "14px",
   color: COLOR.accent,
 };
+
 // 모노 가운뎃점은 한 칸을 크게 먹어 가는 세로선으로 나눈다.
 const headerDividerStyle: CSSProperties = { width: "1px", height: "12px", background: "rgba(111,134,191,0.45)" };
+
 const onlineDotStyle: CSSProperties = {
   width: "8px",
   height: "8px",
@@ -142,6 +139,7 @@ const onlineDotStyle: CSSProperties = {
   background: "#34d399",
   boxShadow: "0 0 10px rgba(52,211,153,0.7)",
 };
+
 const testBadgeStyle: CSSProperties = {
   marginLeft: "4px",
   padding: "3px 8px",
@@ -151,6 +149,7 @@ const testBadgeStyle: CSSProperties = {
   fontSize: "12px",
   letterSpacing: "0.4px",
 };
+
 const greetingStyle: CSSProperties = {
   fontFamily: FONT.body,
   fontWeight: 500,
@@ -159,6 +158,7 @@ const greetingStyle: CSSProperties = {
   color: "#c9d2ee",
   letterSpacing: "-0.3px",
 };
+
 // 닉네임과 「님」은 본문 글꼴 하나로 — 표제 글꼴은 영문 전용이라 한글이 대체 글꼴로 떨어진다.
 const nameStyle: CSSProperties = {
   fontFamily: FONT.body,
@@ -175,6 +175,7 @@ const nameStyle: CSSProperties = {
   textOverflow: "ellipsis",
   minWidth: 0,
 };
+
 // 한글은 같은 px 에서도 영문보다 글자 몸이 커서 작게 두어야 윗선이 맞는다.
 const honorificStyle: CSSProperties = {
   fontFamily: FONT.body,
@@ -184,6 +185,7 @@ const honorificStyle: CSSProperties = {
   color: "#8fa0c4",
   flexShrink: 0,
 };
+
 const welcomeTextStyle: CSSProperties = {
   margin: 0,
   fontFamily: FONT.body,
@@ -192,7 +194,9 @@ const welcomeTextStyle: CSSProperties = {
   lineHeight: 1.75,
   color: "#aab4c6",
   letterSpacing: "-0.2px",
+  whiteSpace: "nowrap",
 };
+
 const infoCardStyle: CSSProperties = {
   display: "flex",
   borderRadius: "14px",
@@ -200,6 +204,7 @@ const infoCardStyle: CSSProperties = {
   background: "rgba(5,11,26,0.72)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03)",
 };
+
 const infoCellStyle: CSSProperties = {
   flex: "1 0 0",
   display: "flex",
@@ -208,7 +213,11 @@ const infoCellStyle: CSSProperties = {
   padding: "16px 20px",
   minWidth: 0,
 };
+
+const infoDividedCellStyle: CSSProperties = { ...infoCellStyle, borderLeft: "1px solid rgba(50,82,150,0.22)" };
+
 const infoLabelStyle: CSSProperties = { fontFamily: FONT.body, fontWeight: 500, fontSize: "13px", color: "#7b879b" };
+
 const infoValueStyle: CSSProperties = {
   fontFamily: FONT.body,
   fontWeight: 700,
@@ -219,6 +228,11 @@ const infoValueStyle: CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
 };
+
+const startButtonStyle: CSSProperties = { ...primaryButtonStyle, cursor: "pointer", wordSpacing: "inherit" };
+
+const startLabelStyle: CSSProperties = { position: "relative", ...primaryLabelStyle };
+
 const welcomeLinksStyle: CSSProperties = {
   display: "flex",
   justifyContent: "center",
@@ -229,7 +243,10 @@ const welcomeLinksStyle: CSSProperties = {
   fontSize: "15px",
   color: COLOR.textDim,
 };
+
 const textLinkStyle: CSSProperties = {
   color: "#9fb2ea",
   cursor: "pointer",
 };
+
+const signOutLinkStyle: CSSProperties = { ...textLinkStyle, color: COLOR.textSubtle };

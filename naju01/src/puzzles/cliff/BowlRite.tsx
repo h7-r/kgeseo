@@ -194,7 +194,7 @@ function BowlRiteScene() {
       showNotice("귀때동이가 진흙에서 쑥 빠진다. 부리가 있어 물을 한곳에 뿌리기 좋다 — 독에서 물을 퍼 담자.", 5);
     };
 
-    return { later, placeBowl, startVision, breakBowls, pullJug };
+    return { placeBowl, startVision, breakBowls, pullJug };
   }, [rite, scoop]);
 
   usePrewarm(rite.root, spill.root, scoop.root);
@@ -455,19 +455,19 @@ function BowlRiteScene() {
     rite.jug.rotation.z = -0.14 - soaked * 0.12 + (soaked > 0 && soaked < 1 ? Math.sin(time * 14) * 0.02 : 0);
 
     // 그 뒤의 밤들
-    const v = vision.current;
-    if (v.time >= 0) {
+    const playback = vision.current;
+    if (playback.time >= 0) {
       // 영상이 틀어지고 있으면 영상의 시각이 기준 — 자막 · 소리 · 끝이 그림과 어긋나지 않게
-      v.time = rite.play.draw(v.time + dt);
-      const t = v.time;
+      playback.time = rite.play.draw(playback.time + dt);
+      const t = playback.time;
       // 자막 — 컷마다 한 줄, 영상 시각에 맞춰
       setFilmCaption(captionAt(MOON_CLIP_CAPTIONS, t));
       rite.play.material.opacity =
         THREE.MathUtils.smootherstep(t, 0.2, 1.0) *
         (1 - THREE.MathUtils.smootherstep(t, MOON_CLIP_SECONDS - MOON_CLIP_FADE, MOON_CLIP_SECONDS));
       for (const cue of MOON_CLIP_CUES) {
-        if (t < cue.at || v.fired.has(cue.at)) continue;
-        v.fired.add(cue.at);
+        if (t < cue.at || playback.fired.has(cue.at)) continue;
+        playback.fired.add(cue.at);
         audio.play(cue.sound);
         if (cue.shake) {
           director.cue({ 카메라: "흔들림", 세기: cue.shake });
@@ -546,7 +546,7 @@ function BowlRiteScene() {
   return null;
 }
 
-/** 모형 — 미르 라이브러리(국가유산청 CC BY 4.0). 다 놓인 뒤 받침 윗면 · 달빛이 닿는 자리 · 영상 판 자리를 잰다 */
+/** 모형 — 국가유산청 공개 모형(CC BY 4.0). 다 놓인 뒤 받침 윗면 · 달빛이 닿는 자리 · 영상 판 자리를 잰다 */
 function useRiteModels(rite: Rite, spill: Spill, scoop: Scoop) {
   useEffect(() => {
     let isAlive = true;

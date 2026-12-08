@@ -29,7 +29,7 @@ const OBJECTIVE_NAMES: Readonly<Record<string, string>> = {
   S3_SCALE: "눈물 자국",
   S3_KEY: "청동 열쇠와 함",
   S3_RIFT: "시공간 틈",
-  // 4 · 5스테이지 — 베타 기록 전용 ID(naju01/src/beta/lateObjectives.ts, 미르 11/16). 굵은 표식 CLIFF · GUT 는 아래 BETA_ONLY_NAMES
+  // 4 · 5스테이지 — 베타 기록 전용 ID(naju01/src/beta/lateObjectives.ts). 굵은 표식 CLIFF · GUT 는 아래 BETA_ONLY_NAMES
   P14: "정화수 세 그릇",
   P15: "끊긴 발자국",
   S4_POUCH: "아랑사의 주머니",
@@ -63,7 +63,7 @@ const BETA_ONLY_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * 베타 기록 화면의 목표 칸 — 코드 옆 괄호에 한글(미르 11/16). 서버 판정 코드는 어느 퍼즐인지 P 번호와 함께.
+ * 베타 기록 화면의 목표 칸 — 코드 옆 괄호에 한글. 서버 판정 코드는 어느 퍼즐인지 P 번호와 함께.
  * 모르는 코드 · 「(목표 없음)」은 그대로.
  */
 export function betaObjectiveLabel(id: string): string {
@@ -73,7 +73,7 @@ export function betaObjectiveLabel(id: string): string {
   return name ? `${id} (${name})` : id;
 }
 
-export const STAGE_NAMES: Readonly<Record<number, string>> = {
+const STAGE_NAMES: Readonly<Record<number, string>> = {
   1: "나루터",
   2: "바위 아래 · 물굴",
   3: "증언 능선",
@@ -84,7 +84,7 @@ export const STAGE_NAMES: Readonly<Record<number, string>> = {
 export const stageName = (stage: number): string =>
   `스테이지 ${stage} · ${STAGE_NAMES[stage] ?? ""}`.replace(/ · $/, "");
 
-export const JUDGE_LABELS: Readonly<Record<string, string>> = { server: "서버", screen: "화면", step: "걸음" };
+const JUDGE_LABELS: Readonly<Record<string, string>> = { server: "서버", screen: "화면", step: "걸음" };
 
 export const judgeLabel = (judge: string): string => JUDGE_LABELS[judge] ?? judge;
 
@@ -103,7 +103,7 @@ export const funnelLabel = (phase: string): string => FUNNEL_LABELS[phase] ?? ph
 const UNAVAILABLE_REASONS: Readonly<Record<string, string>> = {
   lobby_metrics_not_connected: "로비 집계 연결 전",
   no_time_series_source: "분 단위 기록 원천 없음",
-  // 코드 이름은 서버 계약 그대로(admin_api_v0.2_phase2.md, 미르 11/17) — 탈퇴 기능은 있고(#177) 월별 집계만 아직이다
+  // 코드 이름은 서버 계약 그대로(admin_api_v0.2_phase2.md) — 탈퇴 기능은 있고 월별 집계만 아직이다
   withdrawal_not_implemented: "탈퇴 집계 전",
   suspension_not_implemented: "정지 기능 전",
   no_completed_run: "시작과 사건 완주(풀려남 · 새벽)가 모두 기록된 회차 없음",

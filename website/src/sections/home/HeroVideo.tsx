@@ -26,10 +26,13 @@ const HERO_VIDEO_URL = "/hero-trailer-v12.mp4";
  * 예고편 파일 위아래에 구워진 검은 띠(1080 중 76줄씩)의 몫. 그대로 깔면 머리글 아래에 빈 띠가 생긴다.
  * 띠를 잘라 낸 그림이 칸을 덮게 맞춘다. 첫 장면 그림(포스터)도 같은 만큼 잘라 두었다.
  */
-export const TRAILER_LETTERBOX = 76 / 1080;
+const TRAILER_LETTERBOX = 76 / 1080;
 const TRAILER_CONTENT_HEIGHT = 1 - 2 * TRAILER_LETTERBOX;
 /** 끝 화면 반복 영상은 띠가 없는 16:9 */
 const AMBIENT_ASPECT = 16 / 9;
+/** 영상 크기를 아직 모를 때 쓰는 예고편 파일 크기 */
+const TRAILER_FILE_WIDTH = 1920;
+const TRAILER_FILE_HEIGHT = 1080;
 // 끝 화면 바탕 반복 영상. 예고편이 흐르기 시작한 뒤에야 받는다 — 첫 화면 로딩을 나눠 쓰지 않게.
 const AMBIENT_VIDEO_URL = "/hero-ambient-v2.mp4";
 // 이만큼 지나도 영상이 흐르지 않으면(자동 재생 막힘·느린 망) 예고편을 건너뛰고 끝 화면을 띄운다.
@@ -117,6 +120,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+/** scrub: 스크롤에 영상 시각을 묶는다 · trailer: 예고편으로 한 번 튼다 */
 type Mode = "scrub" | "trailer";
 
 interface HeroUniforms {
@@ -368,10 +372,12 @@ function mount(container: HTMLElement, onEnd: (canReplay: boolean) => void): Her
   // 칸마다 텍스처로 올리면 그 부담에 영상 칸이 버려져 끊겨 보였다. 캔버스는 끝 화면부터 맡는다.
   const showTrailerDirectly = () => {
     // 띠를 뺀 그림 영역이 칸을 덮을 만큼 키우고 가운데에 둔다. 띠는 칸(overflow:hidden) 밖으로 나가 잘린다.
-    const contentAspect = (video.videoWidth || 1920) / ((video.videoHeight || 1080) * TRAILER_CONTENT_HEIGHT);
+    const fileWidth = video.videoWidth || TRAILER_FILE_WIDTH;
+    const fileHeight = video.videoHeight || TRAILER_FILE_HEIGHT;
+    const contentAspect = fileWidth / (fileHeight * TRAILER_CONTENT_HEIGHT);
     video.style.cssText =
       `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);` +
-      `width:max(100cqw, calc(100cqh * ${contentAspect}));aspect-ratio:${video.videoWidth || 1920} / ${video.videoHeight || 1080};` +
+      `width:max(100cqw, calc(100cqh * ${contentAspect}));aspect-ratio:${fileWidth} / ${fileHeight};` +
       `height:auto;max-width:none;object-fit:fill;`;
     container.appendChild(video);
   };
@@ -439,8 +445,8 @@ function mount(container: HTMLElement, onEnd: (canReplay: boolean) => void): Her
 
     let zone = 0;
     for (const [center, width, strength] of SHAKE_ZONES) {
-      const x = (progress - center) / width;
-      zone += strength * Math.exp(-x * x);
+      const offset = (progress - center) / width;
+      zone += strength * Math.exp(-offset * offset);
     }
     const targetShake = isReducedMotion ? 0 : Math.min(1, Math.min(1, speed * SHAKE_GAIN) * (0.35 + zone));
     shake += (targetShake - shake) * 0.2;

@@ -8,7 +8,7 @@ interface StatusScreenProps {
   description?: ReactNode;
   action?: ReactNode;
   /** 카드 안에 들어가는 작은 판 */
-  compact?: boolean;
+  isCompact?: boolean;
 }
 
 const MARK: Record<StatusKind, string> = {
@@ -21,11 +21,11 @@ const MARK: Record<StatusKind, string> = {
 };
 
 /** 빈 상태 · 불러오는 중 · 오류 · 권한 없음을 한 모양으로 그린다. */
-export default function StatusScreen({ kind, title, description, action, compact }: StatusScreenProps) {
+export default function StatusScreen({ kind, title, description, action, isCompact }: StatusScreenProps) {
   const isAlert = kind === "error" || kind === "forbidden";
   return (
     <div
-      className={`adm-status adm-status--${kind}${compact ? " is-compact" : ""}`}
+      className={`adm-status adm-status--${kind}${isCompact ? " is-compact" : ""}`}
       role={isAlert ? "alert" : "status"}
       aria-busy={kind === "loading" || undefined}
     >
@@ -38,6 +38,6 @@ export default function StatusScreen({ kind, title, description, action, compact
 }
 
 /** 서버 API 가 아직 없는 화면. 무엇이 생기면 열리는지 적는다. */
-export function PendingScreen({ needs, compact }: { needs: string; compact?: boolean }) {
-  return <StatusScreen kind="pending" title="서버 연결 전 — 준비 중" description={needs} compact={compact} />;
+export function PendingScreen({ needs, isCompact }: { needs: string; isCompact?: boolean }) {
+  return <StatusScreen kind="pending" title="서버 연결 전 — 준비 중" description={needs} isCompact={isCompact} />;
 }

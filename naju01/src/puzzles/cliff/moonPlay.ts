@@ -4,10 +4,10 @@
  *   → 구렁이가 곁에 똬리를 틀고, 아비사가 손을 얹는다 → 길 쪽에서 횃불이 올라온다(마을 젊은이들). 아비사가 구렁이 앞을 막아선다
  *   → 물이 흔들려 그림이 깨진다. 그 뒤(굴림)는 보여 주지 않는다.
  * 구렁이가 올라온 벼랑 끝 바위 틈이 아랑사가 떨어진 자리다 — 발자국이 그리로 이어진다(FootTrail).
+ * 바위 위에서는 영상 파일(moonClip)을 튼다 — 이 그림은 굿판 그림패(gut/tagArt)와 엔딩 되짚기(ending)가 쓴다.
  * 시각은 초, 좌표는 그림판 px.
  */
 import { FILM, camera, createFilmScreen, drawMist, drawRiver, finishFilm } from "../ridge/shadowPlay";
-import type { FilmCaption } from "../filmCaption";
 import {
   INK,
   RIM,
@@ -39,23 +39,6 @@ const CUT = { kneel: 0, rise: 3.0, touch: 5.7, torch: 8.0, tear: 10.0 };
 const FILM_SECONDS = 11.7;
 /** 화면에는 이만큼 느리게 튼다 — 컷마다 무슨 일인지 읽을 틈을 준다 */
 const PACE = 1.3;
-/** 트는 시간(초) · 빛이 약해지며 영상이 사라지는 시간(끝에서) */
-export const MOON_PLAY_SECONDS = FILM_SECONDS * PACE;
-export const MOON_PLAY_FADE = 1.4;
-/** 자막 — 컷마다 한 줄(트는 시각). 그림이 깨지는 마지막 컷에는 글을 두지 않는다 — 그 뒤의 일은 굿판의 그림패가 말한다 */
-export const MOON_PLAY_CAPTIONS: readonly FilmCaption[] = [
-  { from: 0.5, to: CUT.rise * PACE, text: "아랑사가 떠난 뒤에도, 아비사는 밤마다 바위에 올랐어요." },
-  { from: CUT.rise * PACE, to: CUT.touch * PACE, text: "어느 밤, 벼랑 끝 바위 틈에서 구렁이가 올라왔어요." },
-  { from: CUT.touch * PACE, to: CUT.torch * PACE, text: "아비사는 구렁이를 두려워하지 않았어요." },
-  { from: CUT.torch * PACE, to: CUT.tear * PACE, text: "그 모습을 마을 젊은이들이 보았어요." },
-];
-/** 소리 — at 은 트는 시각 */
-export const MOON_PLAY_CUES: { at: number; sound: "우르릉" | "징" | "첨벙" | "전환"; shake?: number }[] = [
-  { at: 0.1, sound: "징" },
-  { at: (CUT.rise + 0.5) * PACE, sound: "우르릉" },
-  { at: CUT.torch * PACE, sound: "전환" },
-  { at: CUT.tear * PACE, sound: "첨벙", shake: 0.14 },
-];
 
 interface Layers {
   sky: HTMLCanvasElement;
@@ -401,7 +384,7 @@ function cutRise(g: Pen, art: Layers, t: number, length: number) {
     const ground = sideGroundAt(gapX);
     const sway = Math.sin(t * 1.5) * size * 0.05;
     const base: Point = [gapX + size * 0.04, ground + size * 0.5];
-    // 곧게 솟으면 「파이프 · 잠망경」으로 읽혔다(11/11 독해 시험) — 몸이 S 로 굽이치고, 목 끝이 앞으로 넘어와 머리가 아래를 굽어본다
+    // 곧게 솟으면 「파이프 · 잠망경」으로 읽힌다 — 몸이 S 로 굽이치고, 목 끝이 앞으로 넘어와 머리가 아래를 굽어본다
     const top = ground + size * 0.2 - rise * size * 1.12;
     const head: Point = [gapX - size * (0.1 + 0.2 * rise) + sway, top + size * 0.16 * rise];
     const span = base[1] - top;
@@ -536,13 +519,13 @@ function cutTear(g: Pen, art: Layers, t: number) {
   const { canvas } = art.held;
   const band = 3;
   for (let y = 0; y < H; y += band) {
-    // 물에 비친 그림이 흔들리듯 — 부드러운 물결만(줄마다 튀는 지직거림은 「화면 고장」으로 읽혔다, 11/11 독해 시험)
+    // 물에 비친 그림이 흔들리듯 — 부드러운 물결만. 줄마다 튀는 지직거림은 「화면 고장」으로 읽힌다
     const wave = Math.sin(y * 0.035 - t * 7) * (6 + 46 * u) * u + Math.sin(y * 0.011 + t * 3) * 24 * u * u;
     g.globalAlpha = 1 - smooth(clamp01((u - 0.35) / 0.65));
     g.drawImage(canvas, 0, y, W, band, wave, y, W, band);
   }
   g.globalAlpha = 1;
-  // 물낯이 흔들린다 — 한가운데(물 사발 자리)에서 고리가 번져 나간다. 전에는 지그재그 흰 금이라 「벼락」으로 읽혔다
+  // 물낯이 흔들린다 — 한가운데(물 사발 자리)에서 고리가 번져 나간다. 지그재그 흰 금은 「벼락」으로 읽힌다
   for (let k = 0; k < 5; k++) {
     const age = t * 1.1 - k * 0.22;
     if (age <= 0) continue;

@@ -10,8 +10,8 @@ import { computeTargetBox, formatBoxStyle, useFlipTransition } from "./useFlipTr
 import { useKeyboardShortcuts, useWheelControl } from "./usePlayerShortcuts";
 import { useVideoPlayback, useVolume } from "./useVideoPlayback";
 
-const monoStyle: CSSProperties = { fontFamily: FONT.mono };
-const bodyStyle: CSSProperties = { fontFamily: FONT.body };
+const TOAST_DURATION = 700;
+const CONTROLS_HIDE_DELAY = 2600;
 
 /**
  * 원·카드를 누르면 그 자리에서 커지며 뜨는 큰 영상 플레이어. App 에 한 번만 놓는다.
@@ -44,7 +44,7 @@ function Player({ request }: PlayerProps) {
     videoRef,
   });
   const { toast, showToast } = useToast();
-  const { controlsVisible, setControlsVisible, scheduleControlsHide, wakeControls } = useControlsVisibility(
+  const { isControlsVisible, setIsControlsVisible, scheduleControlsHide, wakeControls } = useControlsVisibility(
     videoRef,
     isDraggingRef,
   );
@@ -54,7 +54,7 @@ function Player({ request }: PlayerProps) {
     trackRef,
     startTime,
     setIsMuted,
-    setControlsVisible,
+    setIsControlsVisible,
     showToast,
     wakeControls,
   });
@@ -74,7 +74,7 @@ function Player({ request }: PlayerProps) {
   });
   useWheelControl({ boxRef, videoRef, seekBy, changeVolume });
 
-  const isIdle = isExpanded && !controlsVisible && isPlaying;
+  const isIdle = isExpanded && !isControlsVisible && isPlaying;
   const playerClassName = [
     "player",
     isExpanded && !isCollapsing && "is-expanded",
@@ -164,8 +164,6 @@ function Player({ request }: PlayerProps) {
   );
 }
 
-const TOAST_DURATION = 700;
-
 interface Toast {
   icon: IconName;
   text: string;
@@ -188,29 +186,27 @@ function useToast() {
   return { toast, showToast };
 }
 
-const CONTROLS_HIDE_DELAY = 2600;
-
 /** 재생 중 마우스가 멈추면 조작 막대를 숨긴다. 진행 줄을 끄는 동안은 숨기지 않는다. */
 function useControlsVisibility(videoRef: RefObject<HTMLVideoElement | null>, isDraggingRef: RefObject<boolean>) {
   const hideTimerRef = useRef(0);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isControlsVisible, setIsControlsVisible] = useState(true);
 
   const scheduleControlsHide = useCallback(() => {
     clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
       const element = videoRef.current;
-      if (element && !element.paused && !isDraggingRef.current) setControlsVisible(false);
+      if (element && !element.paused && !isDraggingRef.current) setIsControlsVisible(false);
     }, CONTROLS_HIDE_DELAY);
   }, [videoRef, isDraggingRef]);
 
   const wakeControls = useCallback(() => {
-    setControlsVisible(true);
+    setIsControlsVisible(true);
     scheduleControlsHide();
   }, [scheduleControlsHide]);
 
   useEffect(() => () => clearTimeout(hideTimerRef.current), []);
 
-  return { controlsVisible, setControlsVisible, scheduleControlsHide, wakeControls };
+  return { isControlsVisible, setIsControlsVisible, scheduleControlsHide, wakeControls };
 }
 
 /** 전체 화면 여부와, 전체 화면이 아닐 때 창 크기에 맞춘 상자. */
@@ -240,3 +236,6 @@ function useFullscreen(boxRef: RefObject<HTMLDivElement | null>) {
 
   return { box, isFullscreen, toggleFullscreen };
 }
+
+const monoStyle: CSSProperties = { fontFamily: FONT.mono };
+const bodyStyle: CSSProperties = { fontFamily: FONT.body };

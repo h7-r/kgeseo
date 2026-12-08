@@ -16,13 +16,15 @@ const OUTLINE_MARGIN = 1.12;
 const GROOVE_CELLS = 14;
 /** 끼울 때 이만큼(미터) 위에서 내려앉는다 · 걸리는 시간(초) */
 const SEAT_DROP = 0.1;
+const SEAT_SECONDS = 0.45;
 /** 들어앉은 구렁이상이 홈에 잠기는 깊이(미터) — 몸통이 윗면 위로 떠 있으면 비스듬히 볼 때 홈과 어긋나 보인다 */
 const SEAT_SINK = 0.01;
 /** 들어앉은 뒤 이만큼(초) 지나면 돌이 풀리듯 살아나 홈을 떠난다(serpentRun) */
 export const ALIVE_AT = 1.1;
+/** 살아난 뒤 돌상이 풀려 사라지는 데 걸리는 시간(초) — 그동안 산 몸이 그 자리에서 풀려나온다 */
+const MELT_SECONDS = 0.5;
 /** 윗면의 기울기를 재는 간격(미터) */
 const SLOPE_SPAN = 0.14;
-const SEAT_SECONDS = 0.45;
 const WHITE = new THREE.MeshBasicMaterial({ color: "#FFFFFF" });
 
 /**
@@ -105,7 +107,7 @@ export function buildSerpentStone() {
   return part;
 }
 
-export type SerpentStone = ReturnType<typeof buildSerpentStone>;
+type SerpentStone = ReturnType<typeof buildSerpentStone>;
 
 /**
  * 홈 판을 다시 짠다 — 홈 방향으로 돌린 격자의 꼭짓점을 하나하나 윗면(heightAt, 유닛)에 올린다. uv 는 윤곽 그림과 맞춘다
@@ -218,9 +220,6 @@ export function fitFigure(part: SerpentStone, gl: THREE.WebGLRenderer, source: T
   part.grooveMaterial.uniforms.uMask.value = outline.texture;
   part.groove.visible = true;
 }
-
-/** 살아난 뒤 돌상이 풀려 사라지는 데 걸리는 시간(초) — 그동안 산 몸이 그 자리에서 풀려나온다 */
-const MELT_SECONDS = 0.5;
 
 /** 끼운 뒤 seconds 초의 모습 — 안 끼웠으면 음수. 살아나 홈을 떠난 뒤(ALIVE_AT)에는 빈 홈만 남는다 */
 export function updateSerpentStone(part: SerpentStone, seconds: number) {

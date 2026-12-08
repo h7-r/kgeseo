@@ -65,6 +65,8 @@ const STONEFISH_LUMPS = [
 ];
 /** 오징어 몸통의 갈색 점 — z 자리 */
 const SQUID_SPOTS = [0.05, 0.11, 0.17, 0.23, 0.29, 0.35];
+/** 멸치 떼가 도는 자리 — 떼 중심에서 사방 3칸 */
+const ANCHOVY_ROAM_REGIONS = ANCHOVY_SCHOOLS.map(([x, z]) => ({ x: [x - 3, x + 3], z: [z - 3, z + 3] }));
 
 export default function SeaLife() {
   const isShown = useCaveShown();
@@ -147,8 +149,7 @@ export default function SeaLife() {
       if (group) updateStonefish(mover, group, materials.stonefish[i], i, frame);
     });
     assets.anchovies.forEach((school, i) => {
-      const [x, z] = ANCHOVY_SCHOOLS[i];
-      updateSchool(school, 0.075, { x: [x - 3, x + 3], z: [z - 3, z + 3] }, 0.7, frame);
+      updateSchool(school, 0.075, ANCHOVY_ROAM_REGIONS[i], 0.7, frame);
     });
     updateSchool(assets.minnows, SPECIES[0].size, MINNOW_REGION, 0.55, frame);
     updateInkCloud(ink, frame.dt);

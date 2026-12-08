@@ -284,7 +284,7 @@ export function makeDialFaceTexture() {
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d")!;
   const center = size / 2;
-  /** 물레 반지름에 대한 몫 → 그림판 toPixels(바깥 반지름 = DIAL_FACE.outer) */
+  /** 물레 반지름에 대한 몫 → 그림판 픽셀(바깥 반지름 = DIAL_FACE.outer) */
   const toPixels = (fractionOfDial: number) => (fractionOfDial / DIAL_FACE.outer) * (size / 2);
   drawStoneGrain(g, size, size, {
     seed: 7319,

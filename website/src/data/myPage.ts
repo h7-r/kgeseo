@@ -2,6 +2,8 @@
  * 마이페이지 여섯 탭. 내 진행 · 업적 · 아이템은 서버의 내 저장본에서 그린다(lib/myProgress).
  * keywords 는 사이트 검색이 이 탭을 찾게 하는 말이다 — 사람마다 다른 값은 색인에 넣지 않는다.
  */
+import type { Pair } from "./pair";
+
 export const MY_PAGE_TABS = [
   { id: "history", label: "내 진행", keywords: "진행 현황 사건 스테이지 나주 앙암바위 이어 하기 마지막 저장 튜토리얼" },
   { id: "inquiries", label: "내 문의", keywords: "내 문의 내역 1:1 문의 접수 답변 고객센터" },
@@ -17,12 +19,10 @@ export const MY_PAGE_TABS = [
 
 export type MyPageTabId = (typeof MY_PAGE_TABS)[number]["id"];
 
-type Pair = readonly [label: string, value: string];
-
 /**
  * 계정 설정에서 실제로 동작하는 항목.
  * 나머지(2단계 인증·계정 연동 등)는 서버가 있어야 해서 action 없이 「준비 중」으로 둔다.
- * 회원 탈퇴는 POST /me/withdrawal(#177), 처리 정지 요청은 1:1 문의로 받는다(처리방침의 권리 행사 창구).
+ * 회원 탈퇴는 POST /me/withdrawal, 처리 정지 요청은 1:1 문의로 받는다(처리방침의 권리 행사 창구).
  */
 export type AccountAction = "changePassword" | "exportData" | "signOut" | "withdraw" | "requestByInquiry";
 
@@ -52,7 +52,7 @@ export const MY_PAGE_CONTENT: MyPageContent = {
         items: [
           { label: "비밀번호 변경", value: "변경하기", action: "changePassword" },
           { label: "2단계 인증", value: "활성화" },
-          // 실제 로그인 기록은 서버에 아직 없다 — 브라우저 시연용 가짜 기록을 보여 주던 창은 뺐다(미르 11/16). 보여 줄지는 나중에 정한다
+          // 실제 로그인 기록은 서버에 아직 없다 — 가짜 기록을 보여 주지 않으려고 「준비 중」으로 둔다
           { label: "로그인 기록", value: "준비 중" },
         ],
       },
@@ -60,7 +60,7 @@ export const MY_PAGE_CONTENT: MyPageContent = {
         title: "알림",
         items: [
           { label: "알림 설정", value: "설정 보기" },
-          // 메일 발송 기능이 아직 없다(서버에 수신 여부 칸도 없음) — 브라우저에만 저장되던 흉내 스위치는 뺐다(11/18)
+          // 메일 발송 기능이 아직 없다(서버에 수신 여부 칸도 없음) — 브라우저에만 저장되는 스위치는 두지 않는다
           { label: "이메일 수신", value: "준비 중" },
         ],
       },

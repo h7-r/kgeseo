@@ -84,14 +84,14 @@ function applyUpwardFacing(geo: THREE.BufferGeometry) {
   for (const attribute of Object.values(geo.attributes)) {
     if (!(attribute instanceof THREE.BufferAttribute)) continue;
     const size = attribute.itemSize;
-    const arr = attribute.array;
+    const values = attribute.array;
     for (let f = 0; f + 2 < attribute.count; f += 3)
       for (let c = 0; c < size; c++) {
         const i = (f + 1) * size + c;
         const j = (f + 2) * size + c;
-        const t = arr[i];
-        arr[i] = arr[j];
-        arr[j] = t;
+        const swapped = values[i];
+        values[i] = values[j];
+        values[j] = swapped;
       }
     attribute.needsUpdate = true;
   }
@@ -170,8 +170,8 @@ export function buildSlopePath({
 
   const emit = (q: RibbonPoint) => {
     positions.push(q.x * UNITS_PER_METER, q.y * UNITS_PER_METER, q.z * UNITS_PER_METER);
-    const cc = colorAt(q);
-    colors.push(cc.r, cc.g, cc.b);
+    const color = colorAt(q);
+    colors.push(color.r, color.g, color.b);
     // 진행 방향 = 가로 법선을 90° 돌린 것
     pathGrain.push(-q.p.nz, q.p.nx, q.u);
   };
@@ -249,9 +249,9 @@ export function buildSlopePath({
           const spread = spreadAt(q);
           return { x: q.x + q.p.nx * spread * sideSign, z: q.z + q.p.nz * spread * sideSign };
         };
-        const fa = footAt(a);
-        const fb = footAt(b);
-        if (otherPathAt(fa.x, fa.z) || otherPathAt(fb.x, fb.z)) continue;
+        const footA = footAt(a);
+        const footB = footAt(b);
+        if (otherPathAt(footA.x, footA.z) || otherPathAt(footB.x, footB.z)) continue;
       }
 
       // v = 0(갓길 끝) ~ 1(땅바닥)
@@ -264,15 +264,15 @@ export function buildSlopePath({
         const x0 = q.x + q.p.nx * outward * sideSign;
         const z0 = q.z + q.p.nz * outward * sideSign;
         const y = q.y + (ground - q.y) * v;
-        const r = carve(x0, y, z0);
-        const dd = (r.d - bias) * Math.sin(Math.PI * Math.min(1, v * 1.05)); // 위·아래 이음매는 0
+        const cut = carve(x0, y, z0);
+        const depth = (cut.d - bias) * Math.sin(Math.PI * Math.min(1, v * 1.05)); // 위·아래 이음매는 0
         return {
-          x: x0 - q.p.nx * dd * sideSign,
+          x: x0 - q.p.nx * depth * sideSign,
           y,
-          z: z0 - q.p.nz * dd * sideSign,
-          d: dd,
-          layerIndex: r.layerIndex,
-          t: r.t,
+          z: z0 - q.p.nz * depth * sideSign,
+          d: depth,
+          layerIndex: cut.layerIndex,
+          t: cut.t,
           below: v,
         };
       };
@@ -280,13 +280,13 @@ export function buildSlopePath({
       for (let j = 0; j < skirtRows; j++) {
         const v0 = j / skirtRows;
         const v1 = (j + 1) / skirtRows;
-        const P = [skirtPoint(0, v0), skirtPoint(1, v0), skirtPoint(1, v1), skirtPoint(0, v1)];
+        const corners = [skirtPoint(0, v0), skirtPoint(1, v0), skirtPoint(1, v1), skirtPoint(0, v1)];
         const order = sideSign < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
         // 넓이 0 인 삼각형은 버린다 — 길이 0 법선이 나와 조명을 아무리 올려도 새까만 띠로 남는다
         for (let t = 0; t < order.length; t += 3) {
-          const p1 = P[order[t]];
-          const p2 = P[order[t + 1]];
-          const p3 = P[order[t + 2]];
+          const p1 = corners[order[t]];
+          const p2 = corners[order[t + 1]];
+          const p3 = corners[order[t + 2]];
           const ux = p2.x - p1.x;
           const uy = p2.y - p1.y;
           const uz = p2.z - p1.z;

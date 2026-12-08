@@ -11,6 +11,7 @@ import {
 } from "../api/stats";
 import { useAdminResource, type Resource } from "../api/useAdminResource";
 import ResourceView from "../auth/ResourceView";
+import { monthDayLabel } from "../lib/dateRange";
 import { formatDateTime, formatNumber, percent } from "../lib/format";
 import { providerLabel } from "../lib/memberSearch";
 import { useQueryChoice } from "../lib/useQueryChoice";
@@ -20,12 +21,12 @@ import LineChart from "../ui/LineChart";
 import Modal from "../ui/Modal";
 import Panel from "../ui/Panel";
 import PillTabs from "../ui/PillTabs";
+import SignupTable from "../ui/SignupTable";
 import StatCard from "../ui/StatCard";
 import { PendingScreen } from "../ui/StatusScreen";
 import ServerStatusPanel from "./ServerStatusPanel";
-import { SignupTable } from "./UserStatsPage";
 
-/** 회원 통계에 관리자 계정을 넣을지(관리자 API v0.2 D7). 기본은 뺀다. */
+/** 회원 통계에 관리자 · 테스트 계정을 넣을지. 기본은 뺀다. */
 const SCOPES = [
   { id: "members", label: "관리자 · 테스트 계정 제외" },
   { id: "all", label: "관리자 · 테스트 계정 포함" },
@@ -39,7 +40,12 @@ export function StatsScopeTabs() {
   return <PillTabs label="회원 통계 범위" items={SCOPES} activeId={scope} onSelect={setScope} />;
 }
 
-type Detail = "dau" | "members" | "signups" | "sessions";
+type DetailKind = "dau" | "members" | "signups" | "sessions";
+
+/** 그래프 · 상세 창이 묻는 기간 — 패널 제목의 「최근 7일」 · 「최근 30일」 문구와 맞춘다 */
+const TRAFFIC_DAYS = 7;
+const GAME_DAYS = 30;
+const MEMBER_MONTHS = 6;
 
 /**
  * 대시보드. 숫자 카드는 통계 요약 API 의 실제 값이고, 누르면 가운데 창에서 「누가 · 몇 명」을 펼친다.
@@ -49,9 +55,11 @@ export default function DashboardPage() {
   const [scope] = useStatsScope();
   const includeInternal = scope === "all";
   const [resource, retry] = useAdminResource(`stats:${scope}`, (signal) => fetchStatsSummary(includeInternal, signal));
-  const [traffic] = useAdminResource(`traffic:7:${scope}`, (signal) => fetchStatsTraffic(7, includeInternal, signal));
-  const [game] = useAdminResource("game:30", (signal) => fetchStatsGame(30, signal));
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [traffic] = useAdminResource(`traffic:${TRAFFIC_DAYS}:${scope}`, (signal) =>
+    fetchStatsTraffic(TRAFFIC_DAYS, includeInternal, signal),
+  );
+  const [game] = useAdminResource(`game:${GAME_DAYS}`, (signal) => fetchStatsGame(GAME_DAYS, signal));
+  const [detail, setDetail] = useState<DetailKind | null>(null);
   // 미답변 1:1 문의 수 — 요약이 오기 전엔 모른다
   const openInquiries = resource.status === "ready" ? resource.data.inquiries.open : null;
 
@@ -88,11 +96,11 @@ export default function DashboardPage() {
               label="최근 7일 일별 회원 DAU"
               series={{
                 name: "회원 DAU",
-                points: traffic.data.daily.map((day) => ({ label: day.date.slice(5), value: day.members_dau })),
+                points: traffic.data.daily.map((day) => ({ label: monthDayLabel(day.date), value: day.members_dau })),
               }}
               compare={{
                 name: "게스트",
-                points: traffic.data.daily.map((day) => ({ label: day.date.slice(5), value: day.guests_dau })),
+                points: traffic.data.daily.map((day) => ({ label: monthDayLabel(day.date), value: day.guests_dau })),
               }}
               unit="명"
               xAxisLabel="날짜(월-일)"
@@ -155,14 +163,14 @@ export default function DashboardPage() {
 
 function ChartWait({ resource }: { resource: Resource<unknown> }) {
   return resource.status === "loading" ? (
-    <PendingScreen compact needs="불러오는 중…" />
+    <PendingScreen isCompact needs="불러오는 중…" />
   ) : (
-    <PendingScreen compact needs="집계를 불러오지 못했습니다. 새로고침해 주세요." />
+    <PendingScreen isCompact needs="집계를 불러오지 못했습니다. 새로고침해 주세요." />
   );
 }
 
 /** 카드 넷은 누르면 상세 창. 동시접속은 로비 집계 전이라 「준비 중」(누를 수 없다). */
-function SummaryCards({ stats, onOpen }: { stats: StatsSummary; onOpen: (kind: Detail) => void }) {
+function SummaryCards({ stats, onOpen }: { stats: StatsSummary; onOpen: (kind: DetailKind) => void }) {
   const { members, activity, excluded, play_sessions: sessions } = stats;
   return (
     <section className="adm-summary" aria-label="오늘 숫자">
@@ -239,7 +247,7 @@ function DetailModal({
   includeInternal,
   onClose,
 }: {
-  kind: Detail;
+  kind: DetailKind;
   stats: StatsSummary;
   includeInternal: boolean;
   onClose: () => void;
@@ -298,8 +306,8 @@ function MembersDetailModal({
   meta: string;
   onClose: () => void;
 }) {
-  const [resource, retry] = useAdminResource(`members:6:${includeInternal}`, (signal) =>
-    fetchStatsMembers(6, includeInternal, signal),
+  const [resource, retry] = useAdminResource(`members:${MEMBER_MONTHS}:${includeInternal}`, (signal) =>
+    fetchStatsMembers(MEMBER_MONTHS, includeInternal, signal),
   );
   const title = kind === "signups" ? "오늘 신규 가입" : "총 회원수";
   return (
@@ -307,7 +315,7 @@ function MembersDetailModal({
       title={title}
       meta={`${meta} · 이 창을 열면 「회원 통계 조회」 기록이 한 줄 남습니다`}
       onClose={onClose}
-      wide
+      isWide
     >
       <ResourceView resource={resource} retry={retry} loadingText="회원 통계를 불러오고 있습니다">
         {(members) =>

@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useId, useRef, type CSSProperties, type RefObject } from "react";
 
 import marqueeBackground from "@/assets/images/imgMarqueeBg.svg";
-import { FONT } from "@/lib/style";
+import { SUPPORT_EMAIL } from "@/data/contact";
 import { usePrefersReducedMotion } from "@/lib/motionPreference";
+import { FONT } from "@/lib/style";
 import { QUERY, ROUTES, SOCIAL_LINKS, useSiteNavigate, withQuery, type NavTarget } from "@/navigation/routes";
 import { COLOR } from "@/styles/tokens";
-import { SUPPORT_EMAIL } from "@/data/contact";
 
 /** 띠를 따라 오른쪽으로 흐르는 글귀. 한 벌 끝에 ✦ 를 붙여 다음 벌과 이어 붙인다. */
 const BAND_PHRASES = [
@@ -93,11 +93,11 @@ export default function Marquee() {
           <BandText />
 
           <div style={legalStyle}>
-            <p style={{ margin: 0, lineHeight: 1.55 }}>
+            <p style={legalLineStyle}>
               ESCAPE THE LEGEND의 로고 · 캐릭터 · 명칭을 비롯해 이와 관련된 모든 고유한 표현은 LATENT SPACE의 독점
               자산입니다.
             </p>
-            <p style={{ margin: 0, lineHeight: 1.55 }}>LATENT SPACE | {SUPPORT_EMAIL}</p>
+            <p style={legalLineStyle}>LATENT SPACE | {SUPPORT_EMAIL}</p>
           </div>
 
           <div
@@ -132,7 +132,7 @@ export default function Marquee() {
                   target="_blank"
                   rel="noreferrer noopener"
                   aria-label={`${label} (새 창)`}
-                  style={{ ...socialBoxStyle, cursor: "pointer" }}
+                  style={socialLinkStyle}
                 >
                   {icon}
                 </a>
@@ -160,7 +160,7 @@ export default function Marquee() {
   );
 }
 
-// 글귀가 앉는 곡선. 예전 글귀 자리에 맞춘 포물선 y = -2 + 30·((x - 957) / 668)² 를 띠 폭 전체로 늘린 것.
+// 글귀가 앉는 곡선. 포물선 y = -2 + 30·((x - 957) / 668)² 를 띠 폭 전체로 늘린 것.
 const BAND_WIDTH = 1915;
 const CURVE_CENTER_X = 957;
 const CURVE_TOP_Y = -2;
@@ -172,7 +172,7 @@ const BAND_PATH = `M 0 ${curveY(0)} Q ${CURVE_CENTER_X} ${2 * CURVE_TOP_Y - curv
 const BAND_GAP = 13;
 /** 흐르는 빠르기(무대 px/초). 시작 단추 밑 심장박동 빛보다 조금 느리다. */
 const BAND_SPEED = 58;
-/** 멈춰 있을 때 한 벌이 예전 자리(첫 글자 x 226)에 오도록 앞 간격만큼 당긴 값. */
+/** 멈춰 있을 때 한 벌의 첫 글자가 x 226 에 오도록 앞 간격만큼 당긴 값. */
 const BAND_REST_OFFSET = 226 - BAND_GAP;
 /** 띠 폭(1915)보다 한 벌(≈1500)이 짧아, 밀리는 동안 빈틈이 없으려면 세 벌이 필요하다. */
 const BAND_COPIES = 3;
@@ -194,7 +194,7 @@ function BandText() {
   const measureRef = useRef<SVGTextElement>(null);
   useBandFlow(svgRef, textPathRef, measureRef);
 
-  const copies = Array.from({ length: BAND_COPIES }, (_, copy) => <BandCopy key={copy} />);
+  const copies = Array.from({ length: BAND_COPIES }, (_, copyIndex) => <BandCopy key={copyIndex} />);
 
   return (
     <svg
@@ -337,7 +337,7 @@ function BandArc() {
   const id = useId().replace(/:/g, "");
   const gradientId = `band-arc-gradient${id}`;
   const blurId = `band-arc-blur${id}`;
-  const d = `M 0 ${ARC_HEIGHT} A ${ARC_WIDTH / 2} ${ARC_HEIGHT} 0 0 1 ${ARC_WIDTH} ${ARC_HEIGHT}`;
+  const arcPath = `M 0 ${ARC_HEIGHT} A ${ARC_WIDTH / 2} ${ARC_HEIGHT} 0 0 1 ${ARC_WIDTH} ${ARC_HEIGHT}`;
 
   return (
     <svg
@@ -361,7 +361,7 @@ function BandArc() {
         </filter>
       </defs>
       <path
-        d={d}
+        d={arcPath}
         fill="none"
         stroke={`url(#${gradientId})`}
         strokeWidth="4.4"
@@ -369,7 +369,7 @@ function BandArc() {
         opacity="0.8"
         filter={`url(#${blurId})`}
       />
-      <path d={d} fill="none" stroke={`url(#${gradientId})`} strokeWidth="1.8" strokeLinecap="round" />
+      <path d={arcPath} fill="none" stroke={`url(#${gradientId})`} strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -409,6 +409,8 @@ const legalStyle: CSSProperties = {
   textAlign: "center",
 };
 
+const legalLineStyle: CSSProperties = { margin: 0, lineHeight: 1.55 };
+
 const socialBoxStyle: CSSProperties = {
   width: "44px",
   height: "44px",
@@ -421,6 +423,8 @@ const socialBoxStyle: CSSProperties = {
   justifyContent: "center",
   boxSizing: "border-box",
 };
+
+const socialLinkStyle: CSSProperties = { ...socialBoxStyle, cursor: "pointer" };
 
 const bottomRowStyle: CSSProperties = {
   position: "absolute",

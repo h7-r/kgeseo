@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 import { director } from "../../scene/immersion/director";
 import { M } from "../units";
-import { stirSand, teleportPlayer } from "./caveState";
+import { INNER_FLOOR, stirSand, teleportPlayer } from "./caveState";
 import {
   BEAM_TRAVEL,
   BLINKS,
@@ -21,7 +21,6 @@ import {
   SUCK_SECONDS,
   type Current,
 } from "./chamberLayout";
-import { INNER_FLOOR } from "./caveState";
 
 /** 물길에 빨려 든다 — 점점 빨라지며 구멍 쪽으로 끌려가고, 화면이 흔들리다 두 번 캄캄하게 깜빡이고 하얗게 덮인다. 끝나면 true */
 export function pullIntoExit(

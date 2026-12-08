@@ -20,6 +20,9 @@ import {
 
 const DRAFT_SCHEMA_VERSION = 1;
 const BODY_ASSET_VERSION = String(MESH_MODEL_VERSION);
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export type BodyFieldKey =
   | "heightScale"
@@ -111,15 +114,15 @@ function getBodyFieldDefault(field: BodyField, gender: AvatarGender): number {
 /** 코드에 적힌 시작값 — 시작 칸(startTicks). 시작 칸을 안 적은 항목은 기본값이다. */
 function getBodyFieldCodeStart(field: BodyField, gender: AvatarGender): number {
   const tick = field.startTicks?.[gender];
-  // 범위 안으로 — 렌더러 기본값이 화면 범위 밖이면 처음 열 때(보정을 거침)와 성별을 처음 누르거나 「되돌리기」한 값이 서로 달랐다
-  // (팔 길이 0.7 · 하한 0.78 — 해랑이 하한을 0.7 로 내려 맞췄다(#92), 이건 다음에 또 어긋날 때의 안전장치)
+  // 범위 안으로 — 렌더러 기본값이 화면 범위 밖이면 처음 열 때(보정을 거침)와 성별을 처음 누르거나 「되돌리기」한 값이 서로 달라진다.
+  // 지금은 범위가 기본값을 품지만(팔 길이 기본 0.7 = 하한 0.7) 다시 어긋날 때의 안전장치로 둔다
   if (tick === undefined) return clamp(getBodyFieldDefault(field, gender), field.min, field.max);
   const ticks = computeTickValues(field, gender);
   return ticks[Math.max(0, Math.min(ticks.length - 1, tick))].value;
 }
 
 /**
- * 그 성별의 시작값 — 처음 열릴 때 · 「되돌리기」 · 초기화 때 놓이는 값. 미르가 정한 시작 모습(catalog.startLooks)이 있으면 그 값,
+ * 그 성별의 시작값 — 처음 열릴 때 · 「되돌리기」 · 초기화 때 놓이는 값. 시작 모습 창에서 정한 모습(catalog.startLooks)이 있으면 그 값,
  * 없으면 코드의 시작 칸. 눈금(칸 이름)은 시작값이 아니라 기본값 기준이라 그대로다.
  */
 export function getBodyFieldStart(field: BodyField, gender: AvatarGender, catalog?: CharacterCatalog | null): number {
@@ -131,7 +134,7 @@ export function getBodyFieldStart(field: BodyField, gender: AvatarGender, catalo
 // 눈금의 가운데(defaultValue)와 시작 칸(startTicks)을 따로 둔다. 렌더러 기본값(어깨 1·팔 0.7)을 그대로 쓰되
 // 처음 모습이 나아 보이도록 몇 가지는 따로 잡는다(머리는 가장 작게, 팔·다리는 조금 가늘게, 살짝 마른 체형).
 // 1.00 으로 고쳐 적으면 초기화할 때마다 캐릭터가 달라진다.
-// 시작 칸은 2026-11-04 화면을 보고 맞춘 것 — 남성은 작은 손·260mm·넓은 어깨, 여성은 아주 작은 손·245mm·보통 어깨·조금 좁은 골반.
+// 시작 칸은 화면을 보고 맞춘 것 — 남성은 작은 손·260mm·넓은 어깨, 여성은 아주 작은 손·245mm·보통 어깨·조금 좁은 골반.
 export const BODY_FIELDS: readonly BodyField[] = [
   {
     key: "heightScale",
@@ -321,16 +324,6 @@ export function computeNearestTickIndex(ticks: readonly Tick[], value: number): 
 }
 
 // ── 초안 ──
-/** 그 성별의 시작 몸 치수 — catalog 를 주면 미르가 정한 시작 모습을 따른다 */
-export function getDefaultBodyParameters(
-  gender: AvatarGender = "masculine",
-  catalog?: CharacterCatalog | null,
-): BodyParameters {
-  return Object.fromEntries(
-    BODY_FIELDS.map((field) => [field.key, getBodyFieldStart(field, gender, catalog)]),
-  ) as BodyParameters;
-}
-
 /** 코드에 적힌 기본 모습 — newDefaults 착장 · 몸 시작 칸 · 원본(흰) 색. 시작 모습 파일이 없거나 틀린 칸을 메운다 */
 function getCodeDefaultAppearance(gender: AvatarGender, catalog: CharacterCatalog): DraftAppearance {
   return {
@@ -349,8 +342,8 @@ function getCodeDefaultAppearance(gender: AvatarGender, catalog: CharacterCatalo
 }
 
 /**
- * 그 성별을 처음 골랐을 때의 모습 — 미르가 시작 모습 창에서 정한 모습(catalog.startLooks)을 코드 기본값 위에서 보정한 것
- * (범위 밖 몸 치수는 끝값으로, 못 쓰는 아이템은 코드 기본 아이템으로). 정하지 않은 성별은 코드 기본값(미르 11/10).
+ * 그 성별을 처음 골랐을 때의 모습 — 시작 모습 창에서 정한 모습(catalog.startLooks)을 코드 기본값 위에서 보정한 것
+ * (범위 밖 몸 치수는 끝값으로, 못 쓰는 아이템은 코드 기본 아이템으로). 정하지 않은 성별은 코드 기본값.
  */
 export function getStartAppearance(gender: AvatarGender, catalog: CharacterCatalog): DraftAppearance {
   const fallback = getCodeDefaultAppearance(gender, catalog);
@@ -362,9 +355,6 @@ export function getStartAppearance(gender: AvatarGender, catalog: CharacterCatal
 export function createDefaultDraft(catalog: CharacterCatalog, gender: AvatarGender = "masculine"): CharacterDraft {
   return { schemaVersion: DRAFT_SCHEMA_VERSION, displayName: "", appearance: getStartAppearance(gender, catalog) };
 }
-
-const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -385,8 +375,8 @@ function normalizeAppearance(
   const body = { ...fallback.bodyParameters };
   const incomingBody = asRecord(source.bodyParameters);
   for (const field of BODY_FIELDS) {
-    const v = Number(incomingBody[field.key]);
-    if (Number.isFinite(v)) body[field.key] = clamp(v, field.min, field.max);
+    const size = Number(incomingBody[field.key]);
+    if (Number.isFinite(size)) body[field.key] = clamp(size, field.min, field.max);
   }
 
   const pick = (slot: CatalogSlot, id: unknown): string | null => {
@@ -405,10 +395,10 @@ function normalizeAppearance(
     incomingColors = { ...incomingColors, bottom: incomingColors.cloth };
   }
   for (const key of Object.keys(colors) as (keyof DraftColors)[]) {
-    const v = incomingColors[key];
+    const color = incomingColors[key];
     // 팔레트에 없는 색도 받는다(직접 고를 수 있다). 형식만 본다.
-    if (typeof v === "string" && HEX_COLOR.test(v)) colors[key] = v;
-    else if (typeof v === "string") notices.push(`${key} 색 형식이 잘못돼 기본값으로 바꿨습니다.`);
+    if (typeof color === "string" && HEX_COLOR.test(color)) colors[key] = color;
+    else if (typeof color === "string") notices.push(`${key} 색 형식이 잘못돼 기본값으로 바꿨습니다.`);
   }
 
   const equipment = asRecord(source.equipmentIds);
@@ -528,5 +518,5 @@ export function formatOutfitSummary(appearance: DraftAppearance, catalog: Charac
 }
 
 export function getSlotOptions(catalog: CharacterCatalog, slot: CatalogSlot, gender: AvatarGender): CatalogItem[] {
-  return getSlotItems(catalog, slot, gender).filter((it) => isKnownVariant(slot, gender, it.variant));
+  return getSlotItems(catalog, slot, gender).filter((item) => isKnownVariant(slot, gender, item.variant));
 }

@@ -35,10 +35,10 @@ export default function ChalkMark({
     const mesh = meshRef.current;
     const material = materialRef.current;
     if (!mesh || !material) return;
-    const v = strengthRef.current;
-    material.opacity = v;
+    const strength = strengthRef.current;
+    material.opacity = strength;
     // 투명 재질은 정렬 비용이 붙어 opacity 0 으로 계속 그리기보다 메시째 빼는 쪽이 싸다
-    mesh.visible = v > 0.01;
+    mesh.visible = strength > 0.01;
   });
   return (
     <mesh ref={meshRef} position={position} rotation={rotation} visible={false}>

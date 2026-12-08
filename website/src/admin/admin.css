@@ -335,11 +335,7 @@ html[data-admin] :focus-visible {
   }
 }
 
-.adm-toolbar {
-  display: flex;
-  gap: 8px;
-}
-.adm-search {
+.adm-search__label {
   flex: 1;
 }
 
@@ -444,13 +440,13 @@ html[data-admin] :focus-visible {
 }
 
 /* 검색 · 조회 조건 줄 */
-.adm-search-form {
+.adm-search__form {
   display: flex;
   flex: 1;
   gap: 8px;
   min-width: 0;
 }
-.adm-search-help {
+.adm-search__help {
   margin: 0;
   color: var(--admin-text-label);
   font-size: 13px;
@@ -876,19 +872,6 @@ td.adm-cell.is-mono {
   border: 1px solid var(--admin-line);
   border-radius: var(--admin-radius);
 }
-.adm-content-card__thumb {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  background: var(--admin-gray-soft);
-  color: var(--admin-text-label);
-  font-size: 13px;
-}
-.adm-content-card__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .adm-content-card__body {
   display: grid;
   gap: 4px;
@@ -1129,7 +1112,7 @@ td.adm-cell.is-mono {
   font-size: 13px;
 }
 
-/* ── 베타 기록(11/12) ─────────────────────── */
+/* ── 베타 기록 ────────────────────────────── */
 .adm-beta-tools {
   display: grid;
   gap: 12px;
@@ -1168,7 +1151,7 @@ td.adm-cell.is-mono {
   margin-bottom: 12px;
 }
 
-/* ── 2단계(11/12): 가운데 창 · 달력 기간 · 돋보기 검색칸 ─────────────── */
+/* ── 가운데 창 · 달력 기간 · 돋보기 검색칸 ── */
 .adm-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1274,7 +1257,7 @@ td.adm-cell.is-mono {
 .adm-daterange__button {
   gap: 8px;
 }
-.adm-daterange__pop {
+.adm-daterange__popover {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -1370,17 +1353,17 @@ td.adm-cell.is-mono {
 }
 
 /* 본문(adm-main)은 세로 flex 라 여기서 flex: 1 을 주면 남는 높이를 다 차지해 입력칸이 아래로 밀린다(기록이 한두 줄일 때 드러남) */
-.adm-searchfield {
+.adm-search__field {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
-.adm-filters .adm-searchfield {
+.adm-filters .adm-search__field {
   flex: 1;
 }
-.adm-search--icon {
+.adm-search__label--icon {
   position: relative;
   display: flex;
   align-items: center;
@@ -1406,7 +1389,7 @@ td.adm-cell.is-mono {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 가독성(11/12 해랑): 본문 · 표 · 안내 글 행간을 조금 띄운다 ─────── */
+/* ── 가독성: 본문 · 표 · 안내 글 행간을 조금 띄운다 ── */
 html[data-admin] body,
 .adm-panel,
 .adm-stat,
@@ -1416,7 +1399,7 @@ html[data-admin] body,
 .adm-summary__note,
 .adm-dashboard-note,
 .adm-audit-note,
-.adm-search-help,
+.adm-search__help,
 .adm-stat__caption,
 .adm-panel__meta {
   line-height: 1.7;
@@ -1428,9 +1411,6 @@ html[data-admin] body,
 /* 그래프 색 — 중요도: 주된 선 · 막대는 파랑, 경고 막대는 빨강, 보조는 회색 */
 .adm-chart__bar.is-alert {
   fill: var(--admin-red);
-}
-.adm-chart__bar.is-muted {
-  fill: var(--admin-line-strong);
 }
 .adm-chart__bar.is-active.is-alert {
   fill: var(--admin-red-ink);

@@ -8,7 +8,7 @@ interface AuthPageProps {
   mode: AuthMode;
 }
 
-/** 인증 화면. 소개 글이 없으면 오른쪽 절반이 비어 네 화면 모두 AuthStage 를 쓴다. */
+/** 인증 화면. 소개 글이 없으면 오른쪽 절반이 비어 모든 모드가 AuthStage 를 쓴다. */
 export default function AuthPage({ mode }: AuthPageProps) {
   const terms = useTermsAnchor();
   return (

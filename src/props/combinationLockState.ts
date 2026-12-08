@@ -146,7 +146,7 @@ export function leaveLockControl() {
 
 /**
  * 그 자물쇠를 아직 만지고 있을 때만 나간다 — 늦게 온 서버 판정 · 정답 뒤 타이머가 그사이 ESC 로 나갔다가 새로 연
- * 다른 자물쇠 조작을 끝내지 않게(튜토피드백 12회차 Codex)
+ * 다른 자물쇠 조작을 끝내지 않게
  */
 export function leaveLockControlIf(id: string) {
   if (activeControl?.id !== id || activeControl.phase !== "active") return;
@@ -194,10 +194,10 @@ export function turnLockDigit(id: string, direction: number) {
   playSound("lockDial", { volume: 0.9 });
 }
 
-/** 지금 맞춰 놓은 번호가 정답인가. 맞으면 풀린 채로 남는다. */
 /**
- * 로컬 판정. digits 를 주면 그 글자로 판다 — 서버 판정이 실패해 나중에 대신 팔 때는 「낸 순간」의 글자를 넘겨야
- * 그사이 다이얼을 정답으로 돌리기만 해도 열리지 않는다(튜토피드백 15회차 Codex).
+ * 지금 맞춰 놓은 번호가 정답인가(로컬 판정). 맞으면 풀린 채로 남는다.
+ * digits 를 주면 그 글자로 판다 — 서버 판정이 실패해 나중에 대신 팔 때는 「낸 순간」의 글자를 넘겨야
+ * 그사이 다이얼을 정답으로 돌리기만 해도 열리지 않는다.
  */
 export function tryLockAnswer(id: string, digits?: readonly number[]) {
   const lock = locks.get(id);

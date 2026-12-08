@@ -148,35 +148,35 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     label: "횃불",
     category: "사람이 세운 것",
     defaultSize: 2.1,
-    prototype: (s) => buildTorchPrototypes(3, s),
+    prototype: (seed) => buildTorchPrototypes(3, seed),
   },
   {
     key: "소품.장승",
     label: "장승",
     category: "사람이 세운 것",
     defaultSize: 2.4,
-    prototype: (s) => buildGuardianPostPrototypes(3, s),
+    prototype: (seed) => buildGuardianPostPrototypes(3, seed),
   },
   {
     key: "소품.비석",
     label: "비석",
     category: "사람이 세운 것",
     defaultSize: 1.6,
-    prototype: (s) => buildStelePrototypes(3, s),
+    prototype: (seed) => buildStelePrototypes(3, seed),
   },
   {
     key: "소품.무덤",
     label: "무덤",
     category: "사람이 세운 것",
     defaultSize: 1.6,
-    prototype: (s) => buildGravePrototypes(3, s),
+    prototype: (seed) => buildGravePrototypes(3, seed),
   },
   {
     key: "소품.명패",
     label: "마을 명패",
     category: "사람이 세운 것",
     defaultSize: 2.2,
-    prototype: (s) => buildVillageSignPrototypes(2, s),
+    prototype: (seed) => buildVillageSignPrototypes(2, seed),
   },
   // 낭떠러지 울타리는 fences 가 알아서 세운다. 이건 손으로 더 이을 때.
   {
@@ -185,7 +185,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "사람이 세운 것",
     defaultSize: 0.95,
     defaultColor: 0x6d5a3c,
-    prototype: (s) => buildFenceSectionPrototypes(3, s),
+    prototype: (seed) => buildFenceSectionPrototypes(3, seed),
   },
   {
     key: "소품.나룻배",
@@ -201,7 +201,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     label: "나루터",
     category: "사람이 세운 것",
     defaultSize: 4.1,
-    prototype: (s) => buildLandingPrototypes(3, s),
+    prototype: (seed) => buildLandingPrototypes(3, seed),
   },
   // 줄은 steppingStones 가 깐다. 한 칸 더 잇거나 쓸려 간 빈칸을 만들려면 낱개로 집혀야 한다.
   {
@@ -210,7 +210,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "사람이 세운 것",
     defaultSize: 1.0,
     defaultColor: STEPPING_STONE_STYLE.stone,
-    prototype: (s) => buildSteppingStonePrototypes(6, s),
+    prototype: (seed) => buildSteppingStonePrototypes(6, seed),
   },
   // 사람
   {
@@ -218,7 +218,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     label: "인물",
     category: "사람",
     defaultSize: 1.7,
-    prototype: (s) => buildPersonPrototypes(4, s),
+    prototype: (seed) => buildPersonPrototypes(4, seed),
   },
 
   // 씬 1 「돌아오지 않은 약속」 — 자동 배치는 scene1
@@ -229,7 +229,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultSize: 1.5,
     defaultWidthRatio: 1.3 / 1.5,
     doubleSided: true,
-    prototype: (s) => buildNetFramePrototypes(3, s),
+    prototype: (seed) => buildNetFramePrototypes(3, seed),
   },
   {
     key: "씬1.통발",
@@ -237,7 +237,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "씬 1",
     defaultSize: 0.92,
     defaultColor: "#9A8757",
-    // 살이 납작한 띠라 양면(10/20 코드 생성 통발)
+    // 코드로 만든 통발은 살이 납작한 띠라 양면
     doubleSided: true,
     prototype: () => buildFishTrapPrototypes(),
   },
@@ -257,7 +257,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultSize: 0.9,
     defaultWidthRatio: 0.6,
     defaultDepthRatio: 0.6,
-    prototype: (s) => buildCairnPrototypes(3, s),
+    prototype: (seed) => buildCairnPrototypes(3, seed),
   },
   {
     key: "씬1.화톳불",
@@ -265,7 +265,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "씬 1",
     defaultSize: 0.27,
     doubleSided: true,
-    prototype: (s) => buildBonfirePrototypes(3, s),
+    prototype: (seed) => buildBonfirePrototypes(3, seed),
   },
   {
     key: "씬1.구렁이",
@@ -284,35 +284,35 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultSize: 0.62,
     defaultWidthRatio: 3.3,
     defaultDepthRatio: 2.5,
-    prototype: (s) => buildPlatformBedPrototypes(3, s),
+    prototype: (seed) => buildPlatformBedPrototypes(3, seed),
   },
   {
     key: "씬2.걸상",
     label: "통나무 걸상",
     category: "씬 2",
     defaultSize: 0.44,
-    prototype: (s) => buildStoolPrototypes(4, s),
+    prototype: (seed) => buildStoolPrototypes(4, seed),
   },
   {
     key: "씬2.지게",
     label: "지게·나뭇짐",
     category: "씬 2",
     defaultSize: 1.35,
-    prototype: (s) => buildAFrameCarrierPrototypes(3, s),
+    prototype: (seed) => buildAFrameCarrierPrototypes(3, seed),
   },
   {
     key: "씬2.물동이",
     label: "물동이",
     category: "씬 2",
     defaultSize: 0.52,
-    prototype: (s) => buildWaterJarPrototypes(3, s),
+    prototype: (seed) => buildWaterJarPrototypes(3, seed),
   },
   {
     key: "씬2.솟대",
     label: "솟대",
     category: "씬 2",
     defaultSize: 3.1,
-    prototype: (s) => buildBirdPolePrototypes(3, s),
+    prototype: (seed) => buildBirdPolePrototypes(3, seed),
   },
 
   // 씬 3 「앙암바위의 죽음」 — 짚신은 왼짝·오른짝이 따로라, 모양을 안 고르면 번호가 짝을 정한다
@@ -321,21 +321,21 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     label: "짚신",
     category: "씬 3",
     defaultSize: 0.06,
-    prototype: (s) => buildStrawShoePrototypes(2, s),
+    prototype: (seed) => buildStrawShoePrototypes(2, seed),
   },
   {
     key: "씬3.댕기",
     label: "댕기",
     category: "씬 3",
     defaultSize: 0.05,
-    prototype: (s) => buildHairRibbonPrototypes(3, s),
+    prototype: (seed) => buildHairRibbonPrototypes(3, seed),
   },
   {
     key: "씬3.흙덩이",
     label: "무너진 마루 흙",
     category: "씬 3",
     defaultSize: 0.45,
-    prototype: (s) => buildDirtClodPrototypes(4, s),
+    prototype: (seed) => buildDirtClodPrototypes(4, seed),
   },
   {
     key: "씬3.부러진가지",
@@ -343,7 +343,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "씬 3",
     defaultSize: 0.25,
     doubleSided: true,
-    prototype: (s) => buildBrokenBranchPrototypes(3, s),
+    prototype: (seed) => buildBrokenBranchPrototypes(3, seed),
   },
 
   // 씬 4 「지워진 기억」 — 셋 다 무엇이 있었던 흔적이지 그 무엇이 아니다
@@ -354,21 +354,21 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultSize: 0.085,
     defaultWidthRatio: 2.4,
     defaultDepthRatio: 1.5,
-    prototype: (s) => buildBoatMarkPrototypes(3, s),
+    prototype: (seed) => buildBoatMarkPrototypes(3, seed),
   },
   {
     key: "씬4.말뚝",
     label: "말뚝 · 끊긴 밧줄",
     category: "씬 4",
     defaultSize: 0.95,
-    prototype: (s) => buildStakePrototypes(3, s),
+    prototype: (seed) => buildStakePrototypes(3, seed),
   },
   {
     key: "씬4.발자국",
     label: "발자국 한 줄",
     category: "씬 4",
     defaultSize: 0.05,
-    prototype: (s) => buildFootprintPrototypes(3, s),
+    prototype: (seed) => buildFootprintPrototypes(3, seed),
   },
 
   // 씬 5 「돌아온 이야기」 — 돌무지는 씬 1 돌탑을 놓고 키만 줄이면 돼서 따로 안 올린다
@@ -378,14 +378,14 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "씬 5",
     defaultSize: 1.5,
     doubleSided: true,
-    prototype: (s) => buildSacredRopePrototypes(2, s),
+    prototype: (seed) => buildSacredRopePrototypes(2, seed),
   },
   {
     key: "씬5.소반",
     label: "소반 · 제물",
     category: "씬 5",
     defaultSize: 0.38,
-    prototype: (s) => buildSmallTablePrototypes(3, s),
+    prototype: (seed) => buildSmallTablePrototypes(3, seed),
   },
 
   // 무대 밖 — 멀리 있을 때만 그럴싸하다. 거리 색 섞기를 안 거치니 중간쯤 흐린 색을 기본으로 준다
@@ -395,7 +395,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     category: "무대 밖",
     defaultSize: 7,
     defaultColor: 0x8f9c84,
-    prototype: (s) => buildDistantTreePrototypes(6, s),
+    prototype: (seed) => buildDistantTreePrototypes(6, seed),
   },
   {
     key: "원경.집",
@@ -416,7 +416,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultWidthRatio: 4,
     defaultDepthRatio: 3.2,
     defaultColor: LAND_PIECE_STYLE.mound,
-    prototype: (s) => buildMoundPrototypes(4, s),
+    prototype: (seed) => buildMoundPrototypes(4, seed),
   },
   {
     key: "땅.길",
@@ -427,13 +427,11 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     defaultDepthRatio: 1,
     doubleSided: true,
     defaultColor: LAND_PIECE_STYLE.path,
-    prototype: (s) => buildPathPiecePrototypes(3, s),
+    prototype: (seed) => buildPathPiecePrototypes(3, seed),
   },
   // 자연물 낱개 — 「저 자리에 저 바위」를 놓을 때 한 종씩
   ...getSingleItemAssets(),
 ];
-
-export const ASSET_CATEGORIES = [...new Set(ASSET_CATALOG.map((asset) => asset.category))];
 
 export const findAsset = (key: string) => ASSET_CATALOG.find((asset) => asset.key === key) ?? null;
 

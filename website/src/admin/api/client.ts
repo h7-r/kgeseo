@@ -1,7 +1,9 @@
 import { apiUrl } from "@/config/env";
 
-/** 관리자 요청이 실패한 까닭. 화면은 이것만 보고 무엇을 보여 줄지 고른다. */
-/** invalidQuery = 서버가 질의 값(검색어 · 날짜 등)을 받지 않음(422 invalid_query). */
+/**
+ * 관리자 요청이 실패한 까닭. 화면은 이것만 보고 무엇을 보여 줄지 고른다.
+ * invalidQuery = 서버가 질의 값(검색어 · 날짜 등)을 받지 않음(422 invalid_query).
+ */
 export type AdminErrorKind =
   "unauthenticated" | "forbidden" | "notFound" | "invalidQuery" | "conflict" | "server" | "offline";
 
@@ -16,14 +18,33 @@ export class AdminApiError extends Error {
   }
 }
 
-// 502~504 는 프록시 · 호스팅이 서버를 못 찾은 경우라 연결 실패로 본다.
+/** 502~504 는 프록시 · 호스팅이 서버를 못 찾은 경우라 연결 실패로 본다. */
+export const isUnreachableStatus = (status: number): boolean => status >= 502 && status <= 504;
+
 function kindOf(status: number): AdminErrorKind {
   if (status === 401) return "unauthenticated";
   if (status === 403) return "forbidden";
   if (status === 404) return "notFound";
   if (status === 422) return "invalidQuery";
-  if (status >= 502 && status <= 504) return "offline";
+  if (isUnreachableStatus(status)) return "offline";
   return "server";
+}
+
+/** 값이 undefined · false 인 칸은 빼고 질의를 붙인다. 남는 칸이 없으면 주소만 돌려준다. */
+export function withQuery(path: string, params: Record<string, string | number | boolean | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params))
+    if (value !== undefined && value !== false) search.set(key, String(value));
+  const query = search.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new AdminApiError("server", response.status);
+  }
 }
 
 /** 쿠키 세션으로 GET 한다. 실패는 AdminApiError 하나로 모아 던진다. */
@@ -36,11 +57,7 @@ export async function adminGet<T>(path: string, signal?: AbortSignal): Promise<T
     throw new AdminApiError("offline", 0);
   }
   if (!response.ok) throw new AdminApiError(kindOf(response.status), response.status);
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new AdminApiError("server", response.status);
-  }
+  return readJson<T>(response);
 }
 
 /**
@@ -69,11 +86,7 @@ export async function adminSend<T>(
   if (!response.ok)
     throw new AdminApiError(response.status === 409 ? "conflict" : kindOf(response.status), response.status);
   if (response.status === 204) return undefined as T;
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new AdminApiError("server", response.status);
-  }
+  return readJson<T>(response);
 }
 
 export function toAdminError(error: unknown): AdminApiError {

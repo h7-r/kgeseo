@@ -17,7 +17,7 @@ import { PendingScreen } from "../ui/StatusScreen";
 /**
  * 보안 이상 신호(security/summary). 로그인 잠김 창 · 관리자 로그인 · 관리자 기록은 실제 값.
  * 429 · 요청 오류 · 채팅 거절 · 로그인 IP 는 서버에 원천이 없어 「준비 중」 — 무엇이 없어서인지 칸마다 적는다.
- * (문의 · 관리자 기록의 IP 는 11/16부터 앞 두 자리로 남지만, 로그인 시도의 IP 는 아직 안 남긴다 — 베타 뒤 세진.)
+ * (문의 · 관리자 기록의 IP 는 앞 두 자리로 남지만, 로그인 시도의 IP 는 서버가 아직 남기지 않는다.)
  * 이 화면을 열 때마다 「보안 집계 조회」 한 줄이 남는다.
  */
 export default function SecurityPage() {
@@ -113,13 +113,13 @@ function SecurityView({ summary }: { summary: SecuritySummary }) {
       <div className="adm-grid adm-grid--two">
         <Panel title="실패가 몰린 IP" meta="최근 24시간">
           <PendingScreen
-            compact
+            isCompact
             needs={`${unavailableReason(unavailable.hot_ips)} — 로그인 시도의 IP 를 남기기 시작하면 열립니다(방침은 앞 두 자리 표시 · 1년 보존으로 정해짐).`}
           />
         </Panel>
         <Panel title="요청 오류 · 채팅 거절" meta="최근 24시간">
           <PendingScreen
-            compact
+            isCompact
             needs={`${unavailableReason(unavailable.request_errors)} · ${unavailableReason(unavailable.chat_rejections)} — 서버가 쌓기 시작하면 열립니다.`}
           />
         </Panel>

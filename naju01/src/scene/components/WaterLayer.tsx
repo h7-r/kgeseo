@@ -4,11 +4,10 @@ import { TOON_GRADIENT } from "@/engine/toon";
 
 import type { PresentedControls } from "../../app/presentation";
 import { MESH_NAMES } from "../../plan/meshNames";
-import { CORE, RIVER, UNITS_PER_METER } from "../../plan/sitePlan";
+import { CORE, planPoint, RIVER, UNITS_PER_METER } from "../../plan/sitePlan";
 import type { GroundShading } from "../useNajuControls";
 import type { RiverShapes } from "../useWorldLayers";
 import GroundMaterial from "./GroundMaterial";
-import { planPoint } from "../../plan/sitePlan";
 
 const U = UNITS_PER_METER;
 

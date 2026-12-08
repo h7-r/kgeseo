@@ -85,22 +85,22 @@ export function getStickyMaterials(colorIndex: number, textIndex: number): THREE
  * style: 0 섞기 / 1 보고서 / 2 표·서식 / 3 손글씨메모 / 4 체크리스트
  */
 function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, seed: number, style: number) {
-  const rnd = createRandom(seed * 131 + style * 7 + 1);
+  const random = createRandom(seed * 131 + style * 7 + 1);
 
   g.fillStyle = "#FFFFFF";
   g.fillRect(0, 0, width, height);
 
   const margin = 26;
   const textWidth = width - margin * 2;
-  const layout = style === 0 ? 1 + ((rnd() * 4) | 0) : style;
+  const layout = style === 0 ? 1 + ((random() * 4) | 0) : style;
 
   // 메모지에는 제목이 없다.
   let y = 30;
   if (layout !== 3) {
     g.fillStyle = "#6B7280";
-    g.fillRect(margin, y, textWidth * (0.4 + rnd() * 0.25), 9);
+    g.fillRect(margin, y, textWidth * (0.4 + random() * 0.25), 9);
     g.fillStyle = "#B9BEC7";
-    g.fillRect(margin, y + 18, textWidth * (0.24 + rnd() * 0.2), 5);
+    g.fillRect(margin, y + 18, textWidth * (0.24 + random() * 0.2), 5);
     g.fillStyle = "#9AA0AA";
     g.fillRect(margin, y + 32, textWidth, 1);
     y += 46;
@@ -131,25 +131,25 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, s
     for (let r = 0; r < rows; r++)
       [0.03, 0.35, 0.63, 0.83].forEach((f) => {
         g.fillStyle = r === 0 ? "#A9AEB8" : "#CDD2D9";
-        g.fillRect(margin + textWidth * f, top + r * rowHeight + 4, textWidth * (0.07 + rnd() * 0.13), 3);
+        g.fillRect(margin + textWidth * f, top + r * rowHeight + 4, textWidth * (0.07 + random() * 0.13), 3);
       });
     return top + rows * rowHeight;
   };
 
   if (layout === 1) {
-    if (rnd() < 0.22) y = table(y, 3, 15) + 22;
+    if (random() < 0.22) y = table(y, 3, 15) + 22;
     while (y < height - margin) {
-      if (rnd() < 0.2) {
+      if (random() < 0.2) {
         y += 16;
         continue;
       }
-      line(y, textWidth * (0.4 + rnd() * 0.55), rnd() < 0.1);
+      line(y, textWidth * (0.4 + random() * 0.55), random() < 0.1);
       y += 15;
     }
   } else if (layout === 2) {
     while (y < height - margin - 20) {
-      y = table(y, 3 + ((rnd() * 3) | 0), 16) + 26;
-      if (rnd() < 0.35) {
+      y = table(y, 3 + ((random() * 3) | 0), 16) + 26;
+      if (random() < 0.35) {
         line(y, textWidth * 0.35, true);
         y += 16;
       }
@@ -157,17 +157,17 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, s
   } else if (layout === 3) {
     g.lineCap = "round";
     while (y < height - margin) {
-      const length = textWidth * (0.35 + rnd() * 0.6);
+      const length = textWidth * (0.35 + random() * 0.6);
       // 줄마다 왼쪽 여백이 다르다 = 손글씨 티
-      const indent = margin + rnd() * 10;
-      g.strokeStyle = rnd() < 0.25 ? "#8492AD" : "#A9B3C6";
-      g.lineWidth = 1.6 + rnd() * 0.9;
+      const indent = margin + random() * 10;
+      g.strokeStyle = random() < 0.25 ? "#8492AD" : "#A9B3C6";
+      g.lineWidth = 1.6 + random() * 0.9;
       g.beginPath();
       g.moveTo(indent, y);
       for (let segmentX = indent; segmentX < indent + length; segmentX += 12)
-        g.quadraticCurveTo(segmentX + 6, y + (rnd() - 0.5) * 7, segmentX + 12, y);
+        g.quadraticCurveTo(segmentX + 6, y + (random() - 0.5) * 7, segmentX + 12, y);
       g.stroke();
-      if (rnd() < 0.12) {
+      if (random() < 0.12) {
         g.strokeStyle = "#6B7A96";
         g.lineWidth = 1.5;
         g.beginPath();
@@ -175,18 +175,18 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, s
         g.lineTo(indent + length * 0.7, y - 1);
         g.stroke();
       }
-      y += 19 + rnd() * 7;
+      y += 19 + random() * 7;
     }
-    if (rnd() < 0.6) {
+    if (random() < 0.6) {
       g.strokeStyle = "#5A6B8C";
       g.lineWidth = 2;
       g.beginPath();
       g.ellipse(
-        margin + textWidth * (0.25 + rnd() * 0.5),
-        60 + rnd() * (height - 140),
-        26 + rnd() * 14,
-        14 + rnd() * 8,
-        (rnd() - 0.5) * 0.5,
+        margin + textWidth * (0.25 + random() * 0.5),
+        60 + random() * (height - 140),
+        26 + random() * 14,
+        14 + random() * 8,
+        (random() - 0.5) * 0.5,
         0,
         Math.PI * 2,
       );
@@ -197,7 +197,7 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, s
       g.strokeStyle = "#9AA0AA";
       g.lineWidth = 1.5;
       g.strokeRect(margin, y - 6, 9, 9);
-      if (rnd() < 0.45) {
+      if (random() < 0.45) {
         g.strokeStyle = "#66707F";
         g.beginPath();
         g.moveTo(margin + 1.5, y - 4.5);
@@ -206,8 +206,8 @@ function drawPaper(g: CanvasRenderingContext2D, width: number, height: number, s
         g.lineTo(margin + 1.5, y + 1.5);
         g.stroke();
       }
-      g.fillStyle = rnd() < 0.2 ? "#A9AEB8" : "#D6DAE1";
-      g.fillRect(margin + 16, y - 3, (textWidth - 16) * (0.3 + rnd() * 0.6), 3);
+      g.fillStyle = random() < 0.2 ? "#A9AEB8" : "#D6DAE1";
+      g.fillRect(margin + 16, y - 3, (textWidth - 16) * (0.3 + random() * 0.6), 3);
       y += 21;
     }
   }

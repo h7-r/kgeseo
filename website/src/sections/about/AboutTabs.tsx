@@ -16,7 +16,7 @@ interface AboutTabsProps {
 }
 
 /**
- * 게임 소개 탭 다섯 개(11/17 「우리의 철학」 추가). 다른 화면은 전부 어두운데 이 구간만 흰 바탕이다(디자인 그대로).
+ * 게임 소개 탭 다섯 개. 다른 화면은 전부 어두운데 이 구간만 흰 바탕이다.
  * 탭마다 제목·정보 줄·영상·설명 문단이 바뀐다.
  */
 export default function AboutTabs({ tab, top, onTabChange }: AboutTabsProps) {
@@ -97,8 +97,8 @@ function AboutPanel({ tabId, isActive }: AboutPanelProps) {
         <div style={titleStyle}>{title}</div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%", fontSize: "18px" }}>
-          {content.rows.map(([label, value], i) => (
-            <div key={i} style={{ display: "flex", gap: "12px", alignItems: "center", width: "100%" }}>
+          {content.rows.map(([label, value], index) => (
+            <div key={index} style={{ display: "flex", gap: "12px", alignItems: "center", width: "100%" }}>
               <span style={rowLabelStyle}>{label}</span>
               <span style={rowValueStyle}>{value}</span>
             </div>
@@ -108,8 +108,8 @@ function AboutPanel({ tabId, isActive }: AboutPanelProps) {
         <div style={dividerStyle} />
 
         <div style={paragraphsStyle}>
-          {content.paragraphs.map((paragraph, i) => (
-            <p key={i} style={{ margin: 0, lineHeight: "26px" }}>
+          {content.paragraphs.map((paragraph, index) => (
+            <p key={index} style={{ margin: 0, lineHeight: "26px" }}>
               {paragraph}
             </p>
           ))}
@@ -127,17 +127,16 @@ interface AboutVideoProps {
   isActive: boolean;
 }
 
-/** 고른 탭의 영상만 받아 돌린다. 숨은 탭까지 받으면 네 편을 한꺼번에 내려받는다. */
+/** 고른 탭의 영상만 받아 돌린다. 숨은 탭까지 받으면 탭 수만큼 한꺼번에 내려받는다. */
 function AboutVideo({ video, caption, isActive }: AboutVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const openLarge = (event: MouseEvent<HTMLButtonElement>) => {
-    const element = videoRef.current;
+  const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {
     openVideoModal({
       video,
       origin: event.currentTarget,
       originRadius: "16px",
-      startTime: element?.currentTime ?? 0,
+      startTime: videoRef.current?.currentTime ?? 0,
       onReturn: (time) => {
         if (videoRef.current) videoRef.current.currentTime = time;
       },
@@ -150,7 +149,7 @@ function AboutVideo({ video, caption, isActive }: AboutVideoProps) {
       className="interactive-card"
       style={videoBoxStyle}
       aria-label={`${video.title} 영상 크게 보기`}
-      onClick={openLarge}
+      onClick={handleOpen}
     >
       {isActive && (
         <video

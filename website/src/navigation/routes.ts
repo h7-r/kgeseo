@@ -1,12 +1,14 @@
-import { gameEntry } from "../../../shared/deploymentUrls.ts";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { openGameTransition } from "@/app/siteState";
+import type { MyPageTabId } from "@/data/myPage";
 import { IS_MOBILE_PLAY_READY, openGameStartGuide, openMobilePlayNotice } from "@/mobile/gameStartStore";
 import { isMobileLayout } from "@/mobile/layoutMode";
 import { currentServicePhase } from "@/services/servicePhase";
 import { confirmServerSession, getSessionUser } from "@/services/session";
+
+import { gameEntry } from "../../../shared/deploymentUrls.ts";
 
 export const ROUTES = {
   home: "/",
@@ -31,7 +33,7 @@ export const ROUTES = {
   serverError: "/error/500",
   maintenance: "/maintenance",
   offline: "/offline",
-  // 시험운영 종료 안내(미르 12/1) — 예고 기간에는 예정 안내, 1/1 부터는 종료 · 파기 안내
+  // 시험운영 종료 안내 — 예고 기간에는 예정 안내, 종료 뒤에는 종료 · 파기 안내
   serviceEnd: "/service-end",
   admin: "/admin",
   // 네이버 개발자센터·백엔드에 redirect_uri 로 등록된 주소라 한글 그대로 둔다. 바꾸면 양쪽 등록도 같이 바꿔야 한다.
@@ -44,7 +46,7 @@ export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
 export const isAdminRoute = (pathname: string) => pathname === ROUTES.admin || pathname.startsWith(`${ROUTES.admin}/`);
 
 /** 서비스 이름. 회사·팀 이름(LATENT SPACE)과 구분해 탭 제목·푸터·저작권 표시에 쓴다. */
-const SERVICE_NAME = "ESCAPE THE LEGEND";
+export const SERVICE_NAME = "ESCAPE THE LEGEND";
 
 const PAGE_TITLES: Readonly<Partial<Record<string, string>>> = {
   [ROUTES.login]: "로그인",
@@ -86,6 +88,14 @@ export const QUERY = {
 
 export function withQuery(path: RoutePath, params: Record<string, string>): `${RoutePath}?${string}` {
   return `${path}?${new URLSearchParams(params)}`;
+}
+
+/** 마이페이지 계정 설정 — 「데이터 관리 · 내보내기」가 있는 탭. */
+const DATA_EXPORT_PATH = withQuery(ROUTES.myPage, { [QUERY.tab]: "account" satisfies MyPageTabId });
+
+/** 「데이터 내보내기」 단추가 갈 곳. 로그인 안 했으면 로그인부터 — 마치면 계정 설정으로 돌아온다. */
+export function dataExportTarget(isSignedIn: boolean): `${RoutePath}?${string}` {
+  return isSignedIn ? DATA_EXPORT_PATH : withQuery(ROUTES.login, { [QUERY.next]: DATA_EXPORT_PATH });
 }
 
 /** 게임을 시작하는 단추가 넘기는 값. 로그인 여부에 따라 게임 또는 로그인으로 간다. */
@@ -201,8 +211,13 @@ export const SOCIAL_LINKS = {
   instagram: "",
 } as const;
 
+interface FooterLink {
+  label: string;
+  target: NavTarget;
+}
+
 /** 홈 푸터와 하위 페이지 푸터가 함께 쓰는 링크. */
-export const FOOTER_LINKS: readonly { label: string; target: NavTarget }[] = [
+export const FOOTER_LINKS: readonly FooterLink[] = [
   { label: "게임 소개", target: ROUTES.about },
   { label: "컬렉션", target: ROUTES.media },
   { label: "구독 혜택", target: ROUTES.pricing },
@@ -211,10 +226,10 @@ export const FOOTER_LINKS: readonly { label: string; target: NavTarget }[] = [
 ];
 
 /**
- * 하위 페이지 · 휴대폰 푸터 링크 — 약관 · 처리방침은 어느 화면에서든 한 번에 닿아야 한다(11/20 점검 — 전엔 머리 메뉴 「브랜드」로만 갔다).
+ * 하위 페이지 · 휴대폰 푸터 링크 — 약관 · 처리방침은 머리 메뉴 「브랜드」를 거치지 않고 어느 화면에서든 한 번에 닿아야 한다.
  * 홈은 Marquee 맨 아래 줄에 이미 둘이 있어 FOOTER_LINKS 를 그대로 쓴다(같은 링크가 두 번 나오지 않게).
  */
-export const PAGE_FOOTER_LINKS: readonly { label: string; target: NavTarget }[] = [
+export const PAGE_FOOTER_LINKS: readonly FooterLink[] = [
   ...FOOTER_LINKS,
   { label: "이용약관", target: withQuery(ROUTES.terms, { [QUERY.tab]: "terms" }) },
   { label: "개인정보처리방침", target: withQuery(ROUTES.terms, { [QUERY.tab]: "privacy" }) },

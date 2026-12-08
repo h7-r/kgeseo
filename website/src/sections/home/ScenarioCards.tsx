@@ -23,7 +23,11 @@ const SLOT_POINTS = [
   { x: 710, y: 5628 },
   { x: 1225, y: 5586 },
 ] as const;
-const SLOTS = SLOT_POINTS.map(({ x, y }) => place(x, y, CARD_WIDTH, CARD_HEIGHT));
+// 자리가 바뀌면 미끄러져 옮겨 간다.
+const SLOT_STYLES: readonly CSSProperties[] = SLOT_POINTS.map(({ x, y }) => ({
+  ...place(x, y, CARD_WIDTH, CARD_HEIGHT),
+  transition: "left .6s var(--ease-smooth), top .6s var(--ease-smooth)",
+}));
 
 interface Scenario {
   id: string;
@@ -31,7 +35,7 @@ interface Scenario {
   video: Video;
   region: string;
   name: string;
-  /** 난이도 — 쉬움 · 보통 · 어려움(미르 11/11, 게임 목적지 창과 같다. 예전 별 ★3 = 보통, ★4 · ★5 = 어려움) */
+  /** 게임 목적지 창과 같은 세 단계로 적는다. */
   difficulty: "쉬움" | "보통" | "어려움";
   description: string;
   /** 아직 플레이할 수 없는 지역이면 지역 딱지 옆에 「출시 예정」을 단다. */
@@ -120,13 +124,8 @@ function ScenarioCard({ order, photo, video, region, name, difficulty, descripti
   // 카드 모서리(16px × 화면 배율쯤)에서 커지기 시작한다.
   const preview = useVideoPreview(video, "12px");
 
-  const slotStyle: CSSProperties = {
-    ...SLOTS[order],
-    transition: "left .6s var(--ease-smooth), top .6s var(--ease-smooth)",
-  };
-
   return (
-    <div className="scenario-card" style={slotStyle}>
+    <div className="scenario-card" style={SLOT_STYLES[order]}>
       <div
         ref={proximityRef}
         {...preview.triggerProps}
@@ -163,8 +162,8 @@ function ScenarioCard({ order, photo, video, region, name, difficulty, descripti
               {isComingSoon && <ComingSoonChip style={comingSoonOnCardStyle} />}
               {region && (
                 <span style={regionTagStyle}>
-                  <span style={{ color: COLOR.textSubtle }}>지역</span>
-                  <span style={{ color: COLOR.textBright }}>{region}</span>
+                  <span style={metaLabelStyle}>지역</span>
+                  <span style={metaValueStyle}>{region}</span>
                 </span>
               )}
             </div>
@@ -182,10 +181,10 @@ function ScenarioCard({ order, photo, video, region, name, difficulty, descripti
           </div>
           <div style={metaStyle}>
             <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-              <span style={{ color: COLOR.textSubtle }}>난이도</span>
-              <span style={{ color: COLOR.textBright }}>{difficulty}</span>
+              <span style={metaLabelStyle}>난이도</span>
+              <span style={metaValueStyle}>{difficulty}</span>
             </div>
-            <span style={{ color: COLOR.textSubtle }}>1인칭 추리</span>
+            <span style={metaLabelStyle}>1인칭 추리</span>
           </div>
           <div
             style={{
@@ -271,3 +270,7 @@ const metaStyle: CSSProperties = {
   textTransform: "uppercase",
   whiteSpace: "nowrap",
 };
+
+const metaLabelStyle: CSSProperties = { color: COLOR.textSubtle };
+
+const metaValueStyle: CSSProperties = { color: COLOR.textBright };

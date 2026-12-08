@@ -24,7 +24,7 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
   const blue = "#3D5A9E";
   const green = "#7BAE5B";
 
-  const rnd = createHandwritingRandom(20260827);
+  const random = createHandwritingRandom(20260827);
   g.clearRect(0, 0, W, H);
   g.fillStyle = "#F3F1EA";
   g.fillRect(0, 0, W, H);
@@ -42,8 +42,8 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
     align: CanvasTextAlign = "left",
   ) => {
     g.save();
-    g.translate(x + rnd() * 3, y + rnd() * 3);
-    g.rotate(rnd() * 0.016); // ±0.5°
+    g.translate(x + random() * 3, y + random() * 3);
+    g.rotate(random() * 0.016); // ±0.5°
     g.font = `${weight} ${Math.round(size * 1.25)}px ${BOARD_FONT_FAMILY}`;
     g.fillStyle = color;
     g.textAlign = align;
@@ -66,7 +66,7 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
     g.beginPath();
     for (let i = 0; i <= seg; i++) {
       const t = i / seg;
-      const off = i === 0 || i === seg ? 0 : rnd() * amp * 2;
+      const off = i === 0 || i === seg ? 0 : random() * amp * 2;
       const px = x1 + dx * t + nx * off;
       const py = y1 + dy * t + ny * off;
       if (i) g.lineTo(px, py);
@@ -83,16 +83,16 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
   };
 
   // 반지름을 양쪽으로 흔든다 — 한쪽으로만 흔들면 커지기만 하고 삐뚤어지진 않는다.
-  const circle = (cx0: number, cy0: number, r: number, color: string, lw = 3, from = 0, to = Math.PI * 2) => {
+  const circle = (centerX: number, centerY: number, r: number, color: string, lw = 3, from = 0, to = Math.PI * 2) => {
     g.strokeStyle = color;
     g.lineWidth = lw;
     g.beginPath();
     const steps = 44;
     for (let i = 0; i <= steps; i++) {
       const a = from + ((to - from) * i) / steps;
-      const rr = r + (rnd() - 0.5) * (r * 0.075);
-      const px = cx0 + Math.cos(a) * rr;
-      const py = cy0 + Math.sin(a) * rr;
+      const rr = r + (random() - 0.5) * (r * 0.075);
+      const px = centerX + Math.cos(a) * rr;
+      const py = centerY + Math.sin(a) * rr;
       if (i) g.lineTo(px, py);
       else g.moveTo(px, py);
     }
@@ -121,8 +121,8 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
 
   text("나주 미니 왜곡 지도", 60, 268, 34, ink, "600");
   rect(46, 292, 400, 300, ink, 3);
-  const mcx = 220;
-  const mcy = 448;
+  const miniMapX = 220;
+  const miniMapY = 448;
   const mapPins: Point[] = [
     [80, 340],
     [410, 350],
@@ -132,11 +132,11 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
     [320, 570],
   ];
   mapPins.forEach(([x, y], i) => {
-    line(mcx, mcy, x, y, i % 2 ? blue : red, 2);
+    line(miniMapX, miniMapY, x, y, i % 2 ? blue : red, 2);
     dot(x, y, 5, ink);
   });
   line(62, 390, 432, 500, green, 9);
-  circle(mcx, mcy, 38, red, 4);
+  circle(miniMapX, miniMapY, 38, red, 4);
   text("나주통상", 110, 336, 20, ink);
   text("나주통장", 54, 540, 20, ink);
   text("1:2,500", 356, 580, 20, "#7A7770");
@@ -154,8 +154,8 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
   // 가운데 지도
   text("사건 발생 : 20XX년 X월 X일", 520, 180, 36, ink, "600");
   text("(추정 왜곡 시점)", 906, 178, 24, "#7A7770");
-  const cx = 960;
-  const cy = 560;
+  const mainMapX = 960;
+  const mainMapY = 560;
   g.strokeStyle = "#B9CBDA";
   g.lineWidth = 44;
   g.lineCap = "round";
@@ -185,17 +185,17 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
     g.strokeStyle = color;
     g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(cx, cy);
-    g.quadraticCurveTo((cx + x) / 2 + 34, (cy + y) / 2 - 34, x, y);
+    g.moveTo(mainMapX, mainMapY);
+    g.quadraticCurveTo((mainMapX + x) / 2 + 34, (mainMapY + y) / 2 - 34, x, y);
     g.stroke();
     dot(x, y, 9, "#4A4F58");
     if (label) text(label, x + 16, y + 8, 24, ink, "600");
   });
 
   // 펜으로 원을 그리면 정확히 안 닫히고 끝이 살짝 지나친다 — 한 바퀴보다 조금 더 돌린다.
-  circle(cx, cy, 104, red, 8, -0.22, Math.PI * 2 + 0.4);
-  dot(cx, cy, 11, ink);
-  text("완사천", cx + 26, cy + 11, 32, ink, "700");
+  circle(mainMapX, mainMapY, 104, red, 8, -0.22, Math.PI * 2 + 0.4);
+  dot(mainMapX, mainMapY, 11, ink);
+  text("완사천", mainMapX + 26, mainMapY + 11, 32, ink, "700");
 
   text("나주 동문다리의", 690, 186, 24, ink);
   text("귀신 시간 해곡", 690, 218, 24, ink);
@@ -255,9 +255,9 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
   for (let i = 0; i < 9; i++) {
     const x = sweep() * W;
     const y = sweep() * H;
-    const w2 = W * (0.08 + sweep() * 0.16);
-    const h2 = 18 + sweep() * 40;
-    const gradient = g.createLinearGradient(x, y, x + w2, y);
+    const bandWidth = W * (0.08 + sweep() * 0.16);
+    const bandHeight = 18 + sweep() * 40;
+    const gradient = g.createLinearGradient(x, y, x + bandWidth, y);
     gradient.addColorStop(0, "rgba(180,178,168,0)");
     gradient.addColorStop(0.5, `rgba(176,174,164,${0.1 + sweep() * 0.1})`);
     gradient.addColorStop(1, "rgba(180,178,168,0)");
@@ -265,7 +265,7 @@ function drawBoard(g: CanvasRenderingContext2D, W: number, H: number) {
     g.save();
     g.translate(x, y);
     g.rotate((sweep() - 0.5) * 0.28);
-    g.fillRect(0, 0, w2, h2);
+    g.fillRect(0, 0, bandWidth, bandHeight);
     g.restore();
   }
   g.restore();

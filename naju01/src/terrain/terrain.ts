@@ -114,8 +114,8 @@ function measurePath(path: PathDef): PathMeasurement {
 function projectOnSegment(px: number, pz: number, s: PathSegment) {
   const dx = s.x2 - s.x1;
   const dz = s.z2 - s.z1;
-  const len2 = dx * dx + dz * dz || 1;
-  let t = ((px - s.x1) * dx + (pz - s.z1) * dz) / len2;
+  const lengthSq = dx * dx + dz * dz || 1;
+  let t = ((px - s.x1) * dx + (pz - s.z1) * dz) / lengthSq;
   t = Math.max(0, Math.min(1, t));
   const cx = s.x1 + dx * t;
   const cz = s.z1 + dz * t;

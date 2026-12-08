@@ -100,7 +100,7 @@
 /* 흰 면에서 글자를 밝히면 바탕에 묻힌다. 글자는 진하게, 바탕은 살짝 회색으로 뒤집는다. */
 .theme-light .tab-button:not(.is-active):hover {
   filter: none;
-  color: #1a1a1f;
+  color: var(--color-light-text);
   border-color: #b9c3d6;
 }
 .theme-light .interactive-row:hover {

@@ -75,9 +75,9 @@ export function useGameHotkeys({
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // 멈춤 메뉴가 떠 있으면 T(계속하기) · P(설정)만(나주입장 08회차 Codex)
+      // 멈춤 메뉴가 떠 있으면 T(계속하기) · P(설정)만 받는다
       if (isBlockedByPauseMenu(event.code)) return;
-      // 엔딩(끝 연출 · 필름 · 클리어 화면) 동안은 게임 단축키를 쓰지 않는다(나주엔딩 01회차 Codex)
+      // 엔딩(끝 연출 · 필름 · 클리어 화면) 동안은 게임 단축키를 쓰지 않는다
       if (ending.phase() !== "off") return;
       if (event.code === "KeyP" && isPlainPress(event)) {
         setIsSettingsOpen(!isSettingsOpen);

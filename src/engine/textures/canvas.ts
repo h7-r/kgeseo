@@ -160,15 +160,15 @@ export function makeLetteredTexture(
  */
 export function drawGrain(g: CanvasRenderingContext2D, width: number, height: number, seed: number, strength = 1) {
   if (strength <= 0) return;
-  const rnd = createRandom((seed | 0) * 977 + 13);
+  const random = createRandom((seed | 0) * 977 + 13);
   const reach = Math.max(width, height);
 
-  const stainCount = 5 + ((rnd() * 4) | 0);
+  const stainCount = 5 + ((random() * 4) | 0);
   for (let i = 0; i < stainCount; i++) {
-    const x = rnd() * width;
-    const y = rnd() * height;
-    const r = reach * (0.12 + rnd() * 0.3);
-    const isDark = rnd() < 0.72;
+    const x = random() * width;
+    const y = random() * height;
+    const r = reach * (0.12 + random() * 0.3);
+    const isDark = random() < 0.72;
     const gradient = g.createRadialGradient(x, y, 0, x, y, r);
     const alpha = (isDark ? 0.06 : 0.05) * strength;
     gradient.addColorStop(0, isDark ? `rgba(90,80,66,${alpha})` : `rgba(255,255,255,${alpha})`);
@@ -181,8 +181,8 @@ export function drawGrain(g: CanvasRenderingContext2D, width: number, height: nu
   const dotCount = ((width * height) / 170) | 0;
   g.globalAlpha = 0.05 * strength;
   for (let i = 0; i < dotCount; i++) {
-    g.fillStyle = rnd() < 0.5 ? "#000" : "#fff";
-    g.fillRect((rnd() * width) | 0, (rnd() * height) | 0, 1, 1);
+    g.fillStyle = random() < 0.5 ? "#000" : "#fff";
+    g.fillRect((random() * width) | 0, (random() * height) | 0, 1, 1);
   }
   g.globalAlpha = 1;
 }

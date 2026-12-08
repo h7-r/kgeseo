@@ -22,8 +22,8 @@ const hasWindow = (x: number, side: number) => !(side === -1 && isOverlappingDoo
 
 /** 창마다 [왼(-z), 오(+z)] 를 따로 뽑아 한쪽만 막힌 창이 나오게 한다. */
 export function pickBoardedWindows(windowSeed: number, ratio: number): [boolean, boolean][] {
-  const rnd = createRandom(windowSeed * 977 + 13);
-  return WINDOW_XS.map(() => [rnd() < ratio, rnd() < ratio]);
+  const random = createRandom(windowSeed * 977 + 13);
+  return WINDOW_XS.map(() => [random() < ratio, random() < ratio]);
 }
 
 /** 창 하나를 네 변으로 감싸는 틀 + 아래 턱. 턱이 있어야 벽에 뚫린 구멍이 아니라 창문이 된다. */
@@ -85,7 +85,7 @@ export function buildPlanks(
   plankThickness: number,
   windowSeed: number,
 ): THREE.BufferGeometry | null {
-  const rnd = createRandom(windowSeed * 31 + 7);
+  const random = createRandom(windowSeed * 31 + 7);
   const boxes: BoxPiece[] = [];
   WINDOW_XS.forEach((x, i) => {
     for (const side of [-1, 1]) {
@@ -93,11 +93,11 @@ export function buildPlanks(
       if (!boarded[i][side === -1 ? 0 : 1]) continue;
       for (let k = 0; k < plankCount; k++) {
         const gap = (WINDOW_TOP - WINDOW_BOTTOM) / (plankCount + 1);
-        const y = WINDOW_BOTTOM + gap * (k + 1) + (rnd() - 0.5) * 0.4;
+        const y = WINDOW_BOTTOM + gap * (k + 1) + (random() - 0.5) * 0.4;
         boxes.push({
-          size: [WINDOW_WIDTH + 0.5 + rnd() * 0.8, plankThickness, 0.14],
-          position: [x + (rnd() - 0.5) * 0.6, y, side * (CAR_WIDTH / 2 + 0.02)],
-          rotation: [0, 0, (rnd() - 0.5) * 0.13],
+          size: [WINDOW_WIDTH + 0.5 + random() * 0.8, plankThickness, 0.14],
+          position: [x + (random() - 0.5) * 0.6, y, side * (CAR_WIDTH / 2 + 0.02)],
+          rotation: [0, 0, (random() - 0.5) * 0.13],
         });
       }
     }
@@ -131,15 +131,15 @@ export function computeLampSpots(
   flickerRatio: number,
   flickerPeriod: number,
 ): LampSpot[] {
-  const rnd = createRandom(lampSeed * 613 + 29);
+  const random = createRandom(lampSeed * 613 + 29);
   return Array.from({ length: lampCount }, (_, i) => {
     const x = -CAR_LENGTH / 2 + 6 + (i * (CAR_LENGTH - 12)) / Math.max(1, lampCount - 1);
-    const r = rnd();
+    const r = random();
     let state: FluorescentLampState;
     if (r < deadRatio) state = { kind: "dead" };
     else if (r < deadRatio + flickerRatio)
       // 위상을 흩어야 여러 개가 동시에 깜빡이지 않는다(그러면 조명 연출로 보인다).
-      state = { kind: "flicker", phase: rnd() * 60, period: flickerPeriod * (0.8 + rnd() * 0.6) };
+      state = { kind: "flicker", phase: random() * 60, period: flickerPeriod * (0.8 + random() * 0.6) };
     else state = { kind: "steady" };
     return { x, state };
   });

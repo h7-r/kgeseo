@@ -43,7 +43,7 @@ const JAR = { x: 74.084, z: 19.857 };
 /**
  * 물동이의 테두리 상자(유닛). 배치 물건은 같은 모양끼리 한 묶음(InstancedMesh)으로 그려지고, 멀리 있으면 그리는 목록(count)에서
  * 빠진다(전체 목록은 userData.fullSet — GateAltar 횃불과 같다). 묶음에 저장된 상자는 비어 있을 때 한 번 재고 남기도 해서
- * Box3.setFromObject 로는 물동이를 영영 못 찾았다(11/11 「물동이 물에 두 새가 안 비친다」). 묶음이면 물동이 하나하나의 자리로 잰다.
+ * Box3.setFromObject 로는 물동이를 영영 못 찾는다(물에 두 새가 안 비친다). 묶음이면 물동이 하나하나의 자리로 잰다.
  */
 function jarBoxes(mesh: THREE.Mesh): THREE.Box3[] {
   if (!(mesh as THREE.InstancedMesh).isInstancedMesh) return [new THREE.Box3().setFromObject(mesh)];

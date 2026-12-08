@@ -1,4 +1,4 @@
-import { adminGet, adminSend } from "./client";
+import { adminGet, adminSend, withQuery } from "./client";
 
 /** 관리자 API v0.3 3단계 P3-1 — 1:1 문의. 분류 · 상태 · 우선순위는 서버 코드값이고 화면 표기는 아래 표로 바꾼다. */
 export type InquiryCategory = "account" | "gameplay" | "payment" | "tech" | "other";
@@ -78,12 +78,13 @@ export const INQUIRY_PAGE_SIZE = 50;
 
 /** 부를 때마다 서버가 「문의 목록 조회」 한 줄을 남긴다. */
 export function fetchInquiryPage(filter: InquiryFilter, offset: number, signal?: AbortSignal) {
-  const params = new URLSearchParams();
-  if (filter === "urgent") params.set("priority", "urgent");
-  else if (filter !== "all") params.set("status", filter);
-  if (offset) params.set("offset", String(offset));
-  const query = params.toString();
-  return adminGet<InquiryPage>(`/api/v1/admin/inquiries${query ? `?${query}` : ""}`, signal);
+  const isUrgentOnly = filter === "urgent";
+  const path = withQuery("/api/v1/admin/inquiries", {
+    priority: isUrgentOnly ? "urgent" : undefined,
+    status: isUrgentOnly || filter === "all" ? undefined : filter,
+    offset: offset || undefined,
+  });
+  return adminGet<InquiryPage>(path, signal);
 }
 
 /** 상세 — 본문 · 전체 이메일이 보이므로 서버가 「문의 열람」을 남긴다. */

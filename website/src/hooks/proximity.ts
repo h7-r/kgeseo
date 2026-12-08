@@ -9,7 +9,7 @@ import { prefersReducedMotion } from "@/lib/motionPreference";
  */
 
 interface ProximityEntry {
-  el: HTMLElement;
+  element: HTMLElement;
   radius: number;
   lastValue?: string;
 }
@@ -24,23 +24,23 @@ const registered = new Map<HTMLElement, ProximityEntry>();
 let frame = 0;
 let pointerX = NO_POINTER;
 let pointerY = NO_POINTER;
-let listening = false;
-let allCleared = false;
+let isListening = false;
+let isAllCleared = false;
 
 function canTrackPointer(): boolean {
   return Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) && !prefersReducedMotion();
 }
 
 // 같은 값이라도 CSS 변수를 쓰면 스타일을 다시 계산하므로 바뀔 때만 쓴다.
-function write(entry: ProximityEntry, value: string) {
+function writeProximity(entry: ProximityEntry, value: string) {
   if (entry.lastValue === value) return;
   entry.lastValue = value;
-  entry.el.style.setProperty("--proximity", value);
+  entry.element.style.setProperty("--proximity", value);
 }
 
 function draw() {
   frame = 0;
-  allCleared = pointerX === NO_POINTER;
+  isAllCleared = pointerX === NO_POINTER;
   const viewportHeight = window.innerHeight;
   const viewportWidth = window.innerWidth;
   const detached: ProximityEntry[] = [];
@@ -48,11 +48,11 @@ function draw() {
   // 위치를 전부 읽은 뒤 몰아서 쓴다. 읽기·쓰기를 번갈아 하면 매번 스타일을 다시 계산한다.
   const writes: [ProximityEntry, string][] = [];
   for (const entry of entries) {
-    if (!entry.el.isConnected) {
+    if (!entry.element.isConnected) {
       detached.push(entry);
       continue;
     }
-    const rect = entry.el.getBoundingClientRect();
+    const rect = entry.element.getBoundingClientRect();
     if (
       rect.bottom < -OFFSCREEN_MARGIN ||
       rect.top > viewportHeight + OFFSCREEN_MARGIN ||
@@ -70,11 +70,11 @@ function draw() {
     // 제곱해 끝에서 뚝 떨어지게 한다. 선형이면 멀리서도 늘 희미하게 켜져 있다.
     writes.push([entry, (value * value).toFixed(3)]);
   }
-  for (const [entry, value] of writes) write(entry, value);
+  for (const [entry, value] of writes) writeProximity(entry, value);
 
   for (const entry of detached) {
     entries.delete(entry);
-    registered.delete(entry.el);
+    registered.delete(entry.element);
   }
 }
 
@@ -96,14 +96,14 @@ function handleMouseLeave() {
 
 function handleScroll() {
   // 커서가 창 밖이고 이미 전부 0 으로 껐으면 스크롤마다 다시 잴 필요가 없다.
-  if (pointerX === NO_POINTER && allCleared) return;
+  if (pointerX === NO_POINTER && isAllCleared) return;
   schedule();
 }
 
 // 페이지 수명 내내 쓰는 공용 리스너라 떼지 않는다.
 function startListening() {
-  if (listening) return;
-  listening = true;
+  if (isListening) return;
+  isListening = true;
   window.addEventListener("mousemove", handleMouseMove, { passive: true });
   window.addEventListener("mouseleave", handleMouseLeave);
   window.addEventListener("scroll", handleScroll, { passive: true });
@@ -113,11 +113,11 @@ function startListening() {
  * ref 콜백에서 바로 등록한다. ref 를 이미 다른 용도로 쓰는 자리(메뉴 밑줄 재기 등)에 쓴다.
  * 요소가 문서에서 빠지면 다음 프레임에 스스로 명단에서 빠진다.
  */
-export function registerProximity(el: HTMLElement | null, radius = 170): void {
-  if (!el || registered.has(el)) return;
+export function registerProximity(element: HTMLElement | null, radius = 170): void {
+  if (!element || registered.has(element)) return;
   if (!canTrackPointer()) return;
-  const entry: ProximityEntry = { el, radius };
-  registered.set(el, entry);
+  const entry: ProximityEntry = { element, radius };
+  registered.set(element, entry);
   entries.add(entry);
   startListening();
 }
@@ -127,15 +127,15 @@ export function useProximity<T extends HTMLElement = HTMLDivElement>(radius = 19
   const ref = useRef<T>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !canTrackPointer()) return;
+    const element = ref.current;
+    if (!element || !canTrackPointer()) return;
 
-    const entry: ProximityEntry = { el, radius };
+    const entry: ProximityEntry = { element, radius };
     entries.add(entry);
     startListening();
     return () => {
       entries.delete(entry);
-      el.style.removeProperty("--proximity");
+      element.style.removeProperty("--proximity");
     };
   }, [radius]);
 

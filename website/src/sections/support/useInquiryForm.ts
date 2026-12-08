@@ -7,7 +7,7 @@ import { confirmServerSession, useSessionUser } from "@/services/session";
 const INQUIRY_FIELDS: readonly FieldName[] = ["inquiryType", "title", "content", "email"];
 
 /**
- * 문의 서버(관리자 API v0.3, POST /api/v1/inquiries)가 생겨 켰다(미르 11/13). 끄면 데스크톱 · 휴대폰 모두 메일 안내만 보인다 —
+ * 문의 서버(POST /api/v1/inquiries)로 접수할지. 끄면 데스크톱 · 휴대폰 모두 메일 안내만 보인다 —
  * 서버가 내려가 접수를 받지 못할 때 쓰는 스위치.
  */
 export const IS_INQUIRY_API_READY = true;
@@ -20,10 +20,8 @@ export interface InquiryReceipt {
   number: string;
   type: string;
   title: string;
-  content: string;
   /** 답변 받을 이메일 */
   email: string;
-  attachment: string | null;
   /** 접수 시각(ms) */
   receivedAt: number;
   /** 이 문의가 회원 계정에 연결돼 저장됐나 — 건마다 다를 수 있어 접수할 때의 값을 든다(services/inquiries receiptAudience) */
@@ -40,10 +38,10 @@ export function useInquiryForm() {
   const user = useSessionUser();
   // 이메일 칸을 아직 건드리지 않았으면 내 이메일을 보인다. 값으로 넣어 두지 않아서, 새 탭에서 /me 복원이 첫 그림보다
   // 늦게 끝나도 그때 채워진다. 지우면("") 지운 그대로 둔다.
-  const [touchedValues, setValues] = useState<FormValues>({});
+  const [touchedValues, setTouchedValues] = useState<FormValues>({});
   const values: FormValues = { ...touchedValues, email: touchedValues.email ?? user?.email };
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
   // 마지막으로 접수한 문의. 있으면 입력 칸 자리에 접수 완료 카드를 보인다.
   const [receipt, setReceipt] = useState<InquiryReceipt | null>(null);
   const [receiptCount, setReceiptCount] = useState(0);
@@ -51,12 +49,12 @@ export function useInquiryForm() {
   const [sendError, setSendError] = useState("");
 
   const handleChange = (name: FieldName) => (value: string) => {
-    setValues({ ...touchedValues, [name]: value });
-    if (submitted) setErrors(validateFields(INQUIRY_FIELDS, { ...values, [name]: value }));
+    setTouchedValues({ ...touchedValues, [name]: value });
+    if (hasSubmitted) setErrors(validateFields(INQUIRY_FIELDS, { ...values, [name]: value }));
   };
 
   const submit = async () => {
-    setSubmitted(true);
+    setHasSubmitted(true);
     const nextErrors = validateFields(INQUIRY_FIELDS, values);
     setErrors(nextErrors);
     if (!hasNoErrors(nextErrors) || isSending) return;
@@ -75,7 +73,7 @@ export function useInquiryForm() {
     }
     // 회원 안내를 보일지는 서버가 실제로 저장한 결과로 — 화면은 로그인인데 비회원으로 저장됐으면 세션이 끝난 것이다
     const audience = receiptAudience(result.isMember, Boolean(user), Boolean(user?.isTest));
-    // 로그인 표시는 서버에 한 번 더 물어 거둔다 — 응답을 기다리는 사이 다른 탭에서 다시 로그인했으면 그 로그인을 지우지 않게(Codex 리뷰)
+    // 로그인 표시는 서버에 한 번 더 물어 거둔다 — 응답을 기다리는 사이 다른 탭에서 다시 로그인했으면 그 로그인을 지우지 않게
     if (audience.isSessionExpired) void confirmServerSession();
     setReceipt({
       isMember: audience.isMember,
@@ -83,9 +81,7 @@ export function useInquiryForm() {
       number: result.number,
       type: values.inquiryType ?? "",
       title: values.title ?? "",
-      content: values.content ?? "",
       email: values.email ?? "",
-      attachment: null,
       receivedAt: result.createdAt,
     });
     setReceiptCount((count) => count + 1);
@@ -93,9 +89,9 @@ export function useInquiryForm() {
 
   /** 「추가 접수하기」 — 빈 양식으로 돌아간다 */
   const startAnother = () => {
-    setValues({});
+    setTouchedValues({});
     setErrors({});
-    setSubmitted(false);
+    setHasSubmitted(false);
     setSendError("");
     setReceipt(null);
   };

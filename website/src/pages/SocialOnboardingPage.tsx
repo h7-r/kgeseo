@@ -1,4 +1,4 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { FONT } from "@/lib/style";
@@ -30,12 +30,11 @@ export default function SocialOnboardingPage() {
     }
     navigate(returnTo ?? ROUTES.home, { replace: true });
   };
-  const handleEnded = useCallback((message: string) => setEndedMessage(message), []);
 
   return (
     <AuthStage terms={terms}>
       {!onboarding || endedMessage ? (
-        <section style={{ ...cardStyle, alignItems: "center", textAlign: "center" }}>
+        <section style={endedCardStyle}>
           <h1 style={titleStyle}>소셜 가입</h1>
           <p style={subtitleStyle}>{endedMessage || ONBOARDING_RESTART_MESSAGE}</p>
           <button type="button" style={backButtonStyle} onClick={() => navigate(ROUTES.login, { replace: true })}>
@@ -49,7 +48,7 @@ export default function SocialOnboardingPage() {
             variant="card"
             onShowTerms={terms.showTerms}
             onDone={handleDone}
-            onEnded={handleEnded}
+            onEnded={setEndedMessage}
           />
         </section>
       )}
@@ -73,6 +72,8 @@ const cardStyle: CSSProperties = {
   alignItems: "flex-start",
   boxSizing: "border-box",
 };
+
+const endedCardStyle: CSSProperties = { ...cardStyle, alignItems: "center", textAlign: "center" };
 
 const titleStyle: CSSProperties = {
   margin: 0,

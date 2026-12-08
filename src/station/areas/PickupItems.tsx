@@ -39,8 +39,8 @@ export default function PickupItems({ items, lobby, looks, highlight }: PickupIt
               id={aimId}
               radius={0.55}
               position={() => {
-                const c = getPickupSpot(item, lobby.itemSpots);
-                return [c.x, c.y + 0.25, c.z];
+                const current = getPickupSpot(item, lobby.itemSpots);
+                return [current.x, current.y + 0.25, current.z];
               }}
               label={`[E] ${item.name} 들기`}
               disabled={() =>
@@ -66,8 +66,8 @@ export default function PickupItems({ items, lobby, looks, highlight }: PickupIt
                 strength={highlight.strength}
                 grow={highlight.grow}
                 anchor={() => {
-                  const c = getPickupSpot(item, lobby.itemSpots);
-                  return [c.x, c.y, c.z];
+                  const current = getPickupSpot(item, lobby.itemSpots);
+                  return [current.x, current.y, current.z];
                 }}
               >
                 <PickupItemModel item={item} spot={spot} looks={looks} isHatHanging={!lobby.itemSpots[item.id]} />

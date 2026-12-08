@@ -31,7 +31,7 @@ import { normalizePrototype } from "./seabed";
 const STRIP_PAD = 18 / (256 * 8);
 const STRIP_CELL = (1 - 2 * STRIP_PAD) / 4;
 
-/** 받침 그림 — 어두운 돌판에 선으로. lit 이면 흰빛이 번지는 형광 느낌 */
+/** 받침 그림 — 어두운 돌판에 선으로. isLit 이면 흰빛이 번지는 형광 느낌 */
 function drawPictogram(g: CanvasRenderingContext2D, symbol: MuralScene, isLit: boolean) {
   const ink = isLit ? "#FFFFFF" : "#8E9493";
   g.fillStyle = "#262E2E";

@@ -7,6 +7,6 @@ const CALM_TO = 0.84;
 const { smoothstep } = THREE.MathUtils;
 
 /** 「왜곡」으로 화면이 일렁이는 정도. 사건 파일에서 커지고 앙암 앞에서 가라앉는다. */
-export function distortAt(t: number): number {
-  return smoothstep(t, 0.06, 0.2) * (1 - smoothstep(t, CALM_FROM, CALM_TO));
+export function distortAt(progress: number): number {
+  return smoothstep(progress, 0.06, 0.2) * (1 - smoothstep(progress, CALM_FROM, CALM_TO));
 }

@@ -5,12 +5,24 @@ import type { MyProgress } from "@/lib/myProgress";
 import { parseBackendTimestamp } from "@/lib/serverTime";
 import { COLOR } from "@/styles/tokens";
 
-import { darkCardStyle, labelTextStyle, profileStartStyle, subheadingStyle, valueTextStyle } from "./myPageStyles";
+import {
+  darkCardStyle,
+  labelTextStyle,
+  profileStartStyle,
+  strongValueTextStyle,
+  subheadingStyle,
+  valueTextStyle,
+} from "./myPageStyles";
 import type { MyProgressState } from "./useMyProgress";
 
 // 내 진행 · 업적 & 배지 · 보유 아이템. 셋 다 서버의 내 저장본(useMyProgress)에서 그린다 — 다른 사람 값은 오지 않는다.
 
 const CASE_POSTER = "/case-film-poster.webp";
+
+type JourneyState = MyProgress["journey"][number]["state"];
+type StageTone = "done" | "now" | "ahead";
+
+const JOURNEY_NOTE: Record<JourneyState, string> = { done: "성공", current: "지금 여기", ahead: "아직" };
 
 interface ProgressGateProps {
   state: MyProgressState;
@@ -53,8 +65,8 @@ export function ProgressTab({ progress, onStart }: ProgressTabProps) {
   const percent = naju?.percent ?? 0;
   const status = naju?.isCleared ? "해결" : naju ? "조사 중" : "출동 전";
   // 점을 잇는 선 — 지금 단계까지는 초록, 그 뒤는 어둡게. 점이 다섯 칸 가운데에 있어 선은 10%~90% 사이다
-  const current = journey.findIndex((step) => step.state === "current");
-  const reached = current < 0 ? 1 : current / Math.max(1, journey.length - 1);
+  const currentIndex = journey.findIndex((step) => step.state === "current");
+  const reachedRatio = currentIndex < 0 ? 1 : currentIndex / Math.max(1, journey.length - 1);
   // 캐릭터 기록(/me/character)이 없어도 저장이 캐릭터 생성을 지났으면 만든 것이다 — 「안 만들었다」와 「✓ 성공」이 같이 뜨지 않게
   const isCharacterMade = journey[0]?.state === "done";
   return (
@@ -69,28 +81,28 @@ export function ProgressTab({ progress, onStart }: ProgressTabProps) {
           </span>
         </div>
         <div style={{ position: "relative" }}>
-          <div aria-hidden="true" style={journeyLineStyle(reached)} />
+          <div aria-hidden="true" style={journeyLineStyle(reachedRatio)} />
           <ol style={journeyListStyle} aria-label="여정 단계">
-          {journey.map((step, index) => (
-            <li key={step.name} style={journeyItemStyle} aria-current={step.state === "current" ? "step" : undefined}>
-              <span style={{ ...journeyDotStyle, ...JOURNEY_DOT[step.state] }} aria-hidden="true">
-                {step.state === "done" ? "✓" : index + 1}
-              </span>
-              <span
-                style={{
-                  ...valueTextStyle,
-                  fontSize: "14px",
-                  color: step.state === "ahead" ? COLOR.textDim : COLOR.textBright,
-                  fontWeight: step.state === "current" ? 700 : 400,
-                }}
-              >
-                {step.name}
-              </span>
-              <span style={{ ...labelTextStyle, fontSize: "12px", color: JOURNEY_NOTE_COLOR[step.state] }}>
-                {step.state === "done" ? "성공" : step.state === "current" ? "지금 여기" : "아직"}
-              </span>
-            </li>
-          ))}
+            {journey.map((step, index) => (
+              <li key={step.name} style={journeyItemStyle} aria-current={step.state === "current" ? "step" : undefined}>
+                <span style={{ ...journeyDotStyle, ...JOURNEY_DOT[step.state] }} aria-hidden="true">
+                  {step.state === "done" ? "✓" : index + 1}
+                </span>
+                <span
+                  style={{
+                    ...valueTextStyle,
+                    fontSize: "14px",
+                    color: step.state === "ahead" ? COLOR.textDim : COLOR.textBright,
+                    fontWeight: step.state === "current" ? 700 : 400,
+                  }}
+                >
+                  {step.name}
+                </span>
+                <span style={{ ...labelTextStyle, fontSize: "12px", color: JOURNEY_NOTE_COLOR[step.state] }}>
+                  {JOURNEY_NOTE[step.state]}
+                </span>
+              </li>
+            ))}
           </ol>
         </div>
       </div>
@@ -108,7 +120,7 @@ export function ProgressTab({ progress, onStart }: ProgressTabProps) {
             <div style={barTrackStyle} role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
               <div style={{ ...barFillStyle, width: `${percent}%` }} />
             </div>
-            <span style={{ ...labelTextStyle, fontSize: "14px" }}>
+            <span style={smallLabelStyle}>
               {naju
                 ? `${naju.done} / ${naju.total} 단계 · 지금 ${naju.stageName}`
                 : "아직 나주에 도착하지 않았습니다 — 본부실에서 기차를 타면 출동합니다."}
@@ -134,7 +146,7 @@ export function ProgressTab({ progress, onStart }: ProgressTabProps) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "14px" }}>
           {naju.stages.map((stage, index) => {
             const isDone = stage.done >= stage.total;
-            // 끝낸 곳은 초록, 지금 하는 곳은 남색 빛, 아직인 곳은 가라앉혀 — 어디까지 왔는지 한눈에(해랑 11/16)
+            // 끝낸 곳은 초록, 지금 하는 곳은 남색 빛, 아직인 곳은 가라앉혀 — 어디까지 왔는지 한눈에
             const tone: StageTone = isDone ? "done" : stage.name === naju.stageName ? "now" : "ahead";
             return (
               <div key={stage.name} style={{ ...stageCardStyle, ...STAGE_TONE[tone] }}>
@@ -162,7 +174,7 @@ export function ProgressTab({ progress, onStart }: ProgressTabProps) {
         </div>
       )}
 
-      <div style={comingSoonStyle}>
+      <div style={noticeCardStyle}>
         <span style={{ fontFamily: FONT.mono, fontSize: "13px", letterSpacing: "1.4px", color: COLOR.accent }}>
           COMING SOON
         </span>
@@ -193,9 +205,9 @@ export function AchievementsTab({ progress }: { progress: MyProgress }) {
             <div style={{ ...badgeIconStyle, ...(badge.isEarned ? earnedIconStyle : null) }} aria-hidden="true">
               {badge.isEarned ? "★" : "☆"}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: "1 0 0", minWidth: 0 }}>
+            <div style={textColumnStyle}>
               <span style={valueTextStyle}>{badge.name}</span>
-              <span style={{ ...labelTextStyle, fontSize: "14px" }}>{badge.condition}</span>
+              <span style={smallLabelStyle}>{badge.condition}</span>
             </div>
             <span
               style={{ ...labelTextStyle, fontSize: "14px", color: badge.isEarned ? COLOR.success : COLOR.textDim }}
@@ -226,9 +238,9 @@ export function ItemsTab({ progress }: { progress: MyProgress }) {
         progress.caseItems.map((item) => (
           <div key={item.name} style={itemRowStyle}>
             <span style={itemIconStyle} aria-hidden="true" />
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: "1 0 0", minWidth: 0 }}>
-              <span style={{ ...valueTextStyle, fontWeight: 700 }}>{item.name}</span>
-              {item.description && <span style={{ ...labelTextStyle, fontSize: "14px" }}>{item.description}</span>}
+            <div style={textColumnStyle}>
+              <span style={strongValueTextStyle}>{item.name}</span>
+              {item.description && <span style={smallLabelStyle}>{item.description}</span>}
             </div>
             <span style={countChipStyle}>× {item.count}</span>
           </div>
@@ -241,9 +253,9 @@ export function ItemsTab({ progress }: { progress: MyProgress }) {
         progress.ownedItems.map((item) => (
           <div key={item.item_id} style={itemRowStyle}>
             <span style={itemIconStyle} aria-hidden="true" />
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: "1 0 0", minWidth: 0 }}>
-              <span style={{ ...valueTextStyle, fontWeight: 700 }}>{item.name}</span>
-              <span style={{ ...labelTextStyle, fontSize: "14px" }}>
+            <div style={textColumnStyle}>
+              <span style={strongValueTextStyle}>{item.name}</span>
+              <span style={smallLabelStyle}>
                 {item.source} · {formatAcquiredAt(item.acquired_at)}
               </span>
             </div>
@@ -278,6 +290,12 @@ function EmptyRow({ text }: { text: string }) {
   );
 }
 
+/** 아이템을 얻은 때. 서버 시각(시간대 표기 없는 UTC)을 보는 사람의 시각으로 — 못 읽으면 「—」 */
+function formatAcquiredAt(value: string): string {
+  const timestamp = parseBackendTimestamp(value);
+  return timestamp === undefined ? "—" : formatDateTime(new Date(timestamp));
+}
+
 /** 2026.11.10 16:20 */
 function formatDateTime(date: Date): string {
   if (Number.isNaN(date.getTime())) return "—";
@@ -295,6 +313,14 @@ const noticeCardStyle: CSSProperties = {
   border: "1px dashed #262d40",
   boxSizing: "border-box",
 };
+const smallLabelStyle: CSSProperties = { ...labelTextStyle, fontSize: "14px" };
+const textColumnStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px",
+  flex: "1 0 0",
+  minWidth: 0,
+};
 const smallButtonStyle: CSSProperties = { ...profileStartStyle, padding: "10px 18px", fontSize: "14px" };
 
 const journeyListStyle: CSSProperties = {
@@ -306,9 +332,9 @@ const journeyListStyle: CSSProperties = {
   padding: 0,
   listStyle: "none",
 };
-/** 점 뒤를 지나는 선 — reached(0~1)까지 초록 */
-const journeyLineStyle = (reached: number): CSSProperties => {
-  const at = `${Math.round(reached * 100)}%`;
+/** 점 뒤를 지나는 선 — reachedRatio(0~1)까지 초록 */
+const journeyLineStyle = (reachedRatio: number): CSSProperties => {
+  const at = `${Math.round(reachedRatio * 100)}%`;
   return {
     position: "absolute",
     top: "16px",
@@ -320,7 +346,7 @@ const journeyLineStyle = (reached: number): CSSProperties => {
   };
 };
 const journeyItemStyle: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" };
-const JOURNEY_NOTE_COLOR: Record<MyProgress["journey"][number]["state"], string> = {
+const JOURNEY_NOTE_COLOR: Record<JourneyState, string> = {
   done: COLOR.success,
   current: "#9fb2ea",
   ahead: COLOR.textDim,
@@ -338,7 +364,7 @@ const journeyDotStyle: CSSProperties = {
   fontWeight: 700,
   border: "1px solid #262d40",
 };
-const JOURNEY_DOT: Record<MyProgress["journey"][number]["state"], CSSProperties> = {
+const JOURNEY_DOT: Record<JourneyState, CSSProperties> = {
   done: { background: "#15261e", borderColor: "rgba(74,222,128,0.5)", color: COLOR.success },
   current: {
     background: COLOR.navy,
@@ -415,9 +441,11 @@ const stageCardStyle: CSSProperties = {
   background: "#121219",
   border: "1px solid #1f2433",
 };
-type StageTone = "done" | "now" | "ahead";
 const STAGE_TONE: Record<StageTone, CSSProperties> = {
-  done: { background: "linear-gradient(180deg, rgba(74,222,128,0.07) 0%, #121219 70%)", borderColor: "rgba(74,222,128,0.32)" },
+  done: {
+    background: "linear-gradient(180deg, rgba(74,222,128,0.07) 0%, #121219 70%)",
+    borderColor: "rgba(74,222,128,0.32)",
+  },
   now: {
     background: "linear-gradient(180deg, rgba(79,108,176,0.16) 0%, #121219 70%)",
     borderColor: "rgba(111,134,191,0.5)",
@@ -425,14 +453,18 @@ const STAGE_TONE: Record<StageTone, CSSProperties> = {
   },
   ahead: {},
 };
-const stageIndexStyle: CSSProperties = { fontFamily: FONT.mono, fontSize: "12px", letterSpacing: "1.2px", color: COLOR.textDim };
+const stageIndexStyle: CSSProperties = {
+  fontFamily: FONT.mono,
+  fontSize: "12px",
+  letterSpacing: "1.2px",
+  color: COLOR.textDim,
+};
 const stageBadgeStyle: CSSProperties = { ...statusChipStyle, padding: "3px 10px", fontSize: "13px" };
 const STAGE_BADGE: Record<StageTone, CSSProperties> = {
   done: clearedChipStyle,
   now: activeChipStyle,
   ahead: { color: COLOR.textDim, background: "transparent", border: "1px solid #262d40" },
 };
-const comingSoonStyle: CSSProperties = { ...noticeCardStyle };
 
 const badgeCardStyle: CSSProperties = {
   ...darkCardStyle,
@@ -486,9 +518,3 @@ const countChipStyle: CSSProperties = {
   color: COLOR.textBright,
   whiteSpace: "nowrap",
 };
-
-/** 아이템을 얻은 때. 서버 시각(시간대 표기 없는 UTC)을 보는 사람의 시각으로 — 못 읽으면 「—」 */
-function formatAcquiredAt(value: string): string {
-  const at = parseBackendTimestamp(value);
-  return at === undefined ? "—" : formatDateTime(new Date(at));
-}

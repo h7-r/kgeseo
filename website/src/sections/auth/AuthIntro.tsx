@@ -10,6 +10,8 @@ const BENEFITS = [
   ["[03]", "실제 지역 방문 보상 미션 (정식 출시 예정)"],
 ] as const;
 
+const HEADLINE_COLOR = "#f1f7fc";
+
 /** 인증 화면 오른쪽에 붙는 소개 글. */
 export default function AuthIntro() {
   const navigate = useSiteNavigate();
@@ -21,7 +23,7 @@ export default function AuthIntro() {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "4px", width: "100%" }}>
-        <div style={{ ...headlineStyle, color: "#f1f7fc" }}>ESCAPE</div>
+        <div style={plainHeadlineStyle}>ESCAPE</div>
         <div style={gradientHeadlineStyle} className="u-shine-text">
           {" THE LEGEND"}
         </div>
@@ -35,13 +37,9 @@ export default function AuthIntro() {
 
       <div style={benefitListStyle}>
         {BENEFITS.map(([number, text]) => (
-          <div key={number} style={{ display: "flex", gap: "12px", alignItems: "center", width: "100%" }}>
-            <span style={{ fontFamily: FONT.mono, fontWeight: 700, color: COLOR.accent, whiteSpace: "nowrap" }}>
-              {number}
-            </span>
-            <span style={{ flex: "1 0 0", minWidth: 0, fontFamily: FONT.mono, fontWeight: 400, color: "#f1f7fc" }}>
-              {text}
-            </span>
+          <div key={number} style={benefitRowStyle}>
+            <span style={benefitNumberStyle}>{number}</span>
+            <span style={benefitTextStyle}>{text}</span>
           </div>
         ))}
       </div>
@@ -86,6 +84,7 @@ const headlineStyle: CSSProperties = {
   padding: "0.15em 0",
   margin: "-0.15em 0",
 };
+const plainHeadlineStyle: CSSProperties = { ...headlineStyle, color: HEADLINE_COLOR };
 const gradientHeadlineStyle: CSSProperties = {
   ...headlineStyle,
   ...gradientText("linear-gradient(90deg, #325296 0%, #3b5ea2 50%, #2f3e70 100%)"),
@@ -104,6 +103,20 @@ const benefitListStyle: CSSProperties = {
   borderTop: `1px solid ${COLOR.border}`,
   borderBottom: `1px solid ${COLOR.border}`,
   boxSizing: "border-box",
+};
+const benefitRowStyle: CSSProperties = { display: "flex", gap: "12px", alignItems: "center", width: "100%" };
+const benefitNumberStyle: CSSProperties = {
+  fontFamily: FONT.mono,
+  fontWeight: 700,
+  color: COLOR.accent,
+  whiteSpace: "nowrap",
+};
+const benefitTextStyle: CSSProperties = {
+  flex: "1 0 0",
+  minWidth: 0,
+  fontFamily: FONT.mono,
+  fontWeight: 400,
+  color: HEADLINE_COLOR,
 };
 
 const buttonBaseStyle: CSSProperties = {

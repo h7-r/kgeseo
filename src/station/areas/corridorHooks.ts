@@ -128,7 +128,7 @@ export function useWallCabinetDoors(corridor: CorridorValues, isPadlockVisible: 
   const isServerCabinetOpen = usePlayFlag(PLAY_CONTRACT.unlockedFlag) === true;
   const stateSource = usePlayStateSource();
   useEffect(() => {
-    // `?fresh` 판은 서버에 남은 진행을 되살리지 않는다 — 처음부터(12회차)
+    // `?fresh` 판은 서버에 남은 진행을 되살리지 않는다 — 처음부터
     if (stateSource !== "restored" || isFreshRun()) return;
     if (isServerPuzzleCompleted) restoreUnlockedLock(hydrantDoorId);
     if (isServerCabinetOpen) restoreHingeOpen(hydrantDoorId);

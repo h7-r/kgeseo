@@ -52,6 +52,9 @@ const FEATURES: readonly Feature[] = [
   },
 ];
 
+// 지표 줄의 가운데 높이(구간 위 기준). 뒤로 번지는 빛과 원 두 개가 여기에 중심을 둔다.
+const STATS_CENTER_Y = 708;
+
 // 지금 사실인 숫자만 둔다. 한 판 시간은 홈 마무리 글·게임 소개와 같은 값이다.
 // 단위(분·인칭)는 한글이라 숫자 글꼴에 없어 굵고 큰 대체 글꼴로 나온다. 따로 줄여 숫자 높이에 맞춘다.
 const STATS: readonly (readonly [value: string, label: string, unit?: string])[] = [
@@ -73,7 +76,7 @@ export default function ImmersiveExperience({ top = 0 }: ImmersiveExperienceProp
   return (
     <>
       <div style={{ ...backgroundStyle, top: `${top}px` }}>
-        {/* 지표 줄(약 708) 뒤로 번지는 푸른 빛과 옅은 원 두 개 */}
+        {/* 지표 줄 뒤로 번지는 푸른 빛과 옅은 원 두 개 */}
         <div
           style={{
             position: "absolute",
@@ -82,10 +85,8 @@ export default function ImmersiveExperience({ top = 0 }: ImmersiveExperienceProp
           }}
         />
         <div style={statsGlowStyle} />
-        <div style={{ ...statsRingStyle, width: "800px", height: "800px", border: "1px solid rgba(58,80,148,0.16)" }} />
-        <div
-          style={{ ...statsRingStyle, width: "1180px", height: "1180px", border: "1px dashed rgba(58,80,148,0.14)" }}
-        />
+        <div style={innerRingStyle} />
+        <div style={outerRingStyle} />
       </div>
 
       <div style={{ ...waveStyle, top: `${top + 893}px` }}>
@@ -130,8 +131,8 @@ export default function ImmersiveExperience({ top = 0 }: ImmersiveExperienceProp
             </div>
           </div>
 
-          {FEATURES.map((feature, i) => (
-            <FeatureCard key={feature.number} {...feature} order={i} />
+          {FEATURES.map((feature, index) => (
+            <FeatureCard key={feature.number} {...feature} order={index} />
           ))}
         </div>
 
@@ -145,8 +146,8 @@ export default function ImmersiveExperience({ top = 0 }: ImmersiveExperienceProp
         />
 
         <div style={statsRowStyle}>
-          {STATS.map(([value, label, unit], i) => (
-            <Stat key={label} value={value} unit={unit} label={label} hasDivider={i < STATS.length - 1} />
+          {STATS.map(([value, label, unit], index) => (
+            <Stat key={label} value={value} unit={unit} label={label} hasDivider={index < STATS.length - 1} />
           ))}
         </div>
       </section>
@@ -171,9 +172,9 @@ function FeatureCard({ number, icon, title, description, isComingSoon, order }: 
       style={{ flex: "1 0 0", minWidth: 0, transitionDelay: `${order * 30}ms` }}
     >
       <div
-        ref={(el) => {
-          tiltRef.current = el;
-          proximityRef.current = el;
+        ref={(element) => {
+          tiltRef.current = element;
+          proximityRef.current = element;
         }}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
@@ -259,7 +260,7 @@ const backgroundStyle: CSSProperties = {
 const statsGlowStyle: CSSProperties = {
   position: "absolute",
   left: "50%",
-  top: "708px",
+  top: `${STATS_CENTER_Y}px`,
   width: "760px",
   height: "860px",
   transform: "translate(-50%, -50%)",
@@ -270,9 +271,23 @@ const statsGlowStyle: CSSProperties = {
 const statsRingStyle: CSSProperties = {
   position: "absolute",
   left: "50%",
-  top: "708px",
+  top: `${STATS_CENTER_Y}px`,
   transform: "translate(-50%, -50%)",
   borderRadius: "50%",
+};
+
+const innerRingStyle: CSSProperties = {
+  ...statsRingStyle,
+  width: "800px",
+  height: "800px",
+  border: "1px solid rgba(58,80,148,0.16)",
+};
+
+const outerRingStyle: CSSProperties = {
+  ...statsRingStyle,
+  width: "1180px",
+  height: "1180px",
+  border: "1px dashed rgba(58,80,148,0.14)",
 };
 
 const waveStyle: CSSProperties = {

@@ -49,11 +49,11 @@ export function buildNetFramePrototypes(count = 3, seed = 1301): THREE.BufferGeo
     const pieces: THREE.BufferGeometry[] = [];
     const halfWidth = 0.55 + random() * 0.12;
     // 다리는 살짝 벌려 세운다. 곧게 서면 안 넘어질 이유가 없어 보인다.
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       const leg = new THREE.CylinderGeometry(0.028, 0.04, 1, 5, 1);
       leg.translate(0, 0.5, 0);
-      leg.rotateZ(s * (0.1 + random() * 0.05));
-      leg.translate(s * halfWidth, 0, (random() - 0.5) * 0.06);
+      leg.rotateZ(side * (0.1 + random() * 0.05));
+      leg.translate(side * halfWidth, 0, (random() - 0.5) * 0.06);
       pieces.push(tint(leg.toNonIndexed(), SCENE1_STYLE.pole));
       leg.dispose();
     }
@@ -82,7 +82,7 @@ export function buildNetFramePrototypes(count = 3, seed = 1301): THREE.BufferGeo
     net.computeVertexNormals();
     pieces.push(tint(net, SCENE1_STYLE.net));
     const merged = mergeGeometries(pieces, false);
-    pieces.forEach((g) => g.dispose());
+    pieces.forEach((piece) => piece.dispose());
     prototypes.push(merged);
   }
   return prototypes;
@@ -105,21 +105,21 @@ export function buildTentPrototypes(): THREE.BufferGeometry[] {
   tentCache = [
     buildBakedModelGeometry(TENT, {
       paint: (geometry, model, colors) => {
-        const p = geometry.attributes.position;
-        const nor = geometry.attributes.normal;
+        const positions = geometry.attributes.position;
+        const normals = geometry.attributes.normal;
         const wood = findThinParts(geometry);
         const height = model.size.y || 1;
-        for (let i = 0; i < p.count; i++) {
+        for (let i = 0; i < positions.count; i++) {
           // 위를 보는 면은 볕을 받고 아래를 보는 면은 그늘이다
-          const facingUp = THREE.MathUtils.clamp(nor.getY(i) * 0.5 + 0.5, 0, 1);
+          const facingUp = THREE.MathUtils.clamp(normals.getY(i) * 0.5 + 0.5, 0, 1);
           if (wood.has(i)) {
             // 세로 잔 나뭇결 — 없으면 플라스틱 막대처럼 보인다
-            const grain = 0.5 + 0.5 * Math.sin(p.getY(i) * 210 + p.getX(i) * 37);
+            const grain = 0.5 + 0.5 * Math.sin(positions.getY(i) * 210 + positions.getX(i) * 37);
             scratch.copy(poleDark).lerp(pole, 0.3 + 0.62 * facingUp);
             scratch.multiplyScalar(0.92 + 0.13 * grain);
           } else {
             // 천은 처마 쪽으로 갈수록 어둡다
-            const lower = 1 - THREE.MathUtils.clamp(p.getY(i) / height, 0, 1);
+            const lower = 1 - THREE.MathUtils.clamp(positions.getY(i) / height, 0, 1);
             scratch.copy(clothShade).lerp(cloth, 0.34 + 0.6 * facingUp);
             scratch.lerp(clothShade, lower * 0.35);
           }
@@ -157,7 +157,7 @@ export function buildCairnPrototypes(count = 3, seed = 2203): THREE.BufferGeomet
       y += h * 0.92;
     }
     const merged = mergeGeometries(pieces, false);
-    pieces.forEach((g) => g.dispose());
+    pieces.forEach((piece) => piece.dispose());
     merged.computeBoundingBox();
     const top = merged.boundingBox?.max.y ?? 1;
     merged.scale(1 / top, 1 / top, 1 / top);
@@ -200,7 +200,7 @@ export function buildBonfirePrototypes(count = 3, seed = 3307): THREE.BufferGeom
       pieces.push(tint(coal, SCENE1_STYLE.charcoal));
     }
     const merged = mergeGeometries(pieces, false);
-    pieces.forEach((g) => g.dispose());
+    pieces.forEach((piece) => piece.dispose());
     prototypes.push(merged);
   }
   return prototypes;
@@ -214,8 +214,8 @@ export function buildBonfirePrototypes(count = 3, seed = 3307): THREE.BufferGeom
 export function buildSerpentPrototypes(): THREE.BufferGeometry[] {
   const body = buildBakedModelGeometry(SERPENT, {
     paint: (geometry, _model, colors) => {
-      const p = geometry.attributes.position;
-      const nor = geometry.attributes.normal;
+      const positions = geometry.attributes.position;
+      const normals = geometry.attributes.normal;
       const { snout, side, headWidth, headLength, nose } = measureHead(geometry);
       // 혀뿌리가 입에 붙어 있어 길이만으로는 못 가른다. 넉넉히 번지게 두고 주둥이 앞쪽만 남긴다.
       const tongueWide = findTongue(geometry, { start: nose, length: headLength * 0.55 });
@@ -223,7 +223,7 @@ export function buildSerpentPrototypes(): THREE.BufferGeometry[] {
       {
         const q = new THREE.Vector3();
         for (const i of tongueWide) {
-          q.set(p.getX(i), p.getY(i), p.getZ(i)).sub(nose);
+          q.set(positions.getX(i), positions.getY(i), positions.getZ(i)).sub(nose);
           if (q.dot(snout) > -headLength * 0.52) tongue.add(i);
         }
       }
@@ -247,8 +247,8 @@ export function buildSerpentPrototypes(): THREE.BufferGeometry[] {
           .addScaledVector(up, headWidth * 0.35);
         const picked = ideal.clone();
         let nearest = Infinity;
-        for (let i = 0; i < p.count; i++) {
-          scratch.set(p.getX(i), p.getY(i), p.getZ(i));
+        for (let i = 0; i < positions.count; i++) {
+          scratch.set(positions.getX(i), positions.getY(i), positions.getZ(i));
           if (offset.copy(scratch).sub(axisPoint).dot(side) * sign <= 0) continue; // 이 쪽 절반만
           const d = scratch.distanceToSquared(ideal);
           if (d < nearest) {
@@ -258,16 +258,16 @@ export function buildSerpentPrototypes(): THREE.BufferGeometry[] {
         }
         return { position: picked, outward: picked.clone().sub(axisPoint).normalize() };
       });
-      const eyes = eyeSpots.map((e) => e.position);
-      const eyeOutward = eyeSpots.map((e) => e.outward);
+      const eyes = eyeSpots.map((spot) => spot.position);
+      const eyeOutward = eyeSpots.map((spot) => spot.outward);
 
       const v = new THREE.Vector3();
       const fromNose = new THREE.Vector3();
-      for (let i = 0; i < p.count; i++) {
-        v.set(p.getX(i), p.getY(i), p.getZ(i));
+      for (let i = 0; i < positions.count; i++) {
+        v.set(positions.getX(i), positions.getY(i), positions.getZ(i));
 
         // 또아리라 몸통이 전부 낮다 — 높이가 아니라 면이 보는 쪽으로 등/배를 가른다
-        const facingUp = THREE.MathUtils.clamp(nor.getY(i) * 0.5 + 0.5, 0, 1);
+        const facingUp = THREE.MathUtils.clamp(normals.getY(i) * 0.5 + 0.5, 0, 1);
         const t = Math.pow(facingUp, 0.8); // 0 = 배 · 1 = 등
         // 먹구렁이는 등이 흑갈색, 배가 누런 크림색이다. 등을 너무 어둡게 하면 해와 상쇄돼 평평해진다.
         const bright = 1.35 - 0.75 * t;
@@ -317,7 +317,7 @@ export function buildSerpentPrototypes(): THREE.BufferGeometry[] {
         for (let e = 0; e < 2; e++) {
           const d = v.distanceTo(eyes[e]);
           if (d >= eyeSize) continue;
-          normal.set(nor.getX(i), nor.getY(i), nor.getZ(i));
+          normal.set(normals.getX(i), normals.getY(i), normals.getZ(i));
           if (normal.dot(eyeOutward[e]) < 0.15) continue;
           const rim = THREE.MathUtils.smoothstep(d, eyeSize * 0.82, eyeSize);
           if (d < pupil) {

@@ -8,7 +8,7 @@ import { toSessionUserFromMe, type MeBody } from "@/services/account/meProfile";
  * 로그인 세션(화면용). 진짜 세션은 서버 쿠키(waegok_session · HttpOnly · 14일)에 있고,
  * 여기는 서버가 확인해 준 사용자를 이 탭의 sessionStorage 에 비춰 두는 거울이다.
  *
- * - 로그인 여부는 서버 /me 만 믿는다. 이 탭에는 만료 시간이 없다 — 서버가 401 을 주면 그때 끝난 것으로 본다(11/18, 2시간 TTL 제거).
+ * - 로그인 여부는 서버 /me 만 믿는다. 이 탭에는 만료 시간이 없다 — 서버가 401 을 주면 그때 끝난 것으로 본다.
  * - /me · /me/* 를 부르는 곳은 401 을 받으면 endLocalSession() 을 부른다(마이페이지 진행 · 내 문의 · 복원).
  * - sessionStorage 는 탭마다 따로라 'storage' 이벤트가 안 울린다. 다른 탭에는 localStorage 신호(waegok.sessionSignal)로 알린다.
  * - 보안 장치가 아니라 화면 흐름용 잠금이다. 실제로 막는 것은 서버다.
@@ -302,8 +302,8 @@ export function useSessionUser(): SessionUser | null {
     const refresh = () =>
       setSession((prev) => {
         const next = readSession();
-        const unchanged = prev?.email === next?.email && prev?.signedInAt === next?.signedInAt;
-        return unchanged ? prev : next;
+        const isUnchanged = prev?.email === next?.email && prev?.signedInAt === next?.signedInAt;
+        return isUnchanged ? prev : next;
       });
 
     window.addEventListener(CHANGE_EVENT, refresh);

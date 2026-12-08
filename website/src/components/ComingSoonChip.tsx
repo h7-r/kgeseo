@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 import { FONT } from "@/lib/style";
 import { COLOR } from "@/styles/tokens";
 
+const COMING_SOON_LABEL = "출시 예정";
+
 interface ComingSoonChipProps {
   /** 기본은 「출시 예정」. 서버를 기다리는 기능은 「준비 중」. */
   label?: string;
@@ -16,8 +18,6 @@ export default function ComingSoonChip({ label = COMING_SOON_LABEL, style }: Com
   const toneStyle = label === COMING_SOON_LABEL ? comingSoonToneStyle : null;
   return <span style={{ ...chipStyle, ...toneStyle, ...style }}>{label}</span>;
 }
-
-const COMING_SOON_LABEL = "출시 예정";
 
 const comingSoonToneStyle: CSSProperties = {
   color: COLOR.danger,

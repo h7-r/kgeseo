@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
 import { useAdminResource } from "../api/useAdminResource";
@@ -6,13 +5,15 @@ import { fetchUserDetail, type AdminUserDetail } from "../api/users";
 import ResourceView from "../auth/ResourceView";
 import { formatDate, formatDateTime, formatNumber } from "../lib/format";
 import { stageLabel } from "../lib/gameStage";
-import { ESTIMATE_NOTE, providerLabel, recentLogin } from "../lib/memberSearch";
+import { providerLabel } from "../lib/memberSearch";
 import { listSections } from "../lib/saveSections";
 import { ADMIN_PATHS } from "../paths";
 import Badge from "../ui/Badge";
 import DataTable from "../ui/DataTable";
+import FieldRow from "../ui/FieldRow";
 import PageHeader from "../ui/PageHeader";
 import Panel from "../ui/Panel";
+import RecentLoginValue from "../ui/RecentLoginValue";
 
 /** 목록에서 넘겨준 주소(필터 · 펼친 만큼)로 돌아간다. 다른 값은 받지 않는다. */
 function backPath(state: unknown): string {
@@ -45,31 +46,6 @@ export default function UserDetailPage() {
   );
 }
 
-function Field({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
-  return (
-    <div className="adm-field-row">
-      <dt>{label}</dt>
-      <dd className={mono ? "is-mono" : undefined}>{children}</dd>
-    </div>
-  );
-}
-
-/** 실제 로그인 시각 → 없으면 세션 시작 시각에 「추정」 → 둘 다 없으면 기록 없음(목록과 같은 규칙, 계약 admin_last_login.md §4) */
-function RecentLoginValue({ user }: { user: AdminUserDetail["user"] }) {
-  const login = recentLogin(user);
-  if (!login) return <span className="adm-muted">기록 없음</span>;
-  return (
-    <span title={login.isEstimate ? ESTIMATE_NOTE : undefined}>
-      {formatDateTime(login.at)}
-      {login.isEstimate && (
-        <span className="adm-stamp">
-          <Badge tone="gray">추정</Badge>
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** 탈퇴 회원(계약 account_withdrawal_v0.2.md §11) — 되돌릴 수 없는 상태라 레드로 띄우고, 아래 이메일 · 닉네임이 비식별화된 값임을 한 줄 덧붙인다 */
 function WithdrawnValue({ deletedAt }: { deletedAt: string }) {
   return (
@@ -92,49 +68,49 @@ function UserDetail({ detail }: { detail: AdminUserDetail }) {
         <Panel title="계정">
           <dl className="adm-fields">
             {user.deleted_at && (
-              <Field label="상태">
+              <FieldRow label="상태">
                 <WithdrawnValue deletedAt={user.deleted_at} />
-              </Field>
+              </FieldRow>
             )}
-            <Field label="닉네임">{user.nickname}</Field>
-            <Field label="이메일" mono>
+            <FieldRow label="닉네임">{user.nickname}</FieldRow>
+            <FieldRow label="이메일" isMono>
               {user.email}
-            </Field>
-            <Field label="역할">
+            </FieldRow>
+            <FieldRow label="역할">
               {user.role === "admin" ? <Badge tone="blue">관리자</Badge> : <Badge tone="gray">회원</Badge>}
-            </Field>
-            <Field label="로그인 수단">
+            </FieldRow>
+            <FieldRow label="로그인 수단">
               {user.providers.length ? (
                 user.providers.map(providerLabel).join(" · ")
               ) : (
                 <span className="adm-muted">—</span>
               )}
-            </Field>
-            <Field label="지역">{user.region ?? <span className="adm-muted">—</span>}</Field>
-            <Field label="가입일" mono>
+            </FieldRow>
+            <FieldRow label="지역">{user.region ?? <span className="adm-muted">—</span>}</FieldRow>
+            <FieldRow label="가입일" isMono>
               {formatDate(user.created_at)}
-            </Field>
-            <Field label="최근 로그인" mono>
+            </FieldRow>
+            <FieldRow label="최근 로그인" isMono>
               <RecentLoginValue user={user} />
-            </Field>
-            <Field label="회원 ID" mono>
+            </FieldRow>
+            <FieldRow label="회원 ID" isMono>
               <span className="adm-break">{user.user_id}</span>
-            </Field>
+            </FieldRow>
           </dl>
         </Panel>
         <Panel title="게임 저장">
           {save ? (
             <dl className="adm-fields">
-              <Field label="진행 단계">{stageLabel(save.stage)}</Field>
-              <Field label="저장 판" mono>
+              <FieldRow label="진행 단계">{stageLabel(save.stage)}</FieldRow>
+              <FieldRow label="저장 판" isMono>
                 {formatNumber(save.revision)}
-              </Field>
-              <Field label="저장 형식" mono>
+              </FieldRow>
+              <FieldRow label="저장 형식" isMono>
                 v{save.schema_version}
-              </Field>
-              <Field label="마지막 저장" mono>
+              </FieldRow>
+              <FieldRow label="마지막 저장" isMono>
                 {formatDateTime(save.updated_at)}
-              </Field>
+              </FieldRow>
             </dl>
           ) : (
             <p className="adm-muted">저장이 없습니다. 아직 게임을 시작하지 않았습니다.</p>
@@ -143,10 +119,10 @@ function UserDetail({ detail }: { detail: AdminUserDetail }) {
         <Panel title="캐릭터">
           {character ? (
             <dl className="adm-fields">
-              <Field label="표시 이름">{character.display_name}</Field>
-              <Field label="수정 시각" mono>
+              <FieldRow label="표시 이름">{character.display_name}</FieldRow>
+              <FieldRow label="수정 시각" isMono>
                 {formatDateTime(character.updated_at)}
-              </Field>
+              </FieldRow>
             </dl>
           ) : (
             <p className="adm-muted">캐릭터를 아직 만들지 않았습니다.</p>

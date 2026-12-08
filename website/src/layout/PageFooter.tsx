@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
 
+import { SUPPORT_EMAIL } from "@/data/contact";
 import { FOOTER_ATTR } from "@/lib/layout";
 import { FONT } from "@/lib/style";
 import { PAGE_FOOTER_LINKS, useSiteNavigate } from "@/navigation/routes";
 import { COLOR } from "@/styles/tokens";
-import { SUPPORT_EMAIL } from "@/data/contact";
 
 /** 하위 페이지 공통 푸터. 홈 푸터와 달리 사업자 정보가 아래에 붙는다. */
 export default function PageFooter() {
@@ -49,7 +49,7 @@ const rootStyle: CSSProperties = {
   left: 0,
   bottom: 0,
   width: "1920px",
-  // 위 구분선~첫 줄과 마지막 줄~바닥 간격을 같게 맞춘 높이. 아래 정보 두 줄(사업자 번호 · 전화 줄은 11/11 뺐다) 기준.
+  // 위 구분선~첫 줄과 마지막 줄~바닥 간격을 같게 맞춘 높이. 아래 정보 두 줄 기준.
   height: "188px",
   background: COLOR.black,
   borderTop: "1px solid #40454d",

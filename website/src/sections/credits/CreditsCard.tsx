@@ -20,13 +20,11 @@ interface CreditsCardProps {
  * 내용은 credits.generated.json(tools/website/build-credits.mjs 가 소품 대장 · package.json 에서 만든다)만 읽는다.
  */
 export default function CreditsCard({ top = 0, isFlow = false }: CreditsCardProps) {
+  const listStyle = isFlow ? flowGridStyle : gridStyle;
+
   return (
-    <section
-      style={
-        isFlow ? { ...rootStyle, position: "relative", left: 0, width: "100%" } : { ...rootStyle, top: `${top}px` }
-      }
-    >
-      <div style={isFlow ? { ...bodyStyle, padding: "24px 16px 32px" } : bodyStyle}>
+    <section style={isFlow ? flowRootStyle : { ...rootStyle, top: `${top}px` }}>
+      <div style={isFlow ? flowBodyStyle : bodyStyle}>
         <p style={titleStyle}>크레딧 및 오픈소스 고지</p>
         <p style={leadStyle}>
           ESCAPE THE LEGEND는 아래 공개 저작물과 오픈소스를 써서 만들었습니다. 각 저작물의 권리는 원저작자에게 있습니다.
@@ -38,7 +36,7 @@ export default function CreditsCard({ top = 0, isFlow = false }: CreditsCardProp
           <ExternalLink href={CC_BY_URL}>CC BY 4.0</ExternalLink>으로 공개한 저작물입니다. 게임에 맞게 가볍게 줄이고
           화풍에 맞춰 바꿔 사용했습니다(변경함). 목록의 이름은 게임 안에서 부르는 이름이고, 괄호 안은 원래 제목입니다.
         </p>
-        <ul style={isFlow ? { ...gridStyle, gridTemplateColumns: "1fr" } : gridStyle}>
+        <ul style={listStyle}>
           {CREDITS.heritage.map((item) => (
             <li key={item.url} style={itemStyle}>
               <span style={itemNameStyle}>
@@ -53,7 +51,7 @@ export default function CreditsCard({ top = 0, isFlow = false }: CreditsCardProp
 
         <Heading count={CREDITS.openSource.length}>오픈소스 소프트웨어</Heading>
         <p style={paragraphStyle}>게임과 웹사이트가 브라우저에서 쓰는 주요 오픈소스입니다.</p>
-        <ul style={isFlow ? { ...gridStyle, gridTemplateColumns: "1fr" } : gridStyle}>
+        <ul style={listStyle}>
           {CREDITS.openSource.map((item) => (
             <li key={item.name} style={itemStyle}>
               <span style={itemNameStyle}>
@@ -68,7 +66,7 @@ export default function CreditsCard({ top = 0, isFlow = false }: CreditsCardProp
 
         <Heading count={CREDITS.fonts.length}>글꼴</Heading>
         <p style={paragraphStyle}>Google Fonts에서 SIL Open Font License 1.1로 배포되는 글꼴을 씁니다.</p>
-        <ul style={isFlow ? { ...gridStyle, gridTemplateColumns: "1fr" } : gridStyle}>
+        <ul style={listStyle}>
           {CREDITS.fonts.map((item) => (
             <li key={item.name} style={itemStyle}>
               <span style={itemNameStyle}>{item.name}</span>
@@ -116,6 +114,8 @@ const rootStyle: CSSProperties = {
   boxSizing: "border-box",
 };
 
+const flowRootStyle: CSSProperties = { ...rootStyle, position: "relative", left: 0, width: "100%" };
+
 const bodyStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -123,6 +123,8 @@ const bodyStyle: CSSProperties = {
   padding: "40px 48px 44px",
   boxSizing: "border-box",
 };
+
+const flowBodyStyle: CSSProperties = { ...bodyStyle, padding: "24px 16px 32px" };
 
 const titleStyle: CSSProperties = {
   margin: 0,
@@ -166,6 +168,8 @@ const gridStyle: CSSProperties = {
   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
   gap: "10px",
 };
+
+const flowGridStyle: CSSProperties = { ...gridStyle, gridTemplateColumns: "1fr" };
 
 const itemStyle: CSSProperties = {
   display: "flex",

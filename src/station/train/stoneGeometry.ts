@@ -16,16 +16,16 @@ export function buildStoneGeometry(seed: number, roughness = 0.3): THREE.BufferG
 
   const base = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
   const position = base.attributes.position;
-  const rnd = createRandom(seed);
+  const random = createRandom(seed);
   const offsets = new Map<string, [number, number, number]>();
   for (let i = 0; i < position.count; i++) {
-    const k = `${position.getX(i).toFixed(3)},${position.getY(i).toFixed(3)},${position.getZ(i).toFixed(3)}`;
-    let d = offsets.get(k);
-    if (!d) {
-      d = [(rnd() - 0.5) * roughness, (rnd() - 0.5) * roughness, (rnd() - 0.5) * roughness];
-      offsets.set(k, d);
+    const vertexKey = `${position.getX(i).toFixed(3)},${position.getY(i).toFixed(3)},${position.getZ(i).toFixed(3)}`;
+    let offset = offsets.get(vertexKey);
+    if (!offset) {
+      offset = [(random() - 0.5) * roughness, (random() - 0.5) * roughness, (random() - 0.5) * roughness];
+      offsets.set(vertexKey, offset);
     }
-    position.setXYZ(i, position.getX(i) + d[0], position.getY(i) + d[1], position.getZ(i) + d[2]);
+    position.setXYZ(i, position.getX(i) + offset[0], position.getY(i) + offset[1], position.getZ(i) + offset[2]);
   }
   const geometry = base.toNonIndexed();
   geometry.computeVertexNormals();

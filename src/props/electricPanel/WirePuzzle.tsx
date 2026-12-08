@@ -26,7 +26,7 @@ import { buildCopperTipGeometry, buildCurrentBranchPaths, buildWireBundleGeometr
 const COLORS: readonly WireColor[] = [0, 1, 2];
 
 /** 위(늘어진 쪽) 암 통 + 아래(스위치 쪽) 수 핀. 쥐고 있는 가닥의 핀은 DraggedPanelWire 가 들고 다니므로 뺀다. */
-function copperTips(hanging: WirePath[], shapes: WirePath[][], radius: number, held: WireColor | null) {
+function buildCopperTips(hanging: WirePath[], shapes: WirePath[][], radius: number, held: WireColor | null) {
   const female = buildCopperTipGeometry(hanging, radius * 1.28, radius * 1.18, 0.082);
   const maleStrands = shapes.flatMap((strands, c) => (held === c ? strands.slice(1) : strands));
   const male = buildCopperTipGeometry(maleStrands, radius * 0.82, radius * 0.44, 0.066);
@@ -87,7 +87,7 @@ export default function WirePuzzle({
     () => COLORS.map((c) => buildWireBundleGeometry([hanging[c], ...shapes[c]], wireRadius, 22)),
     [hanging, shapes, wireRadius],
   );
-  const tips = useMemo(() => copperTips(hanging, shapes, wireRadius, held), [hanging, shapes, wireRadius, held]);
+  const tips = useMemo(() => buildCopperTips(hanging, shapes, wireRadius, held), [hanging, shapes, wireRadius, held]);
   useEffect(() => () => wires.forEach((g) => g?.dispose()), [wires]);
   useEffect(() => () => tips?.dispose(), [tips]);
 

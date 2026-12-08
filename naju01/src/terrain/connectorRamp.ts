@@ -138,13 +138,13 @@ export function buildConnectorRamp({ coreHeightAt, outerHeightAt, cellsPerMeter 
   const edge = new THREE.Color(PATH_STYLE.edge);
   const earthBright = new THREE.Color(EARTH_WALL_STYLE.bright);
   const earthDark = new THREE.Color(EARTH_WALL_STYLE.dark);
-  const temp = new THREE.Color();
+  const scratch = new THREE.Color();
 
   const section = (i: number) => {
     const u = i / rows;
     const points: SectionPoint[] = [];
-    const wL = bankWidth(u, -1);
-    const wR = bankWidth(u, +1);
+    const leftBank = bankWidth(u, -1);
+    const rightBank = bankWidth(u, +1);
     const roadY = floorY(u);
     const add = (side: number) => {
       const [x, z] = centerPoint(u, side);
@@ -155,28 +155,28 @@ export function buildConnectorRamp({ coreHeightAt, outerHeightAt, cellsPerMeter 
         // 길바닥 — 한복판이 다져지고 살짝 굼실거린다
         y = roadY + grain(x, z) * 0.035;
         const edgeShare = Math.abs(side) / halfWidth;
-        color = temp
+        color = scratch
           .copy(packed)
           .lerp(edge, Math.pow(edgeShare, 1.7) * 0.8)
           .clone();
       } else {
         // 둑 비탈 — 오목하게 흘러내린다. 직선이면 각재를 덧댄 꼴이다.
-        const w = side < 0 ? wL : wR;
+        const w = side < 0 ? leftBank : rightBank;
         const t = THREE.MathUtils.clamp(outside / w, 0, 1);
         const groundY = surroundingHeight(x, z);
         const ease = 1 - Math.pow(1 - t, 2.1);
         y = THREE.MathUtils.lerp(roadY, groundY, ease) + grain(x, z) * 0.16 * (1 - t);
         // 비탈 한복판이 가장 어둡고 아래로 갈수록 땅빛
-        color = temp
+        color = scratch
           .copy(earthDark)
           .lerp(earthBright, 0.35 + Math.pow(t, 0.8) * 0.55)
           .clone();
       }
       points.push({ x, y, z, color });
     };
-    for (let k = 0; k < bankSteps.length; k++) add(-(halfWidth + wL * bankSteps[k]));
+    for (let k = 0; k < bankSteps.length; k++) add(-(halfWidth + leftBank * bankSteps[k]));
     add(0);
-    for (let k = bankSteps.length - 1; k >= 0; k--) add(halfWidth + wR * bankSteps[k]);
+    for (let k = bankSteps.length - 1; k >= 0; k--) add(halfWidth + rightBank * bankSteps[k]);
     return points;
   };
 
@@ -191,15 +191,15 @@ export function buildConnectorRamp({ coreHeightAt, outerHeightAt, cellsPerMeter 
     for (let j = 0; j < front.length - 1; j++) {
       const a = front[j];
       const b = back[j];
-      const c2 = front[j + 1];
-      const d2 = back[j + 1];
+      const c = front[j + 1];
+      const d = back[j + 1];
       // a→b→c 로 감으면 법선이 전부 아래를 봐 해를 등지고 통째로 검게 나온다
       push(a);
-      push(c2);
+      push(c);
       push(b);
       push(b);
-      push(c2);
-      push(d2);
+      push(c);
+      push(d);
     }
     front = back;
   }

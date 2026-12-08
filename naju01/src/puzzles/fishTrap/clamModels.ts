@@ -242,15 +242,15 @@ export function buildSideHoles(ground: DugGround) {
       });
       const pincer = new THREE.Group();
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.05, 6).rotateZ(Math.PI / 2), claw);
-      const tipA = new THREE.Mesh(
+      const upperTip = new THREE.Mesh(
         new THREE.ConeGeometry(0.01, 0.04, 5).rotateZ(-Math.PI / 2).translate(0.045, 0.006, 0),
         claw,
       );
-      const tipB = new THREE.Mesh(
+      const lowerTip = new THREE.Mesh(
         new THREE.ConeGeometry(0.008, 0.032, 5).rotateZ(-Math.PI / 2 - 0.4).translate(0.04, -0.008, 0),
         claw,
       );
-      pincer.add(arm, tipA, tipB);
+      pincer.add(arm, upperTip, lowerTip);
       pincer.position.set((x - 0.05) * M, (y + 0.012) * M, (z + 0.05) * M);
       pincer.rotation.y = 0.8;
       pincer.scale.setScalar(M);

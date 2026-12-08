@@ -20,9 +20,9 @@ export default function SubmitButton({ label, isBusy, onClick, style, labelStyle
       aria-busy={isBusy}
       style={{ ...style, cursor: "pointer", ...(isBusy ? { opacity: 0.65, cursor: "progress" } : {}) }}
       onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
           onClick();
         }
       }}
@@ -48,7 +48,7 @@ export function Honeypot({ value, onChange }: HoneypotProps) {
       autoComplete="off"
       aria-hidden="true"
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(event) => onChange(event.target.value)}
       style={honeypotStyle}
     />
   );

@@ -20,12 +20,12 @@ import { getPluggedWireCount, usePluggedWiresKey, useIsWiringCorrect } from "./w
 const MINI_BREAKER_COUNT = 6;
 const LOUVER_COUNT = 5;
 // 레버 날 각도(위로 선 0 에서 잰다). 꺼짐 = 아래로 내려감, 켜짐 = 위로 올라가 그대로 선다.
-// 둘 다 보는 쪽으로 조금 젖혀 정면에서 날과 손잡이가 보이게 — 예전에는 앞뒤로만 젖혀져 정면에서 가운데 꼭지만 보였다.
+// 둘 다 보는 쪽으로 조금 젖혀 정면에서 날과 손잡이가 보이게 — 앞뒤로만 젖히면 정면에서 가운데 꼭지만 보인다.
 // 앞으로 나오는 길이 = 날길이·sin(LEVER_LEAN) — 닫힌 문 안쪽에 머문다.
 const LEVER_LEAN = 0.35;
 const LEVER_ON_ANGLE = LEVER_LEAN;
 const LEVER_OFF_ANGLE = Math.PI - LEVER_LEAN;
-const point = new THREE.Vector3();
+const doorWorldPosition = new THREE.Vector3();
 
 interface BreakerBoxProps {
   position: [number, number, number];
@@ -107,8 +107,8 @@ export default function BreakerBox({
     const lever = leverRef.current;
     if (lever) {
       // z 축으로 돌면 날(+y)이 (−sin, cos) 로 간다 — −d 를 곱해야 보는 쪽(+x·d)으로 젖혀진다
-      const t = -d * (isRaised ? LEVER_ON_ANGLE : LEVER_OFF_ANGLE);
-      lever.rotation.z += (t - lever.rotation.z) * Math.min(1, dt * 12);
+      const leverGoal = -d * (isRaised ? LEVER_ON_ANGLE : LEVER_OFF_ANGLE);
+      lever.rotation.z += (leverGoal - lever.rotation.z) * Math.min(1, dt * 12);
     }
   });
 
@@ -336,8 +336,8 @@ export default function BreakerBox({
         position={() => {
           const door = doorRef.current;
           if (!door) return null;
-          door.getWorldPosition(point);
-          return [point.x, point.y, point.z];
+          door.getWorldPosition(doorWorldPosition);
+          return [doorWorldPosition.x, doorWorldPosition.y, doorWorldPosition.z];
         }}
         label={isOpen ? "[E] 차단기함 닫기" : "[E] 차단기함 열기"}
         disabled={() => !isUnlocked}

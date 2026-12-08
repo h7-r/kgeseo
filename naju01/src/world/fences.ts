@@ -90,9 +90,9 @@ export function computeFenceSpots({
     let current: (typeof runs)[number] | null = null;
     for (const p of dense) {
       const inside = heightAt(p.x, p.z);
-      const d = halfWidth + lookout;
-      const left = heightAt(p.x - p.nx * d, p.z - p.nz * d) - inside;
-      const right = heightAt(p.x + p.nx * d, p.z + p.nz * d) - inside;
+      const probe = halfWidth + lookout;
+      const left = heightAt(p.x - p.nx * probe, p.z - p.nz * probe) - inside;
+      const right = heightAt(p.x + p.nx * probe, p.z + p.nz * probe) - inside;
       const side = right < left ? 1 : -1; // 더 깊이 떨어지는 쪽
       if (Math.min(left, right) > -minDrop) {
         current = null; // 여기는 안 떨어진다 — 구간을 끊는다

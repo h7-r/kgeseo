@@ -1,4 +1,4 @@
-import { adminGet } from "./client";
+import { adminGet, withQuery } from "./client";
 
 /** GET /api/v1/admin/stats/summary(관리자 API v0.2 §3.3) 중 화면이 쓰는 칸. */
 export interface StatsSummary {
@@ -6,7 +6,7 @@ export interface StatsSummary {
   /** 기준 날짜(KST) */
   date: string;
   include_internal: boolean;
-  /** 뺀 관리자 수 · 테스트 계정 수(is_test, 세진 11/13). test_accounts 가 null 이면 아직 is_test 가 배포되기 전 — 테스트 계정이 포함돼 있다 */
+  /** 뺀 관리자 수 · 테스트 계정 수(is_test). test_accounts 가 null 이면 서버가 is_test 를 모르는 판이라 테스트 계정이 포함돼 있다 */
   excluded: { admins: number; test_accounts: number | null };
   members: { total: number; signups_on_date: number; signups_in_month: number };
   /** 회원은 그날 로그인하거나 플레이를 새로 시작한 사람. 게스트는 브라우저 단위로 따로 센다 */
@@ -15,26 +15,19 @@ export interface StatsSummary {
     created_on_date: number;
     created_on_date_by_member: number;
     created_on_date_by_guest: number;
-  }; /** 미답변(open) 1:1 문의 수(관리자 API v0.3 P3-1) */
+  };
+  /** 미답변(open) 1:1 문의 수(관리자 API v0.3 P3-1) */
   inquiries: { open: number };
 }
 
 /** 관리자 계정은 기본으로 뺀다. includeInternal 이면 넣어서 센다. */
 export const fetchStatsSummary = (includeInternal: boolean, signal?: AbortSignal) =>
-  adminGet<StatsSummary>(`/api/v1/admin/stats/summary${includeInternal ? "?include_internal=true" : ""}`, signal);
+  adminGet<StatsSummary>(withQuery("/api/v1/admin/stats/summary", { include_internal: includeInternal }), signal);
 
-// --- 2단계(계약 초안 backend/docs/contracts/admin_api_v0.2_phase2.md) ---
+// 아래 조회들의 계약은 backend/docs/contracts/admin_api_v0.2_phase2.md
 
 /** 원천이 없는 지표의 이유 코드 — 화면은 「준비 중」으로 보인다 */
 export type Unavailable = Record<string, string>;
-
-const withQuery = (path: string, params: Record<string, string | number | boolean | undefined>) => {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params))
-    if (value !== undefined && value !== false) search.set(key, String(value));
-  const query = search.toString();
-  return query ? `${path}?${query}` : path;
-};
 
 export interface TrafficDay {
   date: string;
@@ -138,14 +131,14 @@ export interface StatsGame {
   people: number;
   funnel: { phase: string; people: number }[];
   stages: { stage: number; entered: number; completed: number }[];
-  /** 세부 목표가 없어 진입만 세는 스테이지(#168 임시 필드) — 4 · 5 가 stages 로 들어오면 [] 가 된다 */
+  /** 세부 목표가 없어 진입만 세는 스테이지(임시 필드) — 4 · 5 가 stages 로 들어오면 [] 가 된다 */
   entry_only_stages?: { stage: number; entered: number }[];
   puzzles: PuzzleStats[];
   avg_completion_minutes: number | null;
-  /** 같은 표본의 중앙값(#168). 평균이 null 일 때만 null — 그때 unavailable.median_completion_minutes 가 온다 */
+  /** 같은 표본의 중앙값. 평균이 null 일 때만 null — 그때 unavailable.median_completion_minutes 가 온다 */
   median_completion_minutes?: number | null;
   completed_runs: number;
-  /** 엔딩(run_state released · dawn)까지 간 사람 수(세진 11/16). 없으면 마지막 스테이지 완료 인원으로 */
+  /** 엔딩(run_state released · dawn)까지 간 사람 수. 없으면 마지막 스테이지 완료 인원으로 */
   case_completed_people?: number;
   unavailable: Unavailable;
 }

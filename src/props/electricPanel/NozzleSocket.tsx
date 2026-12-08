@@ -17,7 +17,7 @@ import { type AimHighlightSettings, getWorldPositionOf } from "@/props/shared/ai
 import { isWorkLampPuzzleHandFull } from "@/props/workLampPuzzle/workLampState";
 
 /**
- * 구멍이 「여기 꽂아라」로 빛나는 동안 — 회로가 다 살고 아직 안 꽂혔을 때. 꽂으면 꺼진다(11/12).
+ * 구멍이 「여기 꽂아라」로 빛나는 동안 — 회로가 다 살고 아직 안 꽂혔을 때. 꽂으면 꺼진다.
  * 차단기 · 선은 상자가 알리지만 매 프레임 읽어도 싸다.
  */
 const isSocketWaiting = () => areAllCircuitsLive() && getNozzleLocation() !== "plugged";

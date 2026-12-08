@@ -149,17 +149,17 @@ function drawCanClue(
     g.restore();
   }
   // 동그라미 번호 — 손글씨. 「몇 번째 글자」를 뜻한다
-  const ny = y + CAN_H + 54;
+  const numberY = y + CAN_H + 54;
   g.strokeStyle = "rgba(128,34,24,0.85)";
   g.lineWidth = 3.5;
   g.beginPath();
-  g.arc(cx, ny, 27, 0, Math.PI * 2);
+  g.arc(cx, numberY, 27, 0, Math.PI * 2);
   g.stroke();
   if (position !== null) {
     g.fillStyle = "rgba(128,34,24,0.92)";
     g.textAlign = "center";
     g.font = `44px ${HAND_FONT}`;
-    g.fillText(String(position), cx, ny + 3);
+    g.fillText(String(position), cx, numberY + 3);
   }
 }
 

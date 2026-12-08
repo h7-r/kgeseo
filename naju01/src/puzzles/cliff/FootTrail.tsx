@@ -307,7 +307,7 @@ function FootTrailScene() {
     };
   }, [scene, trail, gl]);
 
-  // 주머니 모형 — 미르 라이브러리(국가유산청 CC BY 4.0)의 끈 달린 주머니. 바랜 삼베 빛으로 밝혀 밤에도 보이게 한다
+  // 주머니 모형 — 국가유산청 공개 모형(CC BY 4.0)의 끈 달린 주머니. 바랜 삼베 빛으로 밝혀 밤에도 보이게 한다
   useEffect(() => {
     let isAlive = true;
     void loadModel(assetUrl(POUCH_MODEL), POUCH_SIZE).then((source) => {
@@ -460,21 +460,25 @@ function FootTrailScene() {
     }
 
     // 숨어 있던 셋 — 마지막 토막 뒤에 한꺼번에, 걸어 나온 차례대로
-    const w = watchers.current;
-    if (w.time < WATCHERS_SECONDS && (w.time >= 0 || w.time > -WATCHERS_DELAY - 0.01) && now.revealed >= 3) {
-      w.time += dt;
-      w.reveal = THREE.MathUtils.clamp(w.time / WATCHERS_SECONDS, 0, 1);
+    const hidden = watchers.current;
+    if (
+      hidden.time < WATCHERS_SECONDS &&
+      (hidden.time >= 0 || hidden.time > -WATCHERS_DELAY - 0.01) &&
+      now.revealed >= 3
+    ) {
+      hidden.time += dt;
+      hidden.reveal = THREE.MathUtils.clamp(hidden.time / WATCHERS_SECONDS, 0, 1);
     }
     trail.watchers.forEach((group) => {
-      group.mesh.visible = w.reveal > 0;
-      group.material.uniforms.uReveal.value = w.reveal;
+      group.mesh.visible = hidden.reveal > 0;
+      group.material.uniforms.uReveal.value = hidden.reveal;
       group.material.uniforms.uTime.value = time;
     });
 
     // 주머니 — 발자국을 끝까지 드러낸 뒤에야 바위 사이에 나타난다. 흙먼지가 걷히듯 떠올라 희미하게 빛난다
-    const isHidden = now.stage === "traced";
-    const shown = isHidden ? THREE.MathUtils.smoothstep(cliff.elapsed(), 0, POUCH_APPEAR_SECONDS) : 0;
-    trail.pouch.visible = isHidden;
+    const isPouchOut = now.stage === "traced";
+    const shown = isPouchOut ? THREE.MathUtils.smoothstep(cliff.elapsed(), 0, POUCH_APPEAR_SECONDS) : 0;
+    trail.pouch.visible = isPouchOut;
     trail.pouch.scale.setScalar(M * shown);
     (trail.glint.material as THREE.SpriteMaterial).opacity = shown * (0.34 + 0.16 * Math.sin(time * 2.4));
 

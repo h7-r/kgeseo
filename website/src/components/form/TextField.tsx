@@ -7,16 +7,19 @@ import { COLOR } from "@/styles/tokens";
 import InputLine, { type InputLineProps } from "./InputLine";
 import { fieldLabelStyle } from "./formStyles";
 
+/** 세기 막대 세 칸의 켜진 색(약 → 강). */
+const BAR_COLORS = ["#304d91", "#314d8f", COLOR.blue];
+
 interface TextFieldProps extends InputLineProps {
   label: string;
   /** 가로로 나란히 놓인 칸. 남은 폭을 나눠 갖는다. */
-  grow?: boolean;
-  dimmed?: boolean;
+  shouldGrow?: boolean;
+  isDimmed?: boolean;
   onFixTypo?: () => void;
 }
 
 /** 라벨 줄 + 입력칸. */
-export default function TextField({ label, grow, dimmed, onFixTypo, ...inputProps }: TextFieldProps) {
+export default function TextField({ label, shouldGrow, isDimmed, onFixTypo, ...inputProps }: TextFieldProps) {
   return (
     <div
       style={{
@@ -24,8 +27,8 @@ export default function TextField({ label, grow, dimmed, onFixTypo, ...inputProp
         flexDirection: "column",
         gap: "9px",
         width: "100%",
-        ...(grow ? { flex: "1 0 0", minWidth: 0, alignSelf: "stretch" } : {}),
-        ...(dimmed ? { opacity: 0.5 } : {}),
+        ...(shouldGrow ? { flex: "1 0 0", minWidth: 0, alignSelf: "stretch" } : {}),
+        ...(isDimmed ? { opacity: 0.5 } : {}),
       }}
     >
       <LabelRow
@@ -64,7 +67,7 @@ export function LabelRow({ label, name, error, typo, onFixTypo }: LabelRowProps)
         <button
           type="button"
           className="label-row__typo-fix"
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={onFixTypo}
           style={{ fontFamily: FONT.mono }}
         >
@@ -84,8 +87,6 @@ const labelRowStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const BAR_COLORS = ["#304d91", "#314d8f", COLOR.blue];
-
 interface PasswordStrengthProps {
   password: string | undefined;
   style?: CSSProperties;
@@ -96,14 +97,14 @@ export function PasswordStrength({ password, style }: PasswordStrengthProps) {
   const strength = computePasswordStrength(password);
   return (
     <div style={{ display: "flex", gap: "4px", width: "100%", ...style }}>
-      {BAR_COLORS.map((color, i) => (
+      {BAR_COLORS.map((color, index) => (
         <div
-          key={i}
+          key={index}
           style={{
             flex: "1 0 0",
             height: "2px",
             borderRadius: "2px",
-            background: i < strength ? color : "rgba(255,255,255,0.07)",
+            background: index < strength ? color : "rgba(255,255,255,0.07)",
             transition: "background .2s ease",
           }}
         />

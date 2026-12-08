@@ -24,10 +24,6 @@ interface TrainTracksProps {
   outline?: OutlineValues | null;
 }
 
-function ToonColor({ color }: { color: string }) {
-  return <meshToonMaterial color={color} gradientMap={TOON_GRADIENT} />;
-}
-
 /** 도상·침목·레일. 길이 방향이 로컬 X 라 기차와 같은 회전값을 주면 기차 밑에 나란히 깔린다. */
 export default function TrainTracks({
   position = [18, -1],
@@ -47,15 +43,15 @@ export default function TrainTracks({
 
   // 침목·자갈은 작은 상자가 수백 개라 드로우콜을 아끼려고 한 덩어리로 합친다.
   const sleeperGeometry = useMemo(() => {
-    const rnd = createRandom(seed + 11);
+    const random = createRandom(seed + 11);
     const spacing = 2.4;
     const count = Math.floor(length / spacing);
     return buildMergedBoxes(
       Array.from({ length: count }, (_, i): BoxPiece => {
         // 살짝 틀어진 침목 — 관리 안 된 폐선 느낌
-        const offsetZ = (rnd() - 0.5) * 0.5;
-        const turn = (rnd() - 0.5) * 0.06;
-        const scale = 0.9 + rnd() * 0.2;
+        const offsetZ = (random() - 0.5) * 0.5;
+        const turn = (random() - 0.5) * 0.06;
+        const scale = 0.9 + random() * 0.2;
         return {
           size: [0.95, 0.24, (gauge + 2.2) * scale],
           position: [-length / 2 + i * spacing + spacing / 2, 0.12, offsetZ],
@@ -67,14 +63,14 @@ export default function TrainTracks({
 
   const gravelGeometry = useMemo(() => {
     if (!hasGravel) return null;
-    const rnd = createRandom(seed + 29);
+    const random = createRandom(seed + 29);
     return buildMergedBoxes(
       Array.from({ length: 260 }, (): BoxPiece => {
-        const gx = (rnd() - 0.5) * length;
-        const gz = (rnd() - 0.5) * width * 0.98;
-        const scale = 0.16 + rnd() * 0.3;
-        const turn = rnd() * Math.PI;
-        const tilt = rnd() * 0.5;
+        const gx = (random() - 0.5) * length;
+        const gz = (random() - 0.5) * width * 0.98;
+        const scale = 0.16 + random() * 0.3;
+        const turn = random() * Math.PI;
+        const tilt = random() * 0.5;
         return {
           size: [scale, scale * 0.7, scale],
           position: [gx, 0.02 + tilt * 0.1, gz],
@@ -121,4 +117,8 @@ export default function TrainTracks({
       )}
     </group>
   );
+}
+
+function ToonColor({ color }: { color: string }) {
+  return <meshToonMaterial color={color} gradientMap={TOON_GRADIENT} />;
 }

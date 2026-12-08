@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { setHeroCovering } from "@/app/siteState";
-import { HEADER_HEIGHT, useStageScale } from "@/lib/layout";
+import { setIsHeroCovering } from "@/app/siteState";
+import { DESIGN_WIDTH, HEADER_HEIGHT, useStageScale } from "@/lib/layout";
 import { clamp01, smoothstep } from "@/lib/math";
 import { prefersReducedMotion } from "@/lib/motionPreference";
 
@@ -16,7 +16,7 @@ const SCRUB_LENGTH = "250svh";
 
 /**
  * 영상을 스크롤에 묶을지. 끄면 히어로를 붙잡지 않고 영상이 혼자 반복 재생된다(줌·흔들림 연출도 같이 꺼진다).
- * 지금은 끈다 — 붙잡혀 있는 동안 히어로 아래로 다음 장면이 비쳐 보였다.
+ * 붙잡으면 히어로 아래로 다음 장면이 비쳐 보여 꺼 둔다.
  */
 const IS_SCROLL_SCRUB = false;
 
@@ -48,13 +48,13 @@ export default function HeroPin() {
 
     // 지금 창 크기에서 풀리는 자리와 소개가 화면 가운데 오는 자리(scrollY).
     const measure = () => {
-      const s = window.innerWidth / 1920;
+      const viewportScale = window.innerWidth / DESIGN_WIDTH;
       const trackTop = track.getBoundingClientRect().top + window.scrollY;
       const distance = Math.max(1, track.offsetHeight - sticky.offsetHeight);
-      const release = trackTop + distance + Math.round(HEADER_HEIGHT * s);
+      const release = trackTop + distance + Math.round(HEADER_HEIGHT * viewportScale);
       // 무대는 STAGE_PULL_UP 만큼 끌어올려져 히어로 끝보다 (STAGE_PULL_UP - heroBottom) 위에서 시작한다.
-      const stageTop = trackTop + distance - (STAGE_PULL_UP - heroBottom) * s;
-      const introCentered = Math.max(release, stageTop + INTRO_CENTER_Y * s - window.innerHeight / 2);
+      const stageTop = trackTop + distance - (STAGE_PULL_UP - heroBottom) * viewportScale;
+      const introCentered = Math.max(release, stageTop + INTRO_CENTER_Y * viewportScale - window.innerHeight / 2);
       return { trackTop, distance, release, introCentered };
     };
 
@@ -63,16 +63,16 @@ export default function HeroPin() {
     const draw = () => {
       frame = 0;
       const { trackTop, distance, release, introCentered } = measure();
-      const y = window.scrollY;
-      const progress = clamp01((y - trackTop) / distance);
-      const leaving = clamp01((y - release) / Math.max(1, introCentered - release));
+      const scrollY = window.scrollY;
+      const progress = clamp01((scrollY - trackTop) / distance);
+      const leaving = clamp01((scrollY - release) / Math.max(1, introCentered - release));
       // 끝 장면에서 살짝 어두워지고, 올라가며 바탕으로 스며든다. 붙잡지 않으면 진행도가 없어 어두워지지 않는다.
       const endDim = isPinned ? 0.2 * smoothstep(0.93, 1, progress) : 0;
       const opacity = (1 - endDim) * (1 - smoothstep(0, 0.8, leaving));
       inner.style.opacity = opacity.toFixed(3);
       // 불투명한 히어로가 창을 빈틈없이 덮고 있으면 뒤의 입체 배경을 재운다.
       const box = sticky.getBoundingClientRect();
-      setHeroCovering(opacity >= 0.999 && box.top <= 0.5 && box.bottom >= window.innerHeight - 0.5);
+      setIsHeroCovering(opacity >= 0.999 && box.top <= 0.5 && box.bottom >= window.innerHeight - 0.5);
     };
 
     const schedule = () => {
@@ -83,7 +83,7 @@ export default function HeroPin() {
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     return () => {
-      setHeroCovering(false);
+      setIsHeroCovering(false);
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
@@ -117,7 +117,7 @@ export default function HeroPin() {
             position: "absolute",
             left: 0,
             top: 0,
-            width: "1920px",
+            width: `${DESIGN_WIDTH}px`,
             height: `${heroBottom}px`,
             transformOrigin: "top left",
             transform: `scale(${scale})`,

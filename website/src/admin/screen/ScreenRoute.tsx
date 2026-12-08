@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import { isPreviewActive } from "../preview/usePreview";
+import { isPreviewActive } from "../preview/previewMode";
 import { ScreenContext } from "../screenContext";
 import type { AdminScreen } from "../screens";
 import PageHeader from "../ui/PageHeader";
@@ -22,7 +22,7 @@ export default function ScreenRoute({ screen, view }: { screen: AdminScreen; vie
 
   return (
     <ScreenContext value={screen}>
-      {!screen.ownHeader && <PageHeader actions={HeaderActions && <HeaderActions />} />}
+      {!screen.hasOwnHeader && <PageHeader actions={HeaderActions && <HeaderActions />} />}
       {isBlocked ? <PendingScreen needs={screen.pendingNote ?? ""} /> : <Component />}
     </ScreenContext>
   );

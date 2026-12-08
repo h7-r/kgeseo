@@ -23,7 +23,7 @@ export default function TermsTabs({ tab, top, left = 80, width = 1760, onTabChan
       className={isFlow ? "terms-tabs--flow" : undefined}
       style={
         isFlow
-          ? { ...rootStyle, position: "relative", width: "100%" }
+          ? flowRootStyle
           : {
               ...rootStyle,
               top: `${top}px`,
@@ -38,33 +38,36 @@ export default function TermsTabs({ tab, top, left = 80, width = 1760, onTabChan
         activeId={tab}
         onSelect={onTabChange}
         style={isFlow ? flowTabRowStyle : tabRowStyle}
-        activeTabStyle={isFlow ? { ...activeTabStyle, ...flowTabStyle } : activeTabStyle}
-        inactiveTabStyle={isFlow ? { ...inactiveTabStyle, ...flowTabStyle } : inactiveTabStyle}
+        activeTabStyle={isFlow ? flowActiveTabStyle : activeTabStyle}
+        inactiveTabStyle={isFlow ? flowInactiveTabStyle : inactiveTabStyle}
       />
 
       <div style={{ height: "1px", width: "100%", background: "rgba(26,48,95,0.5)" }} />
 
       {/* 조문 사이는 넓게, 한 조문 안의 줄은 촘촘하게 — 그래야 조 단위로 읽힌다. */}
       <div style={bodyStyle}>
-        {TERMS_CONTENT[tab].map((section, i) => {
+        {TERMS_CONTENT[tab].map((section, sectionIndex) => {
           if (section.kind === "title") {
             return (
-              <p key={i} style={titleStyle}>
+              <p key={sectionIndex} style={titleStyle}>
                 {section.text}
               </p>
             );
           }
           if (section.kind === "article") {
             return (
-              <p key={i} style={articleStyle}>
+              <p key={sectionIndex} style={articleStyle}>
                 {section.text}
               </p>
             );
           }
           return (
-            <div key={i} style={paragraphStyle}>
-              {section.lines.map((line, j) => (
-                <p key={j} style={{ ...lineStyle, marginBottom: j === section.lines.length - 1 ? 0 : "10px" }}>
+            <div key={sectionIndex} style={paragraphStyle}>
+              {section.lines.map((line, lineIndex) => (
+                <p
+                  key={lineIndex}
+                  style={{ ...lineStyle, marginBottom: lineIndex === section.lines.length - 1 ? 0 : "10px" }}
+                >
                   <EmphasizedLine text={line} />
                 </p>
               ))}
@@ -78,13 +81,13 @@ export default function TermsTabs({ tab, top, left = 80, width = 1760, onTabChan
 
 /** 본문 한 줄. 데이터의 강조 표기를 흰색·빨간색 굵은 글로 바꾼다. */
 function EmphasizedLine({ text }: { text: string }) {
-  return parseEmphasis(text).map((run, i) =>
+  return parseEmphasis(text).map((run, index) =>
     run.tone ? (
-      <strong key={i} style={EMPHASIS_STYLE[run.tone]}>
+      <strong key={index} style={EMPHASIS_STYLE[run.tone]}>
         {run.text}
       </strong>
     ) : (
-      <Fragment key={i}>{run.text}</Fragment>
+      <Fragment key={index}>{run.text}</Fragment>
     ),
   );
 }
@@ -107,6 +110,8 @@ const rootStyle: CSSProperties = {
   boxSizing: "border-box",
 };
 
+const flowRootStyle: CSSProperties = { ...rootStyle, position: "relative", width: "100%" };
+
 const tabRowStyle: CSSProperties = {
   display: "flex",
   gap: "20px",
@@ -116,7 +121,7 @@ const tabRowStyle: CSSProperties = {
   overflow: "hidden",
 };
 
-/** 모바일 — 긴 약관 이름 다섯 개를 한 줄 가로 스크롤로(Material 스크롤 탭 · 코덱스 구현 07회차) */
+/** 모바일 — 긴 약관 이름 다섯 개를 한 줄에 두고 옆으로 민다 */
 const flowTabRowStyle: CSSProperties = {
   display: "flex",
   gap: "8px",
@@ -155,6 +160,8 @@ const inactiveTabStyle: CSSProperties = {
   border: `1px solid ${COLOR.border}`,
   color: COLOR.textMuted,
 };
+const flowActiveTabStyle: CSSProperties = { ...activeTabStyle, ...flowTabStyle };
+const flowInactiveTabStyle: CSSProperties = { ...inactiveTabStyle, ...flowTabStyle };
 
 const bodyStyle: CSSProperties = {
   display: "flex",

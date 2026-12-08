@@ -1,13 +1,16 @@
 /**
  * 「데이터 관리 · 내보내기」 — 서버에 있는 내 데이터를 모아 JSON 파일 하나로(개인정보 열람 요구의 FE 몫).
- * 한 번에 주는 GET /me/export 는 아직 없어(11/18) /me 아래 다섯을 각각 읽는다. 비밀번호 해시는 서버가 어디에도 내주지 않는다.
+ * 한 번에 주는 GET /me/export 는 서버에 없어 /me 아래 다섯을 각각 읽는다. 비밀번호 해시는 서버가 어디에도 내주지 않는다.
  * 사람이 읽는 파일이라 키·값을 한국어로 둔다. 저장본의 state 는 게임이 쓰는 모양 그대로.
  */
 import type { CharacterBody, GameSaveBody, OwnedItemBody } from "@/lib/myProgress";
 import { categoryLabel, inquiryStatusLabel, type MyInquiry } from "@/services/inquiries";
 
 import { PROVIDER_LABEL, type MeBody } from "./meProfile";
-import { getMine, SignedOutError } from "./myProgress";
+import { fetchMine, SignedOutError } from "./myProgress";
+
+// 내려받기가 시작될 틈을 준 뒤 임시 주소를 거둔다.
+const REVOKE_DELAY_MS = 1000;
 
 /** 서버에서 읽어 온 다섯 조각 */
 export interface MyDataParts {
@@ -43,8 +46,8 @@ export interface ExportedMyData {
   }[];
 }
 
-/** 조각들을 내려받을 파일 모양으로. 순수 함수라 테스트에서 그대로 쓴다 */
-export function composeMyData(parts: MyDataParts, exportedAt: Date = new Date()): ExportedMyData {
+/** 조각들을 내려받을 파일 모양으로 */
+function composeMyData(parts: MyDataParts, exportedAt: Date = new Date()): ExportedMyData {
   const { me, save, character, items, inquiries } = parts;
   return {
     내보낸때: exportedAt.toISOString(),
@@ -90,11 +93,11 @@ export type ExportMyDataResult =
 export async function exportMyData(): Promise<ExportMyDataResult> {
   try {
     const [me, save, character, items, inquiryList] = await Promise.all([
-      getMine<MeBody>("/api/v1/me"),
-      getMine<GameSaveBody>("/api/v1/me/game-save"),
-      getMine<CharacterBody>("/api/v1/me/character"),
-      getMine<OwnedItemBody[]>("/api/v1/me/items"),
-      getMine<{ items: MyInquiry[] }>("/api/v1/me/inquiries"),
+      fetchMine<MeBody>("/api/v1/me"),
+      fetchMine<GameSaveBody>("/api/v1/me/game-save"),
+      fetchMine<CharacterBody>("/api/v1/me/character"),
+      fetchMine<OwnedItemBody[]>("/api/v1/me/items"),
+      fetchMine<{ items: MyInquiry[] }>("/api/v1/me/inquiries"),
     ]);
     if (!me) return { ok: false, reason: "error" };
     return {
@@ -119,5 +122,5 @@ export function downloadJson(data: unknown, fileName: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

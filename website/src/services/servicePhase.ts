@@ -21,9 +21,9 @@ export const IS_SERVICE_END_FORCED = isServiceEndForced(import.meta.env.VITE_SER
 /** 서버가 준 단계(없으면 null — 이 PC 시계로 잰다) */
 let serverPhase: ServicePhase | null = null;
 /** 서버 답으로 「종료」를 알게 됐다(다른 API 의 410 service_ended 포함) — 되돌리지 않는다 */
-let endedByServer = false;
+let isEndedByServer = false;
 
-export const SERVICE_PHASE_EVENT = "site:servicephase";
+const SERVICE_PHASE_EVENT = "site:servicephase";
 
 /** 미리보기 확인용 단계 — 운영 주소가 아닐 때만, 처음 연 주소의 ?service-phase= 를 이 탭에 기억한다 */
 const PREVIEW_KEY = "waegok.previewServicePhase";
@@ -49,30 +49,31 @@ export function currentServicePhase(): ServicePhase {
   if (IS_SERVICE_END_FORCED) return "ended";
   const preview = readPreviewPhase();
   if (preview) return preview;
-  if (endedByServer) return "ended";
+  if (isEndedByServer) return "ended";
   return serverPhase ?? phaseAt(Date.now());
 }
 
-export const hasServerEnded = () => endedByServer;
+export const hasServerEnded = () => isEndedByServer;
 
-function changed(run: () => void) {
+/** 값을 바꾸고, 그 결과 단계가 달라졌을 때만 구독자에게 알린다 */
+function updateAndNotify(update: () => void) {
   const before = currentServicePhase();
-  run();
+  update();
   if (currentServicePhase() !== before) window.dispatchEvent(new Event(SERVICE_PHASE_EVENT));
 }
 
 /** siteStatus 가 서버 답을 받았다 */
 export function setServerPhase(phase: ServicePhase | null): void {
-  changed(() => {
+  updateAndNotify(() => {
     serverPhase = phase;
-    if (phase === "ended") endedByServer = true;
+    if (phase === "ended") isEndedByServer = true;
   });
 }
 
 /** 다른 API 가 410 service_ended 를 돌려줬다 — 바로 종료로 바꾼다 */
 export function markServiceEnded(): void {
-  changed(() => {
-    endedByServer = true;
+  updateAndNotify(() => {
+    isEndedByServer = true;
   });
 }
 
@@ -81,9 +82,9 @@ export function markServiceEnded(): void {
  * 관리자 화면은 같은 앱이지만 문지기가 관리자 주소를 건너뛰므로 영향이 없다. 부팅 때 한 번.
  */
 export function watchServiceEnded(): void {
-  const original = window.fetch.bind(window);
+  const originalFetch = window.fetch.bind(window);
   window.fetch = async (...args: Parameters<typeof fetch>) => {
-    const response = await original(...args);
+    const response = await originalFetch(...args);
     if (await isServiceEndedResponse(response)) markServiceEnded();
     return response;
   };
@@ -105,5 +106,5 @@ export function useServicePhaseState(onMount?: () => void): ServicePhase {
 /** 시험 · 미리보기용 */
 export function resetServicePhase(): void {
   serverPhase = null;
-  endedByServer = false;
+  isEndedByServer = false;
 }

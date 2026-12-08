@@ -24,8 +24,8 @@ export const PRINT_SIZE = {
 } as const;
 
 // 그림판은 두 채널로 그린다 — 빨강은 눌린 자리(깊을수록 짙다), 초록은 달빛을 받는 테두리와 결.
-const PRESS = (alpha: number) => `rgba(255,0,0,${alpha})`;
-const RIM = (alpha: number) => `rgba(0,255,0,${alpha})`;
+const pressColor = (alpha: number) => `rgba(255,0,0,${alpha})`;
+const rimColor = (alpha: number) => `rgba(0,255,0,${alpha})`;
 
 /**
  * 신 바닥 — 앞꿈치가 넓고 발허리가 안쪽으로 잘록하며 뒤꿈치가 둥글다(오른발 기준, 왼발은 뒤집어 찍는다). 위(−y)가 앞.
@@ -54,7 +54,7 @@ function drawSole(g: CanvasRenderingContext2D, w: number, h: number, narrow: num
     sole.lineTo(cx - inner(t), yAt(t));
   }
   sole.closePath();
-  g.fillStyle = PRESS(0.55);
+  g.fillStyle = pressColor(0.55);
   g.fill(sole);
   g.save();
   g.clip(sole);
@@ -64,13 +64,13 @@ function drawSole(g: CanvasRenderingContext2D, w: number, h: number, narrow: num
     [0.84, 0.2],
   ]) {
     const press = g.createRadialGradient(cx, h * y, 0, cx, h * y, w * r * 1.5);
-    press.addColorStop(0, PRESS(0.9));
-    press.addColorStop(1, PRESS(0));
+    press.addColorStop(0, pressColor(0.9));
+    press.addColorStop(1, pressColor(0));
     g.fillStyle = press;
     g.fillRect(0, 0, w, h);
   }
   // 삼은 결 — 가로로 얕게
-  g.strokeStyle = RIM(0.35);
+  g.strokeStyle = rimColor(0.35);
   g.lineWidth = h * 0.008;
   for (let k = 0; k < 12; k++) {
     const y = h * (0.12 + k * 0.066);
@@ -81,7 +81,7 @@ function drawSole(g: CanvasRenderingContext2D, w: number, h: number, narrow: num
   }
   g.restore();
   // 테두리 — 눌려 솟은 흙이 달빛을 받는다
-  g.strokeStyle = RIM(0.95);
+  g.strokeStyle = rimColor(0.95);
   g.lineWidth = w * 0.035;
   g.stroke(sole);
 }
@@ -89,19 +89,19 @@ function drawSole(g: CanvasRenderingContext2D, w: number, h: number, narrow: num
 /** 달리는 발 — 앞꿈치만 깊이 박히고 뒤로 흙이 밀렸다 */
 function drawToe(g: CanvasRenderingContext2D, w: number, h: number) {
   const cx = w / 2;
-  g.fillStyle = PRESS(0.95);
+  g.fillStyle = pressColor(0.95);
   g.beginPath();
   g.ellipse(cx, h * 0.3, w * 0.3, h * 0.17, 0, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = RIM(0.95);
+  g.strokeStyle = rimColor(0.95);
   g.lineWidth = w * 0.04;
   g.beginPath();
   g.ellipse(cx, h * 0.3, w * 0.3, h * 0.17, 0, Math.PI * 0.95, Math.PI * 2.05);
   g.stroke();
   // 뒤로 밀린 흙 — 가늘게 번진다
   const smear = g.createLinearGradient(0, h * 0.42, 0, h * 0.86);
-  smear.addColorStop(0, PRESS(0.5));
-  smear.addColorStop(1, PRESS(0));
+  smear.addColorStop(0, pressColor(0.5));
+  smear.addColorStop(1, pressColor(0));
   g.fillStyle = smear;
   g.beginPath();
   g.moveTo(cx - w * 0.24, h * 0.4);
@@ -116,9 +116,9 @@ function drawToe(g: CanvasRenderingContext2D, w: number, h: number) {
 function drawSkid(g: CanvasRenderingContext2D, w: number, h: number) {
   const random = createRandom(9107);
   const body = g.createLinearGradient(0, h, 0, 0);
-  body.addColorStop(0, PRESS(0.95));
-  body.addColorStop(0.8, PRESS(0.6));
-  body.addColorStop(1, PRESS(0));
+  body.addColorStop(0, pressColor(0.95));
+  body.addColorStop(0.8, pressColor(0.6));
+  body.addColorStop(1, pressColor(0));
   g.fillStyle = body;
   g.beginPath();
   g.moveTo(w * 0.34, h * 0.98);
@@ -129,7 +129,7 @@ function drawSkid(g: CanvasRenderingContext2D, w: number, h: number) {
   g.fill();
   // 끌린 결 — 달빛이 줄줄이 걸린다
   for (let k = 0; k < 9; k++) {
-    g.strokeStyle = RIM(0.5 + random() * 0.45);
+    g.strokeStyle = rimColor(0.5 + random() * 0.45);
     g.lineWidth = 1 + random() * 2.5;
     const x = w * (0.34 + random() * 0.32);
     g.beginPath();

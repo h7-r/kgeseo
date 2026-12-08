@@ -1,5 +1,5 @@
 /**
- * 시험운영 종료 예고 띠(미르 12/1 — 12/15 부터). 화면 아래에 붙는다 — 위 머리띠는 무대 배율 · 숨김 규칙이 얽혀 있어 건드리지 않는다.
+ * 시험운영 종료 예고 띠. 화면 아래에 붙는다 — 위 머리띠는 무대 배율 · 숨김 규칙이 얽혀 있어 건드리지 않는다.
  * 예고 기간: 「12/31 까지 내보내기 · 탈퇴 · 문의」 + 내보내기 · 자세히. 종료 뒤: 열린 화면(홈 · 소개 · 약관)에서 종료 안내로 잇는다.
  * 닫기를 누르면 이 탭에서는 같은 단계 동안 다시 띄우지 않는다. 종료 안내 화면에서는 띄우지 않는다.
  */
@@ -10,15 +10,15 @@ import { SERVICE_END_TEXT } from "@/data/serviceEnd";
 import { FONT } from "@/lib/style";
 import { useIsMobileLayout } from "@/mobile/layoutMode";
 import { safeBottom } from "@/mobile/mobileStyles";
-import { QUERY, ROUTES, useSiteNavigate, withQuery } from "@/navigation/routes";
+import { ROUTES, dataExportTarget, useSiteNavigate } from "@/navigation/routes";
 import { useSessionUser } from "@/services/session";
 import { useServicePhase } from "@/services/siteStatus";
 import { COLOR } from "@/styles/tokens";
 
 const DISMISS_KEY = "waegok.serviceEndBannerClosed";
-const EXPORT_PATH = withQuery(ROUTES.myPage, { [QUERY.tab]: "account" });
 
-function readDismissed(): string | null {
+/** 닫기를 누른 단계. 단계가 바뀌면(예고 → 종료) 다시 띄운다. */
+function readDismissedPhase(): string | null {
   try {
     return sessionStorage.getItem(DISMISS_KEY);
   } catch {
@@ -32,20 +32,20 @@ export default function ServiceEndBanner() {
   const isMobile = useIsMobileLayout();
   const navigate = useSiteNavigate();
   const user = useSessionUser();
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const [dismissedPhase, setDismissedPhase] = useState(readDismissedPhase);
 
-  if (phase === "open" || pathname === ROUTES.serviceEnd || dismissed === phase) return null;
+  if (phase === "open" || pathname === ROUTES.serviceEnd || dismissedPhase === phase) return null;
   const isEnded = phase === "ended";
 
-  const close = () => {
+  const handleClose = () => {
     try {
       sessionStorage.setItem(DISMISS_KEY, phase);
     } catch {
       // 저장이 막혀도 이번 화면에서는 닫는다
     }
-    setDismissed(phase);
+    setDismissedPhase(phase);
   };
-  const goExport = () => navigate(user ? EXPORT_PATH : withQuery(ROUTES.login, { [QUERY.next]: EXPORT_PATH }));
+  const handleExport = () => navigate(dataExportTarget(Boolean(user)));
 
   return (
     <aside
@@ -58,14 +58,14 @@ export default function ServiceEndBanner() {
       </p>
       <div style={actionsStyle}>
         {!isEnded && (
-          <button type="button" style={primaryStyle} onClick={goExport}>
+          <button type="button" style={primaryStyle} onClick={handleExport}>
             데이터 내보내기
           </button>
         )}
         <button type="button" style={secondaryStyle} onClick={() => navigate(ROUTES.serviceEnd)}>
           {isEnded ? "종료 안내" : "자세히"}
         </button>
-        <button type="button" style={closeStyle} aria-label="안내 닫기" onClick={close}>
+        <button type="button" style={closeStyle} aria-label="안내 닫기" onClick={handleClose}>
           ×
         </button>
       </div>
@@ -116,7 +116,7 @@ const messageStyle: CSSProperties = {
 
 const actionsStyle: CSSProperties = { display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" };
 
-const pillBase: CSSProperties = {
+const pillBaseStyle: CSSProperties = {
   minHeight: "40px",
   padding: "0 16px",
   borderRadius: "20px",
@@ -127,10 +127,10 @@ const pillBase: CSSProperties = {
   cursor: "pointer",
 };
 
-const primaryStyle: CSSProperties = { ...pillBase, background: COLOR.warning, color: COLOR.bg, border: "none" };
+const primaryStyle: CSSProperties = { ...pillBaseStyle, background: COLOR.warning, color: COLOR.bg, border: "none" };
 
 const secondaryStyle: CSSProperties = {
-  ...pillBase,
+  ...pillBaseStyle,
   background: "transparent",
   color: COLOR.textBright,
   border: "1px solid rgba(255,255,255,0.28)",

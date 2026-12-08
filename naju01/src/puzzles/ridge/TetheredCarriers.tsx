@@ -4,7 +4,8 @@
  * 줄이 팽팽해진 채 기둥 위 하늘에서 둥둥 맴돈다.
  *   기둥 매듭에서 E 세 번 — 밧줄을 당겨 지게 하나를 끌어 내리고 줄을 푼다 → E 「지게 지기」
  *   → 지게를 지면 무거운 궤를 등에 얹어 나를 수 있다(RidgeCart). 궤를 수레에 내려놓아도 빈 지게는 등에 남는다.
- *   빈 지게를 지고 빈손 [E] — 내려놓는 순간 줄이 없으니 바람이 채 가 머리 위를 맴돈다. 뛰어올라 [E] 로 붙잡으면 다시 멘다.
+ *   빈 지게를 지고 빈손 [E] — 발 앞에 내려놓는다(KEEPS_JIGE_ON_PUT_DOWN). 끄면 줄이 없으니 바람이 채 가 머리 위를 맴돌고,
+ *   뛰어올라 [E] 로 붙잡으면 다시 멘다.
  * 한 번에 하나만 풀린다 — 나머지는 끌어 내린 지게가 날아가 버린 뒤에야 당길 수 있다.
  * 둘 다 날려 보내고 궤를 아직 못 옮겼으면, 잠시 뒤 바람이 하나를 기둥 곁에 도로 떨어뜨린다(막히지 않게).
  * 지게 모양은 화면에 이미 선 지게를 그대로 빌려 그린다. 좌표는 미터.
@@ -38,7 +39,7 @@ import { ridge, ridgeCarry, ridgeQuest, useRidgeStage } from "./ridgeState";
 const showNotice = noticeFor("cart");
 const registerInteractable = interactableFor("cart");
 
-/** 빈 지게를 허공 E 로 내려놓으면 발 앞에 둔다(예전: 바람이 채 간다) */
+/** 빈 지게를 허공 E 로 내려놓으면 발 앞에 둔다 — 끄면 바람이 채 간다 */
 const KEEPS_JIGE_ON_PUT_DOWN = true;
 
 /** 지게 자리(씬2 지게 표본) */
@@ -63,6 +64,11 @@ const FLY_SPEED = 0.22;
 const GRAB_REACH = 2.6;
 const RETURN_AFTER = 9;
 
+/** 장막이 풀려 바람이 안 받쳐 주면 떠 있던 지게가 이 가속도로 떨어진다(m/s²) */
+const FALL_GRAVITY = 9.8;
+/** 밧줄 끝이 이만큼(2 mm) 움직이기 전에는 다시 짓지 않는다 */
+const ROPE_REDRAW_UNITS = 0.002 * M;
+
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** falling 은 풀린 채 · fallingTied 는 밧줄에 매인 채 떨어지는 중. 매인 채 떨어져 줄이 땅에 늘어진 것이 dropped */
@@ -78,9 +84,6 @@ type CarrierState =
   | "falling"
   | "fallingTied"
   | "dropped";
-
-/** 밧줄 끝이 이만큼(2 mm) 움직이기 전에는 다시 짓지 않는다 */
-const ROPE_REDRAW_UNITS = 0.002 * M;
 
 interface Carrier {
   group: THREE.Group;
@@ -131,8 +134,7 @@ const isAirborne = (state: CarrierState) =>
   state === "flown" ||
   state === "falling" ||
   state === "fallingTied";
-/** 장막이 풀려 바람이 안 받쳐 주면 — 떠 있던 지게가 떨어진다. 매인 것은 밧줄째 떨어져 줄이 땅에 늘어진다 */
-const FALL_GRAVITY = 9.8;
+/** 장막이 풀려 떨어지는 중 — 매인 것은 밧줄째 떨어져 줄이 땅에 늘어진다 */
 const isFalling = (state: CarrierState) => state === "falling" || state === "fallingTied";
 const isTied = (state: CarrierState) =>
   state === "ground" ||
@@ -422,14 +424,14 @@ export default function TetheredCarriers() {
         },
       }),
     );
-    // 빈 지게 내려놓기 — 겨눈 것이 없을 때의 [E]. 줄이 없으니 바람이 채 간다
-    const onKey = (event: KeyboardEvent) => {
+    // 빈 지게 내려놓기 — 겨눈 것이 없을 때의 [E]
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "KeyE" || event.repeat || !isPointerActive()) return;
       if (ridgeCarry.load !== "jige" || aimedId() || ridgeCarry.isCartGrabbed) return;
       const carrier = carriers.find((entry) => entry.state === "carried");
       if (!carrier) return;
-      // 날려 보내지 않고 발 앞에 내려놓는다 — E 를 마구 누르다 지게를 잃고 뛰어 붙잡느라 헤매지 않게(박람회판 정리 · 미르 11/8).
-      // 발밑 자리는 선 자리라 막힘 · 턱이 없다. 아래 바람에 날리는 분기는 이제 쓰지 않지만 저장본 · 개발 훅을 위해 남긴다
+      // 날려 보내지 않고 발 앞에 내려놓는다 — E 를 마구 누르다 지게를 잃고 뛰어 붙잡느라 헤매지 않게.
+      // 발밑 자리는 선 자리라 막힘 · 턱이 없다. 아래 바람에 날리는 분기는 꺼 둔 길이다(flown 상태는 저장본 · 개발 훅이 아직 쓴다)
       if (KEEPS_JIGE_ON_PUT_DOWN) {
         ridgeCarry.putDown = { x: camera.position.x / M, z: camera.position.z / M };
         ridgeCarry.load = "none";
@@ -447,17 +449,17 @@ export default function TetheredCarriers() {
         5,
       );
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       removeKnot();
       removers.forEach((remove) => remove());
       grabbers.forEach((remove) => remove());
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [carriers, knot, camera]);
 
   /** 지게 한 짝의 자리 — 상태마다 */
-  const placeCarrier = (carrier: Carrier, k: number, time: number, dt: number, lifting: boolean) => {
+  const placeCarrier = (carrier: Carrier, k: number, time: number, dt: number, isLifting: boolean) => {
     // 장막이 풀렸다 — 바람이 사라지니 떠 있던 것은 그 자리에서 툭 떨어진다. 매인 것은 밧줄을 단 채로
     if (
       ridge.releaseFrom() !== null &&
@@ -488,7 +490,7 @@ export default function TetheredCarriers() {
       }
       return;
     }
-    if (carrier.state === "ground" && lifting) {
+    if (carrier.state === "ground" && isLifting) {
       carrier.state = "rising";
       carrier.risenAt = time;
       if (k === 0)
@@ -629,7 +631,7 @@ export default function TetheredCarriers() {
       start.addScaledVector(toward, (poleRef.current.radius + ROPE_RADIUS) * M);
     }
     // 밧줄 모양은 양 끝 · 늘어짐이 바뀔 때만 다시 짓는다 — 땅에 놓인 지게는 그대로인데 매 프레임 새 지오메트리를
-    // 만들어 올렸다(맵 어디에 있든, 성능 진단 11/13)
+    // 만들어 올리면 맵 어디에 있든 비용이 든다
     const drawn = ropeDrawn.get(carrier) ?? {
       start: new THREE.Vector3(Infinity, 0, 0),
       end: new THREE.Vector3(),
@@ -663,7 +665,7 @@ export default function TetheredCarriers() {
     // 기둥은 가까이 왔을 때만 재 본다
     if (camera.position.distanceTo(knot) < 30 * M) wrapPole(time);
     const now = stageRef.current;
-    const lifting = now === "sealing" ? ridge.elapsed() > LIFT_AT : ridge.isAtLeast("sealed");
+    const isLifting = now === "sealing" ? ridge.elapsed() > LIFT_AT : ridge.isAtLeast("sealed");
 
     // 지게를 수레 곁에 내려놓았다(궤를 수레에 옮긴 뒤)
     if (ridgeCarry.putDown) {
@@ -683,7 +685,7 @@ export default function TetheredCarriers() {
     for (const mesh of borrowedRef.current) mesh.visible = false;
 
     carriers.forEach((carrier, k) => {
-      placeCarrier(carrier, k, time, dt, lifting);
+      placeCarrier(carrier, k, time, dt, isLifting);
       keepOffPlayer(carrier);
       drawRope(carrier, time);
       carrier.interact.copy(carrier.group.position).addScaledVector(UP, 0.6 * M);

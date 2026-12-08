@@ -1,7 +1,7 @@
 /**
- * 시험운영 종료 안내 글(미르 12/1). 예고 띠(ServiceEndBanner)와 안내 화면(ServiceEndPage)이 같이 쓴다.
+ * 시험운영 종료 안내 글. 예고 띠(ServiceEndBanner)와 안내 화면(ServiceEndPage)이 같이 쓴다.
  * 날짜 · 파기 항목은 처리방침(data/terms DEMO)과 어긋나면 안 된다 — 바꾸면 둘 다.
- * 1/1 부터는 문의 · 탈퇴 · 데이터 내보내기도 서버가 닫는다(미르 · 세진 12/1) — 그래서 「12/31 까지」를 꼭 적는다.
+ * 1/1 부터는 문의 · 탈퇴 · 데이터 내보내기도 서버가 닫는다 — 그래서 「12/31 까지」를 꼭 적는다.
  */
 import { SUPPORT_EMAIL } from "@/data/contact";
 

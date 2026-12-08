@@ -90,7 +90,7 @@ const ZONE_STATES = [
 interface StationSceneProps {
   /**
    * 조작이 켜져 있나 — 값 대신 매 프레임 읽는 함수. 자물쇠 · 창 · 연출로 켜고 끌 때마다 역 전체(지오 1100여 개)를
-   * 다시 그리면 개발 서버에서 70~80ms 멈칫했다(미르 11/9, 튜토피드백 10회차). App 이 같은 함수를 계속 넘긴다.
+   * 다시 그리면 개발 서버에서 70~80ms 멈칫한다. App 이 같은 함수를 계속 넘긴다.
    */
   active: () => boolean;
   onNear: (target: NearTarget) => void;
@@ -462,5 +462,5 @@ function usePickupLooks(
   );
 }
 
-// App 이 다시 그려져도(자물쇠 조작 · 창 · 포인터 잠금) 넘기는 값이 같으면 역 전체를 다시 그리지 않는다(10회차)
+// App 이 다시 그려져도(자물쇠 조작 · 창 · 포인터 잠금) 넘기는 값이 같으면 역 전체를 다시 그리지 않는다
 export default memo(StationScene);

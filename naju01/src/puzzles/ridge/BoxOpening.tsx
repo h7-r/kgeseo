@@ -1,7 +1,7 @@
 /**
  * 아랑사의 함 열기 — 불탄 평상을 겨눠 함을 올려놓고(E, 바닥에 떨어진 함도 그 자리에서 열 수 있다) 돌새가 준 청동 열쇠를 자물통 구멍에 꽂아 돌리면(E)
  * 열쇠가 들어가 「철컥」 돌고 → 자물통이 빠져 떨어지고 → 뚜껑이 덜컥 열린다.
- * 함 속에는 작은 구렁이상(미르의 구렁이 모형을 줄였다)과 주마등. 열리면 함에서 빛기둥이 위로 쏟아지고 그 빛 속에 그날 밤의 영상이
+ * 함 속에는 작은 구렁이상(구렁이 모형을 줄였다)과 주마등. 열리면 함에서 빛기둥이 위로 쏟아지고 그 빛 속에 그날 밤의 영상이
  * 흐른다(boxClip — 영상 파일, 가장자리는 빛 속으로 풀린다) — 글은 자막뿐이다. 구렁이상은 넷째 이야기의 조각으로 남긴다.
  * 소지품의 「받는 곳」 규칙을 그대로 쓴다 — 빈손으로 겨눠도 소지품에서 알아서 꺼내 쓴다. 좌표는 미터, 그리는 것은 유닛(M 배).
  */
@@ -59,8 +59,6 @@ const SERPENT_URL = "/_sf_local/codeprops/serpent.glb";
 const SERPENT_SIZE = 0.14;
 /** 속에서 새어 나오는 빛 — 바닥에서 띄우는 높이(함 기준 m) · 크기 */
 const INNER_GLOW = { lift: 0.05, size: 0.5 };
-
-type Phase = BoxPhase;
 
 /** 끝에서 살짝 넘어갔다 돌아온다 — 무거운 뚜껑이 경첩에 걸리는 느낌 */
 const easeOutBack = (t: number) => {
@@ -167,7 +165,7 @@ function buildBox() {
 }
 
 interface SavedBox {
-  phase: Phase;
+  phase: BoxPhase;
   restAt: number[];
   yaw: number;
 }
@@ -176,7 +174,7 @@ export default function BoxOpening() {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const box = useMemo(() => buildBox(), []);
-  const phase = useRef<Phase>("none");
+  const phase = useRef<BoxPhase>("none");
   // 쓸 일 끝난 열쇠 · 함 치우기가 읽는다
   useEffect(
     () =>
@@ -187,10 +185,11 @@ export default function BoxOpening() {
     [box],
   );
   const startedAt = useRef(0);
-  /** 내려놓은 뒤 흐른 시간(초 · 음수면 다 놓였다) · 그림자 재생 시간 */
+  /** 내려놓은 뒤 흐른 시간(초 · 음수면 다 놓였다) */
   const placeTime = useRef(-1);
   /** 함이 옮겨져 자물통 자리를 다시 재야 한다 — 첫 프레임에도 잰다 */
   const isLockStale = useRef(true);
+  /** 영상 재생 시각(초) */
   const playTime = useRef(-1);
   const cuesFired = useRef(new Set<number>());
   const told = useRef({ hint: false, unlocked: false });
@@ -210,7 +209,7 @@ export default function BoxOpening() {
   // 영상 판은 후처리 뒤에 따로 그린다(먹선이 둘레에 네모를 긋지 않게)
   useFilmClipLayer(box.play);
 
-  // 구렁이상 — 미르의 구렁이 모형을 손바닥만 하게 줄여 함 바닥에 앉힌다
+  // 구렁이상 — 구렁이 모형을 손바닥만 하게 줄여 함 바닥에 앉힌다
   useEffect(() => {
     let isAlive = true;
     createCompressedGltfLoader().load(
@@ -318,7 +317,7 @@ export default function BoxOpening() {
     placeBox.current(dropped.position);
   }, [worldItems]);
 
-  // 열쇠와 함이 둘 다 손에 들어오면 한 번 일러 준다 — 손에 꺼내 든 것도 센다(소지품만 보면 든 채로는 안 일렀다, Codex 01)
+  // 열쇠와 함이 둘 다 손에 들어오면 한 번 일러 준다 — 손에 꺼내 든 것도 센다(소지품만 보면 든 채로는 이르지 못한다)
   useEffect(() => {
     const kinds = new Set([...held, ...(hand ? [hand] : [])].map((item) => item.kind));
     if (!told.current.hint && kinds.has("bronzeKey") && kinds.has("letterBox") && phase.current === "none") {
@@ -425,7 +424,7 @@ export default function BoxOpening() {
     }
     if (phase.current === "play") updatePlay(dt, frame.clock.elapsedTime);
     // 다 본 함 — 꺼내기 전까지 속이 은은히 밝아 밤에도 구렁이상이 보인다
-    if (phase.current === "done") (box.glow.material as THREE.SpriteMaterial).opacity = serpentTaken.current ? 0 : 0.35;
+    if (phase.current === "done") box.glow.material.opacity = serpentTaken.current ? 0 : 0.35;
     if (phase.current !== "unlocking") return;
 
     const elapsed = gameNow() / 1000 - startedAt.current;
@@ -443,7 +442,7 @@ export default function BoxOpening() {
       told.current.unlocked = true;
       audio.play("단서");
       director.cue({ 카메라: "흔들림", 세기: 0.08 });
-      // 그 순간에 — 앞에 기다리는 글이 있어도 밀어낸다(틈 해설 뒤에 줄 서서 영상이 끝난 뒤에야 떴다, 미르 11/10)
+      // 그 순간에 — 앞에 기다리는 글이 있어도 밀어낸다(줄을 서면 영상이 끝난 뒤에야 뜬다)
       showNotice("철컥 — 자물통이 풀렸다.", 2.5, { urgent: true });
     }
     // 자물통이 고리에서 빠져 떨어져 튄다(열쇠도 함께)
@@ -505,7 +504,7 @@ export default function BoxOpening() {
     const dim = 1 - THREE.MathUtils.smootherstep(t, BOX_CLIP_SECONDS - BOX_CLIP_FADE, BOX_CLIP_SECONDS);
     const rise = THREE.MathUtils.smootherstep(t, 0, 0.9) * dim;
     const light = rise * (0.9 + 0.1 * Math.sin(time * 9));
-    (box.glow.material as THREE.SpriteMaterial).opacity = light;
+    box.glow.material.opacity = light;
     box.beamMaterial.uniforms.uStrength.value = light;
     box.beamMaterial.uniforms.uTime.value = time;
     // 영상이 비치는 동안 판도 빛 따라 서서히
@@ -522,8 +521,8 @@ export default function BoxOpening() {
     box.play.stop();
     box.play.mesh.visible = false;
     box.beam.visible = false;
-    (box.glow.material as THREE.SpriteMaterial).opacity = 0;
-    // 화면이 다 돌아온 뒤에 — 영상(25 s)이 화면 고정(돌아보기 · 머물기 · 풀기 25.2 s)보다 조금 먼저 끝나 [E] 안내가 조작보다 먼저 떴다(Codex 01)
+    box.glow.material.opacity = 0;
+    // 화면이 다 돌아온 뒤에 — 영상(25 s)이 화면 고정(돌아보기 · 머물기 · 풀기 25.2 s)보다 조금 먼저 끝나 바로 띄우면 [E] 안내가 조작보다 먼저 뜬다
     gameSetTimeout(() => showNotice("함 바닥에 작은 구렁이상 하나가 남아 있다. [E] 로 꺼낸다.", 5), 500);
   };
 

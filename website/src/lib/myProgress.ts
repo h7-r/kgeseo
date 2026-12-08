@@ -101,8 +101,8 @@ function readCaseItems(sections: Record<string, unknown>): CaseItem[] {
   for (const item of [...held, naju.hand]) {
     const kind = asRecord(item).kind;
     if (typeof kind === "string" && kind in ITEMS) {
-      const def = ITEMS[kind as ItemKind];
-      add(def.name, def.description);
+      const definition = ITEMS[kind as ItemKind];
+      add(definition.name, definition.description);
     }
   }
   // 본편: 저장본에 이름이 같이 들어 있다. 예전 운영 저장본에 섞인 개발용 표본(id 「DEV_」)은 뺀다.
@@ -153,7 +153,7 @@ export function summarizeMyProgress(
   // 본부실 이후로 넘어갔으면 튜토리얼은 끝난 것이다(옛 저장본엔 끝 표시가 없을 수 있다)
   const isTutorialDone =
     tutorial.isFinished === true || journey.findIndex((step) => step.state === "current") > 1 || naju !== null;
-  // 서버 시각은 시간대 표기 없는 UTC 다 — new Date 로 읽으면 현지 시각으로 보여 9시간 이르게 나왔다(11/20 점검)
+  // 서버 시각은 시간대 표기 없는 UTC 다 — new Date 로 바로 읽으면 현지 시각으로 쳐서 9시간 이르게 나온다.
   const savedAtMs = save?.updated_at ? parseBackendTimestamp(save.updated_at) : undefined;
   return {
     isEmpty: save === null,

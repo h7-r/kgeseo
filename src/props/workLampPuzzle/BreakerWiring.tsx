@@ -24,7 +24,7 @@ import {
 } from "./workLampState";
 
 /** 꽂는 자리의 테·파인 홈 — 모양마다 한 번만 만든다 */
-const connectorSet = (size: number): Record<WireShape, BufferGeometry> => ({
+const buildConnectorSet = (size: number): Record<WireShape, BufferGeometry> => ({
   round: buildConnectorGeometry("round", size, 0.012),
   square: buildConnectorGeometry("square", size, 0.012),
   triangle: buildConnectorGeometry("triangle", size, 0.012),
@@ -80,7 +80,7 @@ export default function BreakerWiring({
   };
   const socketZ = (socket: WireShape) => SOCKET_SIDE[socket] * width * 0.21;
   const rootZ = (shape: WireShape) => ROOT_SIDE[shape] * width * 0.24;
-  const socketOf = (shape: WireShape) => WIRE_SHAPES.find((k) => plugged[k] === shape) ?? null;
+  const socketOf = (shape: WireShape) => WIRE_SHAPES.find((socket) => plugged[socket] === shape) ?? null;
   // 늘어진 선 — 바닥 구멍에서 앞으로 휘어 올라와 고개를 든다
   const danglingPoints = (shape: WireShape): Vector3Tuple[] => {
     const z = rootZ(shape);
@@ -92,22 +92,22 @@ export default function BreakerWiring({
     ];
   };
   const pluggedPoints = (shape: WireShape, socket: WireShape): Vector3Tuple[] => {
-    const zg = rootZ(shape);
-    const zs = socketZ(socket);
+    const fromZ = rootZ(shape);
+    const toZ = socketZ(socket);
     return [
-      [d * wireX.root, wireY.root, zg],
-      [d * (wireX.root + 0.05), wireY.root + 0.12, zg * 0.7 + zs * 0.3],
-      [d * (wireX.front + 0.05), wireY.socket - 0.13, zg * 0.2 + zs * 0.8],
-      [d * (wireX.front + 0.02), wireY.socket - 0.035, zs],
-      [d * wireX.front, wireY.socket, zs],
+      [d * wireX.root, wireY.root, fromZ],
+      [d * (wireX.root + 0.05), wireY.root + 0.12, fromZ * 0.7 + toZ * 0.3],
+      [d * (wireX.front + 0.05), wireY.socket - 0.13, fromZ * 0.2 + toZ * 0.8],
+      [d * (wireX.front + 0.02), wireY.socket - 0.035, toZ],
+      [d * wireX.front, wireY.socket, toZ],
     ];
   };
 
-  const rimGeometries = useMemo(() => connectorSet(1.5), []);
-  const recessGeometries = useMemo(() => connectorSet(1.18), []);
+  const rimGeometries = useMemo(() => buildConnectorSet(1.5), []);
+  const recessGeometries = useMemo(() => buildConnectorSet(1.18), []);
   useEffect(
     () => () => {
-      for (const g of [...Object.values(rimGeometries), ...Object.values(recessGeometries)]) g.dispose();
+      for (const geometry of [...Object.values(rimGeometries), ...Object.values(recessGeometries)]) geometry.dispose();
     },
     [rimGeometries, recessGeometries],
   );

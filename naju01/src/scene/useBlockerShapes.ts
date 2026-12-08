@@ -20,7 +20,7 @@ export function useBlockerShapes(controls: PresentedControls, terrain: Terrain, 
     if (!controls.blockerDetail) return null;
     const grainNoise = createNoise(884412);
     const strataNoise = createNoise(220719);
-    const rock = (
+    const buildRock = (
       x: [number, number],
       z: [number, number],
       foot: number,
@@ -46,30 +46,32 @@ export function useBlockerShapes(controls: PresentedControls, terrain: Terrain, 
     const ridgeTop = (x: number) =>
       THREE.MathUtils.lerp(z3Elevation, z4Elevation, THREE.MathUtils.clamp((x - 58) / 4, 0, 1));
 
-    const pieces = terrain.blockers.map((b, i) => {
-      const foot = b.foot ?? 0;
-      const isInHollow = !!b.floorZone; // 빈 골에 선 것(B2 · 수목대)
-      const isTreeBelt = b.code === "수목대";
-      const top = isInHollow ? (x: number) => ridgeTop(x) + (isTreeBelt ? 0 : b.height) : b.floor + b.height;
-      const topY = isInHollow ? ridgeTop((b.x[0] + b.x[1]) / 2) + b.height : (top as number);
+    const pieces = terrain.blockers.map((blocker, i) => {
+      const foot = blocker.foot ?? 0;
+      const isInHollow = !!blocker.floorZone; // 빈 골에 선 것(B2 · 수목대)
+      const isTreeBelt = blocker.code === "수목대";
+      const top = isInHollow
+        ? (x: number) => ridgeTop(x) + (isTreeBelt ? 0 : blocker.height)
+        : blocker.floor + blocker.height;
+      const topY = isInHollow ? ridgeTop((blocker.x[0] + blocker.x[1]) / 2) + blocker.height : (top as number);
       return {
-        code: b.code,
-        name: b.name,
-        role: b.role,
-        clearing: b.clearing ?? null,
+        code: blocker.code,
+        name: blocker.name,
+        role: blocker.role,
+        clearing: blocker.clearing ?? null,
         top: topY,
         // 무너뜨릴 때 내려야 하는 실제 키. 골에 선 것은 발이 0 인데 머리가 18 m 라 height 로는 14 m 가 남는다.
         actualHeight: topY - foot,
-        center: [(b.x[0] + b.x[1]) / 2, (b.z[0] + b.z[1]) / 2] as [number, number],
+        center: [(blocker.x[0] + blocker.x[1]) / 2, (blocker.z[0] + blocker.z[1]) / 2] as [number, number],
         // 수목대는 '능선 바위 + 그 위의 나무', 나머지는 통짜 바위 덩이
-        rock: rock(b.x, b.z, foot, top),
+        rock: buildRock(blocker.x, blocker.z, foot, top),
         // 나무는 자리만 낸다 — 심는 것은 인스턴스 무리다(편집기가 고를 수 있다).
         treeSpots: isTreeBelt
           ? computeTreeBeltSpots({
-              x: b.x,
-              z: b.z,
+              x: blocker.x,
+              z: blocker.z,
               elevation: ridgeTop,
-              height: b.height,
+              height: blocker.height,
               count: controls.treeCount,
               seed: 5511 + i,
             })
@@ -80,54 +82,62 @@ export function useBlockerShapes(controls: PresentedControls, terrain: Terrain, 
     // 높이 있는 구역(Z3·Z4)의 옆구리도 같은 바위로 세운다. 윗면은 땅 표면 그대로 조회하되,
     // 걷는 길 위에서는 노면 아래로 누른다 — 지표가 지면보다 높은 자리에서 바위가 노면 위로 솟았다.
     const zoneRocks = terrain.zones
-      .filter((z) => z.elevation > 0)
-      .map((z) => ({
-        code: z.code,
-        geometry: rock(z.x, z.z, -0.5, (x, zz) => {
-          const surfaceY = ground.surface.heightAt(x, zz) - 0.02;
-          const sample = terrain.groundAt(x, zz);
+      .filter((zone) => zone.elevation > 0)
+      .map((zone) => ({
+        code: zone.code,
+        geometry: buildRock(zone.x, zone.z, -0.5, (x, z) => {
+          const surfaceY = ground.surface.heightAt(x, z) - 0.02;
+          const sample = terrain.groundAt(x, z);
           return sample?.path && !sample.isShoulder ? Math.min(surfaceY, sample.y - 0.75) : surfaceY;
         }),
       }));
 
     // 발치 너덜 — 덩어리와 바닥이 만나는 선이 곧으면 얹어 놓은 것으로 보인다. 떨어져 나온 돌이 쌓여야 땅에서 솟은 것이 된다.
     const footScreeSpots: { x: number; z: number; y: number; size: number }[] = [];
-    const scatterAround = (X: [number, number], Z: [number, number], floor: number, count: number, seed: number) => {
+    const scatterAround = (
+      xRange: [number, number],
+      zRange: [number, number],
+      floor: number,
+      count: number,
+      seed: number,
+    ) => {
       const random = createRandom(seed >>> 0);
-      const w = X[1] - X[0];
-      const d = Z[1] - Z[0];
+      const w = xRange[1] - xRange[0];
+      const d = zRange[1] - zRange[0];
       const perimeter = 2 * (w + d);
       for (let i = 0; i < count; i++) {
         let p = random() * perimeter;
         let x: number;
         let z: number;
         if (p < w) {
-          x = X[0] + p;
-          z = Z[0];
+          x = xRange[0] + p;
+          z = zRange[0];
         } else if ((p -= w) < d) {
-          x = X[1];
-          z = Z[0] + p;
+          x = xRange[1];
+          z = zRange[0] + p;
         } else if ((p -= d) < w) {
-          x = X[1] - p;
-          z = Z[1];
+          x = xRange[1] - p;
+          z = zRange[1];
         } else {
-          x = X[0];
-          z = Z[1] - (p - w);
+          x = xRange[0];
+          z = zRange[1] - (p - w);
         }
-        const out = 0.15 + random() * 1.1;
+        const outward = 0.15 + random() * 1.1;
         const angle = random() * Math.PI * 2;
         // 대부분 잔돌, 가끔 큰 바위 — 크기가 중간에 몰리면 복사해 둔 돌로 보인다.
         const isBig = random() < 0.08;
         footScreeSpots.push({
-          x: x + Math.cos(angle) * out,
-          z: z + Math.sin(angle) * out,
+          x: x + Math.cos(angle) * outward,
+          z: z + Math.sin(angle) * outward,
           y: floor,
           size: isBig ? 1.4 + random() * 2.1 : 0.15 + Math.pow(random(), 2.6) * 1.0,
         });
       }
     };
-    for (const b of terrain.blockers) scatterAround(b.x, b.z, b.foot ?? 0, 26, 4001 + b.code.length * 37);
-    for (const z of terrain.zones) if (z.elevation > 0) scatterAround(z.x, z.z, 0, 90, 9001 + z.elevation * 13);
+    for (const blocker of terrain.blockers)
+      scatterAround(blocker.x, blocker.z, blocker.foot ?? 0, 26, 4001 + blocker.code.length * 37);
+    for (const zone of terrain.zones)
+      if (zone.elevation > 0) scatterAround(zone.x, zone.z, 0, 90, 9001 + zone.elevation * 13);
 
     return { pieces, zoneRocks, footScreeSpots };
   }, [
@@ -143,8 +153,8 @@ export function useBlockerShapes(controls: PresentedControls, terrain: Terrain, 
   ]);
   useEffect(
     () => () => {
-      blockerShapes?.pieces.forEach((b) => b.rock?.dispose());
-      blockerShapes?.zoneRocks.forEach((z) => z.geometry?.dispose());
+      blockerShapes?.pieces.forEach((piece) => piece.rock?.dispose());
+      blockerShapes?.zoneRocks.forEach((zoneRock) => zoneRock.geometry?.dispose());
     },
     [blockerShapes],
   );

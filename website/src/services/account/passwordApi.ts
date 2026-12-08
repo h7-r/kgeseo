@@ -1,7 +1,14 @@
 import { apiUrl } from "@/config/env";
 import { endLocalSession } from "@/services/session";
 
-import { errorCode, postApi, tooManyRequestsMessage, type AccountFailure, type AuthResponse } from "./authApi";
+import {
+  errorCode,
+  errorMessage,
+  postApi,
+  tooManyRequestsMessage,
+  type AccountFailure,
+  type AuthResponse,
+} from "./authApi";
 
 /**
  * 비밀번호 찾기 · 변경 API(백엔드 계약 password_reset_v0.1). 서버가 가입 여부를 드러내지 않으므로 화면도
@@ -11,28 +18,17 @@ import { errorCode, postApi, tooManyRequestsMessage, type AccountFailure, type A
 const RESET_API = apiUrl("/api/v1/auth/password-reset");
 const CHANGE_API = apiUrl("/api/v1/me/password");
 
-const FALLBACK = "서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+const SERVER_ERROR_MESSAGE = "서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주세요.";
 
 /** 서버가 준 한국어 안내. 429 는 남은 시간을 넣은 문장으로, 그 밖은 detail.message, 없으면 기본 문장. */
 function failureReason(result: AuthResponse): string {
   if (result.ok) return "";
-  const message = serverMessage(result);
-  // 코드 확인 하루 잠금은 서버 문장이 다음에 할 일(내일 다시 · 고객센터)을 말한다 — 「n분 뒤」 문장으로 바꾸지 않는다(미르 11/27)
+  const message = errorMessage(result.body);
+  // 코드 확인 하루 잠금은 서버 문장이 다음에 할 일(내일 다시 · 고객센터)을 말한다 — 「n분 뒤」 문장으로 바꾸지 않는다
   if (errorCode(result.body) === "reset_verify_locked" && message) return message;
   const limited = tooManyRequestsMessage(result);
   if (limited) return limited;
-  return message || FALLBACK;
-}
-
-function serverMessage(result: AuthResponse): string {
-  const body = result.body;
-  if (typeof body === "object" && body !== null && "detail" in body) {
-    const detail = body.detail;
-    if (typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string") {
-      return detail.message;
-    }
-  }
-  return "";
+  return message || SERVER_ERROR_MESSAGE;
 }
 
 /** ① 코드 메일 요청. 가입 안 된 이메일이어도 성공으로 온다. */
@@ -54,11 +50,11 @@ export async function confirmResetCode(
   const result = await postApi(`${RESET_API}/verify`, { email, code });
   if (result.ok) {
     const body = result.body;
-    const token =
+    const resetToken =
       typeof body === "object" && body !== null && "reset_token" in body && typeof body.reset_token === "string"
         ? body.reset_token
         : "";
-    return token ? { ok: true, resetToken: token } : { ok: false, reason: FALLBACK };
+    return resetToken ? { ok: true, resetToken } : { ok: false, reason: SERVER_ERROR_MESSAGE };
   }
   const field = errorCode(result.body) === "invalid_reset_code" ? "code" : undefined;
   return { ok: false, reason: failureReason(result), field };
@@ -79,6 +75,11 @@ export async function completeReset(resetToken: string, newPassword: string): Pr
   };
 }
 
+function changeFailureField(status: number, code: string | undefined): "current" | "next" | undefined {
+  if (code === "invalid_password") return status === 401 ? "current" : "next";
+  return code === "same_password" ? "next" : undefined;
+}
+
 /** 로그인한 채 비밀번호 바꾸기. 이 브라우저(같은 쿠키를 쓰는 다른 탭 포함)는 로그인이 유지되고 다른 기기는 로그아웃된다. */
 export async function changePassword(
   currentPassword: string,
@@ -88,18 +89,10 @@ export async function changePassword(
   if (result.ok) return { ok: true };
   const code = errorCode(result.body);
   if (result.status === 401 && code !== "invalid_password") {
-    // 서버 세션이 끝났다 — 화면의 로그인 표시도 거둔다(/me/* 가 401 이면 endLocalSession, session.ts 규칙)
+    // 서버 세션이 끝났다 — /me 아래가 401 이면 화면의 로그인 표시도 거둔다
     endLocalSession();
     return { ok: false, reason: "로그인이 끝났습니다. 다시 로그인한 뒤 바꿔 주세요." };
   }
   // 401 invalid_password = 지금 비밀번호가 틀림, 422 invalid_password · same_password = 새 비밀번호 문제
-  const field =
-    code === "invalid_password"
-      ? result.status === 401
-        ? "current"
-        : "next"
-      : code === "same_password"
-        ? "next"
-        : undefined;
-  return { ok: false, reason: failureReason(result), field };
+  return { ok: false, reason: failureReason(result), field: changeFailureField(result.status, code) };
 }

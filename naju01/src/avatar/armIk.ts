@@ -40,7 +40,7 @@ type ArmRequests = Record<Side, { weight: number; target: WorldPoint | null | un
 const _S = new THREE.Vector3();
 const _E = new THREE.Vector3();
 const _W = new THREE.Vector3();
-const _W2 = new THREE.Vector3();
+const _handNow = new THREE.Vector3();
 const _T = new THREE.Vector3();
 const _u = new THREE.Vector3();
 const _v = new THREE.Vector3();
@@ -71,11 +71,11 @@ function writeArmIkDebug(arms: Arm[], side: Side, upperLength: number | null, lo
   // 배열·문자열을 프레임마다 만드는 값이라 개발 중에만 적는다.
   if (!import.meta.env.DEV) return;
   const rightArm = arms.find((a) => a.side === "r");
-  if (rightArm) _W2.setFromMatrixPosition(rightArm.hand.matrixWorld);
+  if (rightArm) _handNow.setFromMatrixPosition(rightArm.hand.matrixWorld);
   armIkDebug.shoulder = roundPoint(_S);
   armIkDebug.target = roundPoint(_T);
-  armIkDebug.hand = roundPoint(_W2);
-  armIkDebug.remainingDistance = +_W2.distanceTo(_T).toFixed(3);
+  armIkDebug.hand = roundPoint(_handNow);
+  armIkDebug.remainingDistance = +_handNow.distanceTo(_T).toFixed(3);
   armIkDebug.shoulderToTarget = +_S.distanceTo(_T).toFixed(3);
   if (upperLength != null) armIkDebug.armLength = +(upperLength + lowerLength).toFixed(3);
 }
@@ -177,24 +177,24 @@ function solveBySignTest(
     // 팔꿈치가 몸 뒤로 빠졌나 — 어깨·손 중점에서 팔꿈치로 가는 벡터의 −z 성분
     const elbowBehind = () => {
       _E.setFromMatrixPosition(lower.matrixWorld);
-      _W2.setFromMatrixPosition(hand.matrixWorld);
-      _u.copy(_E).sub(_v.copy(_S).add(_W2).multiplyScalar(0.5));
+      _handNow.setFromMatrixPosition(hand.matrixWorld);
+      _u.copy(_E).sub(_v.copy(_S).add(_handNow).multiplyScalar(0.5));
       _v.set(0, 0, -1).applyQuaternion(group.quaternion);
       return _u.dot(_v);
     };
     rotateArm(lower, _n, goalAngle - currentAngle);
-    _W2.setFromMatrixPosition(hand.matrixWorld);
-    if (Math.abs(_S.distanceTo(_W2) - d) > 1e-3 || elbowBehind() < 0) {
+    _handNow.setFromMatrixPosition(hand.matrixWorld);
+    if (Math.abs(_S.distanceTo(_handNow) - d) > 1e-3 || elbowBehind() < 0) {
       rotateArm(lower, _n, -2 * (goalAngle - currentAngle));
-      _W2.setFromMatrixPosition(hand.matrixWorld);
-      if (Math.abs(_S.distanceTo(_W2) - d) > 1e-3 && elbowBehind() < 0) {
+      _handNow.setFromMatrixPosition(hand.matrixWorld);
+      if (Math.abs(_S.distanceTo(_handNow) - d) > 1e-3 && elbowBehind() < 0) {
         // 어느 쪽도 아니면 원래대로
         rotateArm(lower, _n, goalAngle - currentAngle);
-        _W2.setFromMatrixPosition(hand.matrixWorld);
+        _handNow.setFromMatrixPosition(hand.matrixWorld);
       }
     }
     // 어깨 — 손이 목표를 향하도록 팔 전체를 돌린다
-    _u.copy(_W2).sub(_S).normalize();
+    _u.copy(_handNow).sub(_S).normalize();
     _v.copy(_T).sub(_S).normalize();
     _worldQ.setFromUnitVectors(_u, _v);
     applyWorldRotation(upper, _worldQ, _parentQ);

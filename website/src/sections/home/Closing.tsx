@@ -9,8 +9,8 @@ import { revealClass, useReveal } from "@/hooks/motion";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { fillImageStyle, FONT, glowImageStyle, gradientText } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
-import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
+import { useStartLabel } from "@/services/siteStatus";
 import { COLOR, GRADIENT, badgePillStyle } from "@/styles/tokens";
 
 /** 시작 단추 밑에서 도는 안내 — 「지금 눌러도 되나」 망설이게 하는 것들을 짚는다. */
@@ -22,12 +22,16 @@ const START_NOTES = [
   "WebGL을 지원하는 PC 브라우저면 충분합니다.",
 ];
 
+/** 글 없이 한 줄 높이만 차지하게 하는 폭 없는 공백 */
+const ZERO_WIDTH_SPACE = "\u200b";
+
 /** 마지막으로 미는 구간. 위아래에 심전도 선이 붙는다. */
 export default function Closing() {
   const navigate = useSiteNavigate();
   const [sectionRef, isVisible] = useReveal<HTMLElement>();
   // 신호를 제목 칸 하나로 모아야 스크롤을 빨리 내려도 네 덩이의 순서가 뒤집히지 않는다.
   const [textRef, isTextVisible] = useReveal("0px 0px 30% 0px");
+  const startLabel = useStartLabel("지금 시작하기");
 
   return (
     <section
@@ -85,14 +89,14 @@ export default function Closing() {
           <RisingText text="전설이 당신을 기다립니다." style={titleStyle} textClassName="u-shine-text" />
           {/* 앞의 빈 줄 둘은 디자인 간격이다. 줄바꿈은 폭에 맡기면 글꼴에 따라 엉뚱한 곳에서 끊겨 <br /> 로 정한다. */}
           <div className="u-stagger__item u-stagger__item--step-1" style={subtitleStyle}>
-            <p style={{ margin: 0 }}>{"​"}</p>
-            <p style={{ margin: 0 }}>{"​"}</p>
-            <p style={{ margin: 0 }}>
+            <p style={subtitleLineStyle}>{ZERO_WIDTH_SPACE}</p>
+            <p style={subtitleLineStyle}>{ZERO_WIDTH_SPACE}</p>
+            <p style={subtitleLineStyle}>
               지금 바로 당신의 추리력을 시험해 보세요.
               <br />
               브라우저 속 3D 현장에서 펼쳐지는
             </p>
-            <p style={{ margin: 0 }}>지역 전설 방탈출 어드벤처</p>
+            <p style={subtitleLineStyle}>지역 전설 방탈출 어드벤처</p>
           </div>
         </div>
 
@@ -107,15 +111,10 @@ export default function Closing() {
               style={startButtonStyle}
               onClick={() => navigate(START_GAME)}
             >
-              <span className="button__label">{useStartLabel("지금 시작하기")}</span>
+              <span className="button__label">{startLabel}</span>
             </button>
           </div>
-          <RotatingText
-            lines={START_NOTES}
-            interval={3800}
-            style={{ width: "460px", textAlign: "center" }}
-            lineStyle={noteStyle}
-          />
+          <RotatingText lines={START_NOTES} interval={3800} style={noteBoxStyle} lineStyle={noteStyle} />
         </div>
       </div>
 
@@ -223,6 +222,8 @@ const subtitleStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+const subtitleLineStyle: CSSProperties = { margin: 0 };
+
 const noteStyle: CSSProperties = {
   fontFamily: FONT.mono,
   fontSize: "17px",
@@ -232,6 +233,8 @@ const noteStyle: CSSProperties = {
   wordSpacing: "-0.3em",
   display: "block",
 };
+
+const noteBoxStyle: CSSProperties = { width: "460px", textAlign: "center" };
 
 const startButtonStyle: CSSProperties = {
   display: "flex",

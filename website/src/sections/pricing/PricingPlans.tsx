@@ -28,12 +28,18 @@ const PLAN_BACKGROUNDS: Readonly<Record<PlanName, string>> = {
  */
 const CARD_WIDTH = 467;
 const CARD_HEIGHT = 520;
-const CENTER_SCALE = 475 / CARD_WIDTH;
+const CENTER_CARD_WIDTH = 475;
+const CENTER_CARD_HEIGHT = 530;
+const CENTER_SCALE = CENTER_CARD_WIDTH / CARD_WIDTH;
 
 const SLOTS = [
   { x: 57, y: 60, scale: 1 },
   // 제자리에서 부푸는 만큼 당겨 디자인 좌표(556, 50)에 맞춘다.
-  { x: 556 + (475 - CARD_WIDTH) / 2, y: 50 + (530 - CARD_HEIGHT) / 2, scale: CENTER_SCALE },
+  {
+    x: 556 + (CENTER_CARD_WIDTH - CARD_WIDTH) / 2,
+    y: 50 + (CENTER_CARD_HEIGHT - CARD_HEIGHT) / 2,
+    scale: CENTER_SCALE,
+  },
   { x: 1063, y: 60, scale: 1 },
 ] as const;
 const CENTER_SLOT = 1;
@@ -56,7 +62,7 @@ export default function PricingPlans({ top }: PricingPlansProps) {
   const rotate = (steps: number) => setRotation((value) => (value + steps + planCount) % planCount);
 
   // 결제(PG)도 메일 발송도 아직 없다 — 「구독하기」는 그 사실을 알리는 창만 연다.
-  // 브라우저에만 남던 「오픈 알림 신청」흉내는 뺐다(운영팀이 볼 수 없는 신청이었다, 11/18)
+  // 「오픈 알림 신청」은 받지 않는다. 브라우저에만 남아 운영팀이 볼 수 없는 신청이 된다.
   const subscribe = (plan: PricingPlan) => {
     setSelectedPlan(plan);
     setIsSubscribeOpen(true);
@@ -68,7 +74,7 @@ export default function PricingPlans({ top }: PricingPlansProps) {
     subscribe(plan);
   };
 
-  const closeModal = () => setIsSubscribeOpen(false);
+  const closeSubscribeModal = () => setIsSubscribeOpen(false);
 
   return (
     <div style={{ ...rootStyle, top: `${top}px` }}>
@@ -84,8 +90,8 @@ export default function PricingPlans({ top }: PricingPlansProps) {
         />
 
         <div style={{ position: "relative", width: "1587px", height: "640px" }}>
-          {PRICING.plans.map((plan, i) => {
-            const slotIndex = (i + rotation) % planCount;
+          {PRICING.plans.map((plan, planIndex) => {
+            const slotIndex = (planIndex + rotation) % planCount;
             const slot = SLOTS[slotIndex];
             const isActive = slotIndex === CENTER_SLOT;
             return (
@@ -182,7 +188,7 @@ export default function PricingPlans({ top }: PricingPlansProps) {
                     type="button"
                     className="button button--primary"
                     style={subscribeButtonStyle}
-                    onClick={() => void subscribe(plan)}
+                    onClick={() => subscribe(plan)}
                   >
                     <span className="button__label">구독하기</span>
                   </button>
@@ -231,15 +237,15 @@ export default function PricingPlans({ top }: PricingPlansProps) {
       {detailPlan && (
         <PlanDetailModal
           plan={detailPlan}
-          open={isDetailOpen}
+          isOpen={isDetailOpen}
           onClose={() => setIsDetailOpen(false)}
           onSubscribe={() => subscribeFromDetail(detailPlan)}
         />
       )}
 
       <Modal
-        open={isSubscribeOpen}
-        onClose={closeModal}
+        isOpen={isSubscribeOpen}
+        onClose={closeSubscribeModal}
         title={`${selectedPlan?.name ?? ""} 플랜 구독`}
         description={PRICING.exampleNotice}
       >
@@ -254,7 +260,7 @@ export default function PricingPlans({ top }: PricingPlansProps) {
               </span>
             </div>
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", alignItems: "center" }}>
-              <button type="button" className="button" style={modalSecondaryStyle} onClick={closeModal}>
+              <button type="button" className="button" style={modalSecondaryStyle} onClick={closeSubscribeModal}>
                 <span className="button__label">닫기</span>
               </button>
             </div>
@@ -355,7 +361,7 @@ const waveBoxStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-// 높이는 HeartbeatLine 의 height 가 정한다 — 여기서 다시 못 박으면 봉우리 여유만큼 키운 svg 가 눌려 선이 납작해진다(11/17)
+// 높이는 HeartbeatLine 의 height 가 정한다 — 여기서 다시 못 박으면 봉우리 여유만큼 키운 svg 가 눌려 선이 납작해진다
 const waveStyle: CSSProperties = {
   position: "absolute",
   maxWidth: "none",

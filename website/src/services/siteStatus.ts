@@ -1,10 +1,10 @@
 /**
  * 사이트 공개 상태 `GET /api/v1/site/status` — 한 번 읽어 두 가지를 정한다.
  *
- * 1) 점검 모드(관리자 API v0.3 3단계 P3-2 (b)). 관리자가 설정에서 켜면 `maintenance.on`.
- *    웹사이트만 점검 화면(/maintenance)으로 보낸다 — 관리자 주소는 예외(점검을 끌 수 있어야 한다), 게임 · API 는 막지 않는다(미르 11/13).
+ * 1) 점검 모드. 관리자가 설정에서 켜면 `maintenance.on`.
+ *    웹사이트만 점검 화면(/maintenance)으로 보낸다 — 관리자 주소는 예외(점검을 끌 수 있어야 한다), 게임 · API 는 막지 않는다.
  *    서버에 못 닿으면 점검으로 보지 않는다(사이트가 멈추는 쪽보다 그냥 보이는 쪽이 낫다).
- * 2) 시험운영 단계(미르 12/1 · 세진 계약 `service.phase` = active · ended). 상태는 servicePhase, 판정 규칙은 shared/servicePeriod.
+ * 2) 시험운영 단계(서버가 `service.phase` = active · ended 로 답한다). 상태는 servicePhase, 판정 규칙은 shared/servicePeriod.
  *    ended 면 가입 · 로그인 · 마이페이지 · 게임 진입을 종료 안내(/service-end)로 보낸다. 관리자 주소는 예외.
  */
 import { useEffect, useState } from "react";
@@ -12,17 +12,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { apiUrl } from "@/config/env";
 import { ROUTES, isAdminRoute } from "@/navigation/routes";
-import {
-  hasServerEnded,
-  IS_SERVICE_END_FORCED,
-  resetServicePhase,
-  setServerPhase,
-  useServicePhaseState,
-} from "@/services/servicePhase";
+import { hasServerEnded, IS_SERVICE_END_FORCED, setServerPhase, useServicePhaseState } from "@/services/servicePhase";
 
 import { phaseFromStatus, SERVICE_ENDED_TEXT, SERVICE_PERIOD, type ServicePhase } from "../../../shared/servicePeriod";
 
-export interface MaintenanceState {
+interface MaintenanceState {
   on: boolean;
   message: string;
 }
@@ -67,7 +61,7 @@ function readSiteStatus(): Promise<SiteStatus> {
   return Promise.resolve(cached);
 }
 
-export function readMaintenance(): Promise<MaintenanceState> {
+function readMaintenance(): Promise<MaintenanceState> {
   return readSiteStatus().then((status) => status.maintenance);
 }
 
@@ -79,7 +73,7 @@ export function useServicePhase(): ServicePhase {
 }
 
 /**
- * 본문 「게임 시작」 단추 글자. 종료 뒤엔 「종료 안내 보기」(미르 12/1) — 숨기면 섹션마다 빈자리가 생겨 글자만 바꾼다.
+ * 본문 「게임 시작」 단추 글자. 종료 뒤엔 「종료 안내 보기」 — 숨기면 섹션마다 빈자리가 생겨 글자만 바꾼다.
  * 누르면 START_GAME 이 이미 종료 안내로 보낸다.
  */
 export function useStartLabel(label: string): string {
@@ -87,24 +81,25 @@ export function useStartLabel(label: string): string {
 }
 
 /** 시험운영이 끝나면 닫는 화면 — 가입 · 로그인 · 비밀번호 찾기 · 마이페이지 · 게임 시작(서버도 410 으로 닫는다) */
+const CLOSED_AFTER_END: readonly string[] = [
+  ROUTES.login,
+  ROUTES.signup,
+  ROUTES.socialOnboarding,
+  ROUTES.socialCallback,
+  ROUTES.forgotPassword,
+  ROUTES.verifyCode,
+  ROUTES.resetPassword,
+  ROUTES.myPage,
+  ROUTES.play,
+];
+
 export function isClosedAfterEnd(pathname: string): boolean {
-  const closed: readonly string[] = [
-    ROUTES.login,
-    ROUTES.signup,
-    ROUTES.socialOnboarding,
-    ROUTES.socialCallback,
-    ROUTES.forgotPassword,
-    ROUTES.verifyCode,
-    ROUTES.resetPassword,
-    ROUTES.myPage,
-    ROUTES.play,
-  ];
-  return closed.includes(decodeURIComponent(pathname));
+  return CLOSED_AFTER_END.includes(decodeURIComponent(pathname));
 }
 
 /**
  * 점검 중에도 열어 두는 화면. 점검 화면의 「공지 확인하기」가 고객센터(공지)로 가는데, 거기서 다시 점검 화면으로 튕기면
- * 공지를 볼 수 없었다(11/20 점검). 약관 · 처리방침 · 종료 안내도 언제든 볼 수 있어야 한다.
+ * 공지를 볼 수 없다. 약관 · 처리방침 · 종료 안내도 언제든 볼 수 있어야 한다.
  */
 const OPEN_DURING_MAINTENANCE: readonly string[] = [
   ROUTES.maintenance,
@@ -126,8 +121,9 @@ export function useSiteStatusRedirect(): void {
     }
     if (OPEN_DURING_MAINTENANCE.includes(pathname)) return;
     let isActive = true;
-    readMaintenance().then((state) => {
-      if (isActive && state.on) navigate(ROUTES.maintenance, { replace: true, state: { message: state.message } });
+    readMaintenance().then((maintenance) => {
+      if (isActive && maintenance.on)
+        navigate(ROUTES.maintenance, { replace: true, state: { message: maintenance.message } });
     });
     return () => {
       isActive = false;
@@ -147,19 +143,12 @@ export function useMaintenanceMessage(isEnabled = true): string {
     // 다른 오류 화면(관리자 500 포함)에서는 서버 상태를 묻지 않는다
     if (!isEnabled || message) return;
     let isActive = true;
-    readMaintenance().then((read) => {
-      if (isActive && read.on) setMessage(read.message);
+    readMaintenance().then((maintenance) => {
+      if (isActive && maintenance.on) setMessage(maintenance.message);
     });
     return () => {
       isActive = false;
     };
   }, [isEnabled, message]);
   return isEnabled ? message.trim() : "";
-}
-
-/** 시험 · 미리보기용 — 읽어 둔 값을 버린다 */
-export function resetMaintenanceCache(): void {
-  cached = null;
-  pending = null;
-  resetServicePhase();
 }

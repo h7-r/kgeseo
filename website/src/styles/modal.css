@@ -20,7 +20,7 @@
   padding: 28px;
   border-radius: 16px;
   background: #070d1c;
-  border: 1px solid #1a305f;
+  border: 1px solid var(--color-border);
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.6),
     0 0 40px rgba(46, 72, 137, 0.18);
@@ -36,7 +36,7 @@
   border: 1px solid #262d40;
   border-radius: 50%;
   background: transparent;
-  color: #96a3b6;
+  color: var(--color-text-muted);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;

@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 // 소지품 창과 힌트함이 함께 쓰는 치수·색. 생김새가 다르면 다른 게임 화면으로 읽힌다.
 
 export const GOLD = "#e0a94e";
-// 13px — 휴대폰에서도 읽히는 크기(14회차, 예전 12)
+// 13px — 휴대폰에서도 읽히는 크기(12px 는 작았다)
 const MONO_SMALL = "13px ui-monospace,Menlo,monospace";
 
 export const backdropStyle: CSSProperties = {

@@ -1,3 +1,4 @@
+import type { Pair } from "./pair";
 import type { PaymentTopic, PlanName } from "./pricing";
 
 /**
@@ -5,8 +6,6 @@ import type { PaymentTopic, PlanName } from "./pricing";
  * 카드에 적힌 줄을 풀어 쓴 것이라 숫자는 카드 · 이용약관과 같아야 한다.
  * 재시도 최대 2회 · 일할 환불 영업일 3~5일 · 청약철회 7일과 3영업일(이용약관 제8조) · 결제 기록 5년(개인정보처리방침 제3조).
  */
-
-type Pair = readonly [label: string, value: string];
 
 /** 모달 안의 한 덩이. 모양에 따라 그리는 법이 다르다. */
 export type DetailBlock =
@@ -20,13 +19,13 @@ export type DetailBlock =
   /** 계산 예시. 마지막 줄은 합계로 강조한다. */
   | { kind: "calculation"; heading: string; rows: readonly Pair[]; total: Pair; note: string };
 
-export interface PaymentDetail {
+interface PaymentDetail {
   /** 모달 맨 위 한 줄 요약. */
   lead: string;
   blocks: readonly DetailBlock[];
 }
 
-export interface PlanDetail {
+interface PlanDetail {
   /** 가격 옆에 붙는 청구 방식. */
   billing: string;
   blocks: readonly DetailBlock[];

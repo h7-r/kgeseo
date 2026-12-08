@@ -15,9 +15,12 @@ import { COLOR } from "@/styles/tokens";
 
 import { cardStyle } from "./mobileStyles";
 
+/** 내보내기 파일을 만드는 동안 줄에 보이는 글. 이 글이 떠 있으면 다시 눌러도 또 만들지 않는다. */
+const EXPORTING_NOTE = "만드는 중…";
+
 /**
  * 휴대폰 계정 설정 — 데스크톱과 같은 항목 · 같은 창(비밀번호 변경 · 회원 탈퇴)을 쓴다.
- * 전에는 로그아웃까지 모든 줄이 「준비 중」이었다(11/20 점검). 서버가 없는 항목(2단계 인증 등)만 「준비 중」으로 남는다.
+ * 서버가 없는 항목(2단계 인증 등)만 「준비 중」으로 남는다.
  */
 export default function MobileAccountSettings() {
   const navigate = useSiteNavigate();
@@ -29,8 +32,8 @@ export default function MobileAccountSettings() {
   const [exportNote, setExportNote] = useState("");
 
   const handleExport = async () => {
-    if (exportNote === "만드는 중…") return;
-    setExportNote("만드는 중…");
+    if (exportNote === EXPORTING_NOTE) return;
+    setExportNote(EXPORTING_NOTE);
     const result = await exportMyData();
     if (!result.ok) {
       setExportNote(result.reason);
@@ -40,7 +43,7 @@ export default function MobileAccountSettings() {
     setExportNote("");
   };
 
-  const run = (action: AccountAction) => {
+  const runAction = (action: AccountAction) => {
     if (action === "signOut") {
       void signOut();
       navigate(ROUTES.home);
@@ -62,7 +65,7 @@ export default function MobileAccountSettings() {
               const action = isSocialOnlyPassword ? undefined : item.action;
               const value = action === "exportData" && exportNote ? exportNote : item.value;
               return action ? (
-                <button key={item.label} type="button" style={rowStyle} onClick={() => run(action)}>
+                <button key={item.label} type="button" style={rowStyle} onClick={() => runAction(action)}>
                   <span style={labelStyle}>{item.label}</span>
                   <span style={{ ...valueStyle, color: action === "withdraw" ? "#fca5a5" : "#9aabd8" }}>{value} →</span>
                 </button>
@@ -78,9 +81,9 @@ export default function MobileAccountSettings() {
           </div>
         </section>
       ))}
-      <PasswordModal open={openModal === "password"} onClose={() => setOpenModal(null)} user={user} />
+      <PasswordModal isOpen={openModal === "password"} onClose={() => setOpenModal(null)} user={user} />
       <WithdrawModal
-        open={openModal === "withdraw"}
+        isOpen={openModal === "withdraw"}
         hasPassword={hasPassword}
         user={user}
         onClose={() => setOpenModal(null)}

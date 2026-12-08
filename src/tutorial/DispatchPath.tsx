@@ -102,27 +102,27 @@ function findPath(
   previous[startCell] = startCell;
   const queue = [startCell];
   for (let k = 0; k < queue.length && previous[goalCell] < 0; k += 1) {
-    const c = queue[k];
-    const i = Math.floor(c / nz);
-    const j = c % nz;
+    const cell = queue[k];
+    const i = Math.floor(cell / nz);
+    const j = cell % nz;
     for (const [di, dj] of NEIGHBORS) {
-      const a = i + di;
-      const b = j + dj;
-      if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
-      const n = a * nz + b;
-      if (!open[n] || previous[n] >= 0) continue;
+      const ni = i + di;
+      const nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+      const neighbor = ni * nz + nj;
+      if (!open[neighbor] || previous[neighbor] >= 0) continue;
       // 대각선은 두 옆칸이 다 열려 있어야 한다(모서리를 깎지 않게)
-      if (di && dj && (!open[a * nz + j] || !open[i * nz + b])) continue;
-      previous[n] = c;
-      queue.push(n);
+      if (di && dj && (!open[ni * nz + j] || !open[i * nz + nj])) continue;
+      previous[neighbor] = cell;
+      queue.push(neighbor);
     }
   }
   if (previous[goalCell] < 0) return null;
 
   const points: Point2[] = [];
-  for (let c = goalCell; ; c = previous[c]) {
-    points.push([cellX(Math.floor(c / nz)), cellZ(c % nz)]);
-    if (c === startCell) break;
+  for (let cell = goalCell; ; cell = previous[cell]) {
+    points.push([cellX(Math.floor(cell / nz)), cellZ(cell % nz)]);
+    if (cell === startCell) break;
   }
   points.reverse();
 

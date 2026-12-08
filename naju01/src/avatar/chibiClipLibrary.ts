@@ -73,21 +73,21 @@ interface TripoSources {
   clips: Map<string, { clip: THREE.AnimationClip; source: TripoSource }>;
 }
 
-/** Tripo 동작 파일 여러 개 — 같은 이름 클립은 앞 파일이 이긴다. 클립마다 제 파일의 리그를 쓴다. */
-/** clipFor 에 이 접두사를 붙이면 Tripo 에 같은 이름이 있어도 Quaternius 범용 애니메이션 클립을 쓴다 */
 /** 점프 공중 자세 — 이 클립들만 위팔을 내린다 · 내리는 각(도) */
 const JUMP_AIR_CLIPS = new Set(["Jump_Start", "Jump_Loop"]);
 const JUMP_ARM_DROP = 42;
 
+/** clipFor 에 이 접두사를 붙이면 Tripo 에 같은 이름이 있어도 Quaternius 범용 애니메이션 클립을 쓴다 */
 export const QUATERNIUS_PREFIX = "Quaternius:";
 
+/** Tripo 동작 파일 여러 개 — 같은 이름 클립은 앞 파일이 이긴다. 클립마다 제 파일의 리그를 쓴다. */
 export function loadTripoSources(tripoGltfs: LoadedGltf[] | null): TripoSources {
   const sources: TripoSource[] = (tripoGltfs ?? [])
-    .map((g) => {
-      const scene = clone(g.scene);
-      return { scene, skin: findFirstSkinnedMesh(scene), clips: g.animations };
+    .map((gltf) => {
+      const scene = clone(gltf.scene);
+      return { scene, skin: findFirstSkinnedMesh(scene), clips: gltf.animations };
     })
-    .filter((x): x is TripoSource => !!x.skin);
+    .filter((source): source is TripoSource => !!source.skin);
   const clips = new Map<string, { clip: THREE.AnimationClip; source: TripoSource }>();
   sources.forEach((tripo) =>
     tripo.clips.forEach((clip) => {
@@ -152,7 +152,7 @@ export function createClipLibrary({
   // 그냥 서 있는 대기(Idle_Loop)만 따로 편다 — 걷기·달리기는 손대지 않는다.
   const idleValues: CorrectionValues = { ...tripoValues, ...(tripoValues.idleOverrides ?? {}) };
   const idleTable = tripoSkin ? computeCorrectionTable(retargetSkin, idleValues) : null;
-  // 점프(뛰어오르기 · 공중)는 원본 클립이 두 팔을 양옆 수평으로 쭉 뻗는다 — 3인칭에서 허수아비처럼 굳어 보였다(11/11 움직임 점검).
+  // 점프(뛰어오르기 · 공중)는 원본 클립이 두 팔을 양옆 수평으로 쭉 뻗는다 — 3인칭에서 허수아비처럼 굳어 보인다.
   // 위팔을 몸 쪽으로 내려 균형 잡는 자세로 만든다. 착지 · 다른 동작은 그대로
   const jumpValues: CorrectionValues = { ...correction, armSpread: correction.armSpread - JUMP_ARM_DROP };
   const jumpTable = computeCorrectionTable(retargetSkin, jumpValues);
@@ -195,7 +195,7 @@ export function createClipLibrary({
   const contactTimeFor = (name: string): ContactTimes | null => {
     if (contactTimes.has(name)) return contactTimes.get(name) ?? null;
     const clip = clipFor(name);
-    let out: ContactTimes | null = null;
+    let contact: ContactTimes | null = null;
     if (clip && LOCOMOTION_CLIPS.has(name)) {
       const feet = (["l", "r"] as const).map((s) => [
         retargetSkin.skeleton.getBoneByName(`foot_${s}`),
@@ -206,8 +206,8 @@ export function createClipLibrary({
         const action = mixer.clipAction(clip).play();
         const samples = 64;
         const heights = [new Float32Array(samples), new Float32Array(samples)];
-        const p1 = new THREE.Vector3();
-        const p2 = new THREE.Vector3();
+        const footPoint = new THREE.Vector3();
+        const ballPoint = new THREE.Vector3();
         for (let i = 0; i < samples; i += 1) {
           action.time = (clip.duration * i) / samples;
           mixer.update(0);
@@ -215,8 +215,8 @@ export function createClipLibrary({
           feet.forEach(([f, b], k) => {
             if (!f || !b) return;
             heights[k][i] = Math.min(
-              p1.setFromMatrixPosition(f.matrixWorld).y,
-              p2.setFromMatrixPosition(b.matrixWorld).y,
+              footPoint.setFromMatrixPosition(f.matrixWorld).y,
+              ballPoint.setFromMatrixPosition(b.matrixWorld).y,
             );
           });
         }
@@ -245,11 +245,11 @@ export function createClipLibrary({
           }
           return i / samples;
         });
-        out = { l: starts[0], r: starts[1] };
+        contact = { l: starts[0], r: starts[1] };
       }
     }
-    contactTimes.set(name, out);
-    return out;
+    contactTimes.set(name, contact);
+    return contact;
   };
   const strides = store.strides;
   const strideFor = (name: string): number => {

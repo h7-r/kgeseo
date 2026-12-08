@@ -15,6 +15,8 @@ interface PasswordResetState {
 
 const STORAGE_KEY = "waegok.passwordReset";
 const TOKEN_TTL_MS = 10 * 60 * 1000;
+/** 서버의 재발송 대기(60초)와 같은 값 */
+const RESEND_COOLDOWN_MS = 60 * 1000;
 
 function isResetState(value: unknown): value is PasswordResetState {
   if (typeof value !== "object" || value === null) return false;
@@ -27,7 +29,7 @@ function isResetState(value: unknown): value is PasswordResetState {
   );
 }
 
-function write(state: PasswordResetState | null) {
+function writeResetState(state: PasswordResetState | null) {
   try {
     if (state) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     else sessionStorage.removeItem(STORAGE_KEY);
@@ -43,7 +45,7 @@ export function readResetState(): PasswordResetState | null {
     if (!isResetState(value)) return null;
     if (value.resetToken && Date.now() > value.tokenExpiresAt) {
       const expired = { ...value, resetToken: null, tokenExpiresAt: 0 };
-      write(expired);
+      writeResetState(expired);
       return expired;
     }
     return value;
@@ -54,12 +56,12 @@ export function readResetState(): PasswordResetState | null {
 
 /** ① 코드를 보낸 이메일과 보낸 때를 둔다. 앞서 받은 증표는 버린다. */
 export function rememberResetEmail(email: string) {
-  write({ email: normalizeEmail(email), resetToken: null, tokenExpiresAt: 0, requestedAt: Date.now() });
+  writeResetState({ email: normalizeEmail(email), resetToken: null, tokenExpiresAt: 0, requestedAt: Date.now() });
 }
 
 /** ② 코드를 맞혀 받은 증표를 둔다. */
 export function rememberResetToken(email: string, resetToken: string) {
-  write({
+  writeResetState({
     email: normalizeEmail(email),
     resetToken,
     tokenExpiresAt: Date.now() + TOKEN_TTL_MS,
@@ -67,16 +69,16 @@ export function rememberResetToken(email: string, resetToken: string) {
   });
 }
 
-/** 같은 이메일로 코드를 다시 받을 수 있기까지 남은 초(서버의 재발송 대기 60초와 같은 셈). 0 이면 바로 된다 */
-export function resendWaitSeconds(email: string, cooldownSec = 60): number {
+/** 같은 이메일로 코드를 다시 받을 수 있기까지 남은 초. 0 이면 바로 된다 */
+export function resendWaitSeconds(email: string): number {
   const state = readResetState();
   if (!state || state.email !== normalizeEmail(email)) return 0;
-  return Math.max(0, Math.ceil((state.requestedAt + cooldownSec * 1000 - Date.now()) / 1000));
+  return Math.max(0, Math.ceil((state.requestedAt + RESEND_COOLDOWN_MS - Date.now()) / 1000));
 }
 
 /** ③ 끝났거나 처음부터 다시 할 때 */
 export function clearResetState() {
-  write(null);
+  writeResetState(null);
 }
 
 /** 새 비밀번호를 막 저장하고 로그인 화면으로 온 표시(라우터 state). 로그인 화면이 한 번 안내하고 이메일을 채워 둔다. */

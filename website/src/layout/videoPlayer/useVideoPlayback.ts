@@ -4,6 +4,9 @@ import { clamp01 } from "@/lib/math";
 
 import type { IconName } from "./PlayerIcon";
 
+/** 단추 · 방향키 한 번에 옮기는 장면 길이(초). 단추 이름에도 그대로 적힌다. */
+export const SEEK_STEP_SECONDS = 5;
+
 // 소리 설정은 모달을 닫았다 열어도 이 탭이 열려 있는 동안 기억한다.
 const rememberedAudio = { volume: 0.8, muted: false };
 
@@ -62,7 +65,7 @@ interface PlaybackOptions {
   trackRef: RefObject<HTMLDivElement | null>;
   startTime: number;
   setIsMuted: (isMuted: boolean) => void;
-  setControlsVisible: (visible: boolean) => void;
+  setIsControlsVisible: (visible: boolean) => void;
   showToast: (icon: IconName, text: string) => void;
   wakeControls: () => void;
 }
@@ -73,7 +76,7 @@ export function useVideoPlayback({
   trackRef,
   startTime,
   setIsMuted,
-  setControlsVisible,
+  setIsControlsVisible,
   showToast,
   wakeControls,
 }: PlaybackOptions) {
@@ -130,7 +133,7 @@ export function useVideoPlayback({
     const handlePause = () => setIsPlaying(false);
     const handleEnded = () => {
       setHasEnded(true);
-      setControlsVisible(true);
+      setIsControlsVisible(true);
     };
     const handleDurationChange = () => setDuration(element.duration || 0);
     element.addEventListener("play", handlePlay);
@@ -145,7 +148,7 @@ export function useVideoPlayback({
       element.removeEventListener("ended", handleEnded);
       element.removeEventListener("durationchange", handleDurationChange);
     };
-  }, [startTime, videoRef, trackRef, setIsMuted, setControlsVisible]);
+  }, [startTime, videoRef, trackRef, setIsMuted, setIsControlsVisible]);
 
   const togglePlay = useCallback(() => {
     const element = videoRef.current;

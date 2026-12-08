@@ -159,13 +159,13 @@ export function buildFields({
   const roadDistance = (x: number, z: number) => {
     const dx = roadEnd[0] - roadStart[0];
     const dz = roadEnd[1] - roadStart[1];
-    const L2 = dx * dx + dz * dz;
-    let u = ((x - roadStart[0]) * dx + (z - roadStart[1]) * dz) / L2;
+    const lengthSq = dx * dx + dz * dz;
+    let u = ((x - roadStart[0]) * dx + (z - roadStart[1]) * dz) / lengthSq;
     u = Math.max(0, Math.min(1, u));
     // 살짝 굽은 길
     const bend = Math.sin(u * Math.PI * 1.7) * 9;
-    const cx = roadStart[0] + dx * u - (dz / Math.sqrt(L2)) * bend;
-    const cz = roadStart[1] + dz * u + (dx / Math.sqrt(L2)) * bend;
+    const cx = roadStart[0] + dx * u - (dz / Math.sqrt(lengthSq)) * bend;
+    const cz = roadStart[1] + dz * u + (dx / Math.sqrt(lengthSq)) * bend;
     return Math.hypot(x - cx, z - cz);
   };
 
@@ -213,10 +213,10 @@ export function buildFields({
       if (insideCore(cx, cz) || inWater(cx, cz)) continue;
       // 색은 칸마다 하나 — 꼭짓점마다 뽑으면 뙈기 사이가 수채화처럼 번진다. 높이는 꼭짓점마다 그대로.
       const cellColor = pointAt(cx, cz).c;
-      const P = [pointAt(ax, az), pointAt(bx, az), pointAt(bx, bz), pointAt(ax, bz)];
-      const Z = [az, az, bz, bz];
+      const corners = [pointAt(ax, az), pointAt(bx, az), pointAt(bx, bz), pointAt(ax, bz)];
+      const cornerZ = [az, az, bz, bz];
       for (const k of [0, 3, 1, 1, 3, 2]) {
-        positions.push(P[k].x * UNITS_PER_METER, P[k].y * UNITS_PER_METER, Z[k] * UNITS_PER_METER);
+        positions.push(corners[k].x * UNITS_PER_METER, corners[k].y * UNITS_PER_METER, cornerZ[k] * UNITS_PER_METER);
         colors.push(cellColor.r, cellColor.g, cellColor.b);
       }
     }
@@ -284,7 +284,7 @@ export function buildForestVillages({
   const horizon = new THREE.Color(horizonColor);
   const forest = new THREE.Color(DISTANT_STYLE.forest);
   const forestLight = new THREE.Color(DISTANT_STYLE.forestLight);
-  // 지붕 색은 distantHousePrototypes 가 벽 색 비율로 굽는다. 여기서는 모양 번호만 정한다.
+  // 지붕 색은 buildDistantHousePrototypes 가 벽 색 비율로 굽는다. 여기서는 모양 번호만 정한다.
   const earthWall = new THREE.Color(DISTANT_STYLE.earthWall);
   const plasterWall = new THREE.Color(DISTANT_STYLE.plasterWall);
   const c = new THREE.Color();
@@ -430,7 +430,7 @@ export function buildForestVillages({
 export function buildDistantTreePrototypes(count = 6, seed = 4801) {
   const random = createRandom(seed);
   const prototypes: THREE.BufferGeometry[] = [];
-  const paint = (g: THREE.BufferGeometry, v: number) => applyVertexColors(g, { r: v, g: v, b: v });
+  const paint = (geometry: THREE.BufferGeometry, v: number) => applyVertexColors(geometry, { r: v, g: v, b: v });
   for (let i = 0; i < count; i++) {
     const pieces: THREE.BufferGeometry[] = [];
     const trunk = new THREE.CylinderGeometry(0.035, 0.05, 0.42, 5, 1).toNonIndexed();
@@ -460,8 +460,8 @@ export function buildDistantTreePrototypes(count = 6, seed = 4801) {
 export function buildDistantHousePrototypes(seed = 6203) {
   const random = createRandom(seed);
   const prototypes: THREE.BufferGeometry[] = [];
-  const paint = (g: THREE.BufferGeometry, r: number, gg: number, bb: number) =>
-    applyVertexColors(g, { r, g: gg, b: bb });
+  const paint = (geometry: THREE.BufferGeometry, r: number, g: number, b: number) =>
+    applyVertexColors(geometry, { r, g, b });
   // 지붕/벽 비율
   const roofRatios: [number, number, number][] = [
     [0.92, 0.8, 0.52], // 갓 이은 짚 — 누렇다

@@ -51,11 +51,11 @@ export default function BrokenDoorFrame({
   outline,
 }: BrokenDoorFrameProps) {
   const layout = useMemo(() => {
-    const rnd = createRandom(seed + 909);
+    const random = createRandom(seed + 909);
     // 찢어진 테두리 — 위·좌·우만. 바닥 쪽은 잔해가 쌓이니 따로 안 한다.
     const edges: EdgeChunk[] = [];
     const place = (count: number, make: (r: () => number, i: number) => EdgeChunk) => {
-      for (let i = 0; i < count; i++) edges.push(make(rnd, i));
+      for (let i = 0; i < count; i++) edges.push(make(random, i));
     };
     place(7, (r, i) => ({
       y: doorHeight + (r() - 0.5) * 0.5,
@@ -79,14 +79,14 @@ export default function BrokenDoorFrame({
     const spill: RubbleStone[] = [];
     for (const side of [1, -1])
       for (let i = 0; i < 7; i++) {
-        const d = rnd();
+        const d = random();
         spill.push({
           x: x + side * (0.5 + d * 2.6),
-          z: doorZ + (rnd() - 0.5) * (doorWidth + 1.5),
-          y: 0.15 + rnd() * 0.3,
-          scale: (0.35 + rnd() * 1.0) * (1 - d * 0.4),
-          rotation: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI],
-          brightness: 0.75 + rnd() * 0.5,
+          z: doorZ + (random() - 0.5) * (doorWidth + 1.5),
+          y: 0.15 + random() * 0.3,
+          scale: (0.35 + random() * 1.0) * (1 - d * 0.4),
+          rotation: [random() * Math.PI, random() * Math.PI, random() * Math.PI],
+          brightness: 0.75 + random() * 0.5,
           seed: seed * 97 + side * 13 + i,
         });
       }

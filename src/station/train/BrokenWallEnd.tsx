@@ -62,25 +62,25 @@ export default function BrokenWallEnd({
   outline,
 }: BrokenWallEndProps) {
   const { bands, rubble } = useMemo(() => {
-    const rnd = createRandom(seed + 101);
+    const random = createRandom(seed + 101);
     const h = height / layers;
     // 기차가 지나간 높이(t≈0.45)가 가장 크게 헐렸으니 거기서 가장 짧게 되살린다.
     const bands: Band[] = Array.from({ length: layers }, (_, i) => {
       const t = (i + 0.5) / layers;
       const centerWeight = Math.max(0, 1 - Math.abs(t - 0.45) * 1.6);
-      const d = jaggedness * (1 - centerWeight * centerCut) * (0.25 + rnd() * 0.75);
+      const d = jaggedness * (1 - centerWeight * centerCut) * (0.25 + random() * 0.75);
       // 한계가 끝보다 앞이면 되살릴 게 없다 — 음수 폭을 막는다
       return { y: (i + 0.5) * h, h, d: Math.max(0, Math.min(d, limitX - endX)) };
     });
     const rubble: RubbleStone[] = Array.from({ length: 6 }, (_, i) => {
-      const distance = rnd();
+      const distance = random();
       return {
         x: endX - 0.8 - distance * 4.5,
-        z: z + (rnd() - 0.5) * 3.5,
-        y: 0.18 + rnd() * 0.25,
-        scale: (0.5 + rnd() * 1.0) * (1 - distance * 0.5),
-        rotation: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI],
-        brightness: 0.8 + rnd() * 0.4,
+        z: z + (random() - 0.5) * 3.5,
+        y: 0.18 + random() * 0.25,
+        scale: (0.5 + random() * 1.0) * (1 - distance * 0.5),
+        rotation: [random() * Math.PI, random() * Math.PI, random() * Math.PI],
+        brightness: 0.8 + random() * 0.4,
         seed: seed * 71 + i,
       };
     });

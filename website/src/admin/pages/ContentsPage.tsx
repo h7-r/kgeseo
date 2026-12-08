@@ -15,8 +15,11 @@ import DataTable from "../ui/DataTable";
 import Modal from "../ui/Modal";
 import Panel from "../ui/Panel";
 
+/** 목록 · 표에서 fingerprint 를 이만큼만 보이고 전체는 title 로 둔다 */
+const FINGERPRINT_PREVIEW_LENGTH = 19;
+
 /**
- * 콘텐츠 — 읽기 전용(관리자 API v0.3 P3-3, 미르 11/13). 사건 · 판(버전) · fingerprint 저장값 · 게시 상태 · 이력과
+ * 콘텐츠 — 읽기 전용. 사건 · 판(버전) · fingerprint 저장값 · 게시 상태 · 이력과
  * client 콘텐츠에서 센 존 · 오브젝트 · 상호작용 수만 보인다. 정답 · 서버 런타임 · NPC 대사 원문은 서버가 어떤 응답에도 싣지 않는다.
  */
 export default function ContentsPage() {
@@ -25,13 +28,13 @@ export default function ContentsPage() {
   return (
     <>
       <ResourceView resource={resource} retry={retry} loadingText="콘텐츠를 불러오는 중…">
-        {(data) => (
+        {(contents) => (
           <Panel title="사건 목록" meta="읽기 전용 · 누르면 존 · 게시 이력">
-            {data.cases.length === 0 ? (
+            {contents.cases.length === 0 ? (
               <p className="adm-muted">등록된 콘텐츠가 없습니다.</p>
             ) : (
               <ul className="adm-cards">
-                {data.cases.map((item) => (
+                {contents.cases.map((item) => (
                   <li key={item.case_id} className="adm-content-card">
                     <div className="adm-content-card__body">
                       <span className="adm-content-card__id">{item.case_id}</span>
@@ -83,12 +86,13 @@ const countsText = (counts: ContentCounts | null) =>
     ? `존 ${formatNumber(counts.zones)} · 오브젝트 ${formatNumber(counts.objects)} · 상호작용 ${formatNumber(counts.interactions)}`
     : "개수 없음(client 콘텐츠를 못 읽음)";
 
-const shortFingerprint = (value: string) => (value.length > 19 ? `${value.slice(0, 19)}…` : value);
+const shortFingerprint = (value: string) =>
+  value.length > FINGERPRINT_PREVIEW_LENGTH ? `${value.slice(0, FINGERPRINT_PREVIEW_LENGTH)}…` : value;
 
 function ContentModal({ caseId, onClose }: { caseId: string; onClose: () => void }) {
   const [resource, retry] = useAdminResource(`content:${caseId}`, (signal) => fetchContent(caseId, signal));
   return (
-    <Modal title={caseId} meta="읽기 전용 — 정답 · 런타임 · 대사 원문은 서버가 주지 않습니다" onClose={onClose} wide>
+    <Modal title={caseId} meta="읽기 전용 — 정답 · 런타임 · 대사 원문은 서버가 주지 않습니다" onClose={onClose} isWide>
       <ResourceView resource={resource} retry={retry} loadingText="사건을 불러오는 중…" notFoundText="없는 사건입니다.">
         {(detail: ContentCaseDetail) => (
           // 표가 다섯 열이라 반폭으로 나누지 않고 위아래로 둔다

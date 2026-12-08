@@ -1,10 +1,9 @@
-/**
- * 평소(기준선)보다 크게 늘었는지. 작은 수가 1 → 3 처럼 출렁이는 것은 급증으로 보지 않는다.
- * "@/" 별칭 없이 써서 node 테스트가 바로 읽는다.
- */
-export const SPIKE_RATIO = 2;
-export const SPIKE_MIN_GAP = 5;
+// "@/" 별칭 없이 써서 node 테스트가 바로 읽는다.
 
+const SPIKE_RATIO = 2;
+const SPIKE_MIN_GAP = 5;
+
+/** 평소(기준선)보다 크게 늘었는지. 작은 수가 1 → 3 처럼 출렁이는 것은 급증으로 보지 않는다. */
 export function isSpike(value: number, baseline: number): boolean {
   return value - baseline >= SPIKE_MIN_GAP && value >= baseline * SPIKE_RATIO;
 }

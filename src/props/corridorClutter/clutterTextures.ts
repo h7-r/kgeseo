@@ -140,26 +140,26 @@ export function makeCanAtlasTexture() {
     const cy = Math.floor(i / CAN_ATLAS_COLUMNS) * cellHeight;
     drawCanLabel(g, cx, cy, cellWidth, cellHeight, flavor);
   });
-  const rnd = createRandom(20260910);
+  const random = createRandom(20260910);
   g.globalCompositeOperation = "multiply";
   g.fillStyle = "rgba(150,148,140,0.55)";
   g.fillRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < 260; i++) {
-    const a = 0.05 + rnd() * 0.18;
+    const a = 0.05 + random() * 0.18;
     g.fillStyle = `rgba(70,66,58,${a})`;
-    const w = 4 + rnd() * 40;
-    g.fillRect(rnd() * canvas.width, rnd() * canvas.height, w, 1 + rnd() * 5);
+    const w = 4 + random() * 40;
+    g.fillRect(random() * canvas.width, random() * canvas.height, w, 1 + random() * 5);
   }
   g.globalCompositeOperation = "source-over";
   // 긁혀 벗겨진 금속 — 밝은 실선
   for (let i = 0; i < 90; i++) {
-    g.strokeStyle = `rgba(205,208,212,${0.15 + rnd() * 0.35})`;
-    g.lineWidth = 0.6 + rnd() * 1.4;
-    const x = rnd() * canvas.width;
-    const y = rnd() * canvas.height;
+    g.strokeStyle = `rgba(205,208,212,${0.15 + random() * 0.35})`;
+    g.lineWidth = 0.6 + random() * 1.4;
+    const x = random() * canvas.width;
+    const y = random() * canvas.height;
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + (rnd() - 0.5) * 34, y + (rnd() - 0.5) * 8);
+    g.lineTo(x + (random() - 0.5) * 34, y + (random() - 0.5) * 8);
     g.stroke();
   }
   return makeTextureFromCanvas(canvas);

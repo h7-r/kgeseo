@@ -192,26 +192,26 @@ export function makePosterTexture({
         star(w * 0.07, h * 0.22, h * 0.09, "rgba(255,255,255,0.5)");
         star(w * 0.95, h * 0.18, h * 0.07, "rgba(255,255,255,0.4)");
         star(w * 0.9, h * 0.82, h * 0.08, "rgba(255,255,255,0.35)");
-        const ccx = w * 0.19;
-        const cw = h * 0.36;
-        const ch = h * 0.66;
-        const ctop = h * 0.17;
+        const canX = w * 0.19;
+        const canWidth = h * 0.36;
+        const canHeight = h * 0.66;
+        const canTop = h * 0.17;
         g.fillStyle = "#e9eef2";
         g.beginPath();
-        if (typeof g.roundRect === "function") g.roundRect(ccx - cw / 2, ctop, cw, ch, 12);
-        else g.rect(ccx - cw / 2, ctop, cw, ch);
+        if (typeof g.roundRect === "function") g.roundRect(canX - canWidth / 2, canTop, canWidth, canHeight, 12);
+        else g.rect(canX - canWidth / 2, canTop, canWidth, canHeight);
         g.fill();
         // 라벨이 파란색인 것이 소화전 퍼즐의 힌트다 — 파란 캔을 사라.
         g.fillStyle = "#1b4fb0";
-        g.fillRect(ccx - cw / 2, ctop + ch * 0.36, cw, ch * 0.28);
+        g.fillRect(canX - canWidth / 2, canTop + canHeight * 0.36, canWidth, canHeight * 0.28);
         g.fillStyle = "#ffffff";
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.font = `800 ${Math.round(cw * 0.5)}px ${VENDING_FONT_STACK}`;
-        g.fillText("?", ccx, ctop + ch * 0.5);
+        g.font = `800 ${Math.round(canWidth * 0.5)}px ${VENDING_FONT_STACK}`;
+        g.fillText("?", canX, canTop + canHeight * 0.5);
         g.fillStyle = "#c7ced4";
         g.beginPath();
-        g.ellipse(ccx, ctop, cw / 2, cw * 0.16, 0, 0, 7);
+        g.ellipse(canX, canTop, canWidth / 2, canWidth * 0.16, 0, 0, 7);
         g.fill();
         g.fillStyle = "rgba(255,255,255,0.6)";
         for (const [dx, dy, dr] of [
@@ -223,8 +223,8 @@ export function makePosterTexture({
           g.arc(w * dx, h * dy, dr, 0, 7);
           g.fill();
         }
-        // 정답을 직접 주지 않고 '막히면 파란 캔' 을 유추하게 한다. 영어를 크게(원래 광고 그대로), 그 밑에 한글을 작고 흐리게 —
-        // 한글을 크게 쓰니 너무 노골적이었다(미르 11/8). 영어를 모르는 사람도 가까이 보면 읽힌다
+        // 정답을 직접 주지 않고 '막히면 파란 캔' 을 유추하게 한다. 영어를 크게, 그 밑에 한글을 작고 흐리게 —
+        // 한글이 크면 너무 노골적이다. 영어를 모르는 사람도 가까이 보면 읽힌다
         g.fillStyle = "#ffffff";
         g.textAlign = "center";
         g.textBaseline = "middle";

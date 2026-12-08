@@ -3,6 +3,12 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 import { closeVideoModal, type VideoModalRequest } from "@/app/siteState";
 import { prefersReducedMotion } from "@/lib/motionPreference";
 
+const EXPAND_DURATION = 560;
+const COLLAPSE_DURATION = 460;
+const EASE_SMOOTH = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** 다 커진 상자의 모서리 — player.css 의 .player 와 같은 값이어야 연출 끝에서 튀지 않는다. */
+const EXPANDED_RADIUS = "16px";
+
 interface Box {
   left: number;
   top: number;
@@ -12,16 +18,16 @@ interface Box {
 
 /** 화면 가운데 16:9 상자 — 가로·세로 둘 다 넘치지 않게. */
 export function computeTargetBox(): Box {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const margin = vw < 700 ? 12 : 48;
-  let width = Math.min(vw - margin * 2, 1440);
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const margin = viewportWidth < 700 ? 12 : 48;
+  let width = Math.min(viewportWidth - margin * 2, 1440);
   let height = (width * 9) / 16;
-  if (height > vh - margin * 2) {
-    height = vh - margin * 2;
+  if (height > viewportHeight - margin * 2) {
+    height = viewportHeight - margin * 2;
     width = (height * 16) / 9;
   }
-  return { left: (vw - width) / 2, top: (vh - height) / 2, width, height };
+  return { left: (viewportWidth - width) / 2, top: (viewportHeight - height) / 2, width, height };
 }
 
 export const formatBoxStyle = (box: Box) => ({
@@ -30,10 +36,6 @@ export const formatBoxStyle = (box: Box) => ({
   width: `${box.width}px`,
   height: `${box.height}px`,
 });
-
-const EXPAND_DURATION = 560;
-const COLLAPSE_DURATION = 460;
-const EASE_SMOOTH = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 interface FlipTransitionOptions {
   request: VideoModalRequest;
@@ -71,7 +73,7 @@ export function useFlipTransition({ request, backdropRef, boxRef, videoRef }: Fl
     const animation = element.animate(
       [
         { ...formatBoxStyle(start), borderRadius: originRadius },
-        { ...formatBoxStyle(end), borderRadius: "16px" },
+        { ...formatBoxStyle(end), borderRadius: EXPANDED_RADIUS },
       ],
       { duration: EXPAND_DURATION, easing: EASE_SMOOTH },
     );
@@ -115,7 +117,7 @@ export function useFlipTransition({ request, backdropRef, boxRef, videoRef }: Fl
     const current = boxElement.getBoundingClientRect();
     const animation = boxElement.animate(
       [
-        { ...formatBoxStyle(current), borderRadius: "16px" },
+        { ...formatBoxStyle(current), borderRadius: EXPANDED_RADIUS },
         { ...formatBoxStyle(end), borderRadius: originRadius },
       ],
       { duration: COLLAPSE_DURATION, easing: EASE_SMOOTH, fill: "forwards" },

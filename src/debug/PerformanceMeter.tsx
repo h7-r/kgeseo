@@ -95,7 +95,7 @@ export default function PerformanceMeter({ visible = true }: PerformanceMeterPro
 
   useFrame((_, dt) => {
     const info = gl.info;
-    const n = totals.current;
+    const tally = totals.current;
     // gl.info 숫자는 GPU 가 죽어도 계속 오른다. isContextLost() 만 믿을 수 있다.
     if (!crashLog.contextLost) {
       try {
@@ -104,25 +104,25 @@ export default function PerformanceMeter({ visible = true }: PerformanceMeterPro
         crashLog.contextLost = true;
       }
     }
-    n.calls += info.render.calls;
-    n.triangles += info.render.triangles;
+    tally.calls += info.render.calls;
+    tally.triangles += info.render.triangles;
     info.reset();
-    n.t += dt;
-    n.frames++;
+    tally.t += dt;
+    tally.frames++;
     // 평균 fps 는 끊김을 감춘다. 창 안에서 가장 느린 한 프레임을 따로 남긴다.
-    if (dt > 0) n.minFps = Math.min(n.minFps, 1 / dt);
-    if (!panelRef.current || n.t < 0.5) return;
-    const fps = n.frames / n.t;
+    if (dt > 0) tally.minFps = Math.min(tally.minFps, 1 / dt);
+    if (!panelRef.current || tally.t < 0.5) return;
+    const fps = tally.frames / tally.t;
     // GPU 가 실제로 칠하는 버퍼 크기(CSS 크기 × DPR). 저사양 노트북이 죽는 1순위 원인이다.
-    const bw = gl.domElement.width;
-    const bh = gl.domElement.height;
-    const megapixels = (bw * bh) / 1e6;
+    const bufferWidth = gl.domElement.width;
+    const bufferHeight = gl.domElement.height;
+    const megapixels = (bufferWidth * bufferHeight) / 1e6;
     const fillRate = megapixels * fps;
     panelRef.current.textContent =
-      `${fps.toFixed(0)} fps  (${(1000 / fps).toFixed(1)} ms)  최저 ${n.minFps.toFixed(0)}\n` +
-      `드로우콜 ${Math.round(n.calls / n.frames)}\n` +
-      `삼각형   ${(n.triangles / n.frames / 1000).toFixed(0)}k\n` +
-      `해상도 ${bw}×${bh} (${megapixels.toFixed(2)}MP · DPR ${window.devicePixelRatio})\n` +
+      `${fps.toFixed(0)} fps  (${(1000 / fps).toFixed(1)} ms)  최저 ${tally.minFps.toFixed(0)}\n` +
+      `드로우콜 ${Math.round(tally.calls / tally.frames)}\n` +
+      `삼각형   ${(tally.triangles / tally.frames / 1000).toFixed(0)}k\n` +
+      `해상도 ${bufferWidth}×${bufferHeight} (${megapixels.toFixed(2)}MP · DPR ${window.devicePixelRatio})\n` +
       `픽셀처리 ${fillRate.toFixed(0)} MP/s\n` +
       `지오메트리 ${info.memory.geometries} · 텍스처 ${info.memory.textures}\n` +
       `셰이더 ${info.programs ? info.programs.length : "-"}\n` +
@@ -132,14 +132,15 @@ export default function PerformanceMeter({ visible = true }: PerformanceMeterPro
 
     const p = camera.position;
     crashLog.gpu = gpu.name;
-    crashLog.resolution = `${bw}×${bh} (DPR ${window.devicePixelRatio})` + (IS_LOW_QUALITY ? " · 저사양" : "");
-    const calls = Math.round(n.calls / n.frames);
+    crashLog.resolution =
+      `${bufferWidth}×${bufferHeight} (DPR ${window.devicePixelRatio})` + (IS_LOW_QUALITY ? " · 저사양" : "");
+    const calls = Math.round(tally.calls / tally.frames);
     crashLog.record({
       t: (Date.now() - crashLog.startedAt) / 1000,
       fps: Math.round(fps),
-      minFps: Math.round(n.minFps),
+      minFps: Math.round(tally.minFps),
       calls,
-      triangles: Math.round(n.triangles / n.frames),
+      triangles: Math.round(tally.triangles / tally.frames),
       geometries: info.memory.geometries,
       textures: info.memory.textures,
       programs: info.programs ? info.programs.length : 0,
@@ -152,11 +153,11 @@ export default function PerformanceMeter({ visible = true }: PerformanceMeterPro
       crashLog.sceneEmptied = true;
     }
 
-    n.t = 0;
-    n.frames = 0;
-    n.calls = 0;
-    n.triangles = 0;
-    n.minFps = 999;
+    tally.t = 0;
+    tally.frames = 0;
+    tally.calls = 0;
+    tally.triangles = 0;
+    tally.minFps = 999;
   });
 
   return null;

@@ -26,8 +26,8 @@ export function useReveal<T extends HTMLElement = HTMLDivElement>(
   const [isVisible, setIsVisible] = useState(prefersReducedMotion);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
+    const element = ref.current;
+    if (!element || prefersReducedMotion()) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) setIsVisible(true);
@@ -36,7 +36,7 @@ export function useReveal<T extends HTMLElement = HTMLDivElement>(
       },
       { rootMargin, threshold: 0 },
     );
-    observer.observe(el);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [rootMargin, rewind]);
 
@@ -53,11 +53,11 @@ export function useReadProgress<T extends HTMLElement = HTMLDivElement>(): RefOb
     let frame = 0;
     const draw = () => {
       frame = 0;
-      const el = ref.current;
-      if (!el) return;
+      const element = ref.current;
+      if (!element) return;
       const end = document.documentElement.scrollHeight - window.innerHeight;
       const ratio = end <= 0 ? 0 : clamp01(window.scrollY / end);
-      el.style.transform = `scaleX(${ratio})`;
+      element.style.transform = `scaleX(${ratio})`;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -109,14 +109,14 @@ export function usePinnedReveal<T extends HTMLElement = HTMLDivElement>({
     if (!panel || !stage) return;
     const chunks = [...panel.querySelectorAll<HTMLElement>(".u-pin-reveal")];
     const pinned = [...document.querySelectorAll<HTMLElement>(`.${PIN_CLASS}[data-pin-group="${pinGroup}"]`)];
-    const cssPin = supportsScrollTimeline("scroll()");
+    const usesCssPin = supportsScrollTimeline("scroll()");
     // 동작 줄이기: 글은 처음부터 다 보이게. 멈춤은 움직임이 아니라 자리라서 그대로 둔다.
-    const reduced = prefersReducedMotion();
-    if (reduced) chunks.forEach((el) => el.classList.add("is-complete"));
+    const isReducedMotion = prefersReducedMotion();
+    if (isReducedMotion) chunks.forEach((element) => element.classList.add("is-complete"));
 
     const gap = chunks.length > 1 ? (1 - span) / (chunks.length - 1) : 0;
     const lastValues = new Map<Element, string | number>();
-    let lastPin = "";
+    let lastPinKey = "";
 
     let frame = 0;
     const draw = () => {
@@ -130,33 +130,32 @@ export function usePinnedReveal<T extends HTMLElement = HTMLDivElement>({
       const pinDistance = Math.round(pinLength * scale);
 
       const pinKey = `${pinStart}|${pinDistance}`;
-      if (cssPin && pinKey !== lastPin) {
-        lastPin = pinKey;
-        for (const el of pinned) {
-          el.style.setProperty("--pin-start", `${pinStart}px`);
-          el.style.setProperty("--pin-end", `${pinStart + pinDistance}px`);
-          el.style.setProperty("--pin-distance", `${pinLength}px`);
+      if (usesCssPin && pinKey !== lastPinKey) {
+        lastPinKey = pinKey;
+        for (const element of pinned) {
+          element.style.setProperty("--pin-start", `${pinStart}px`);
+          element.style.setProperty("--pin-end", `${pinStart + pinDistance}px`);
+          element.style.setProperty("--pin-distance", `${pinLength}px`);
           // 숫자가 준비된 뒤에야 CSS 애니메이션을 켠다.
-          el.classList.add("is-pinned");
+          element.classList.add("is-pinned");
         }
       }
       const scrolled = Math.min(pinDistance, Math.max(0, window.scrollY - pinStart));
-      if (!cssPin) {
+      if (!usesCssPin) {
         const push = `translate3d(0, ${(scrolled / scale).toFixed(2)}px, 0)`;
-        for (const el of pinned) el.style.transform = push;
+        for (const element of pinned) element.style.transform = push;
       }
 
-      if (reduced) return;
+      if (isReducedMotion) return;
 
       const overall = pinDistance > 0 ? scrolled / pinDistance / revealEnd : 1;
-      chunks.forEach((el, index) => {
-        let ratio = (overall - index * gap) / span;
-        ratio = clamp01(ratio);
-        ratio = Math.round(ratio * 1000) / 1000;
-        if (lastValues.get(el) === ratio) return;
-        lastValues.set(el, ratio);
-        el.style.setProperty("--reveal-progress", String(ratio));
-        el.classList.toggle("is-complete", ratio >= 1);
+      chunks.forEach((element, index) => {
+        // 소수 셋째 자리로 끊어 같은 값이면 스타일을 다시 쓰지 않는다.
+        const ratio = Math.round(clamp01((overall - index * gap) / span) * 1000) / 1000;
+        if (lastValues.get(element) === ratio) return;
+        lastValues.set(element, ratio);
+        element.style.setProperty("--reveal-progress", String(ratio));
+        element.classList.toggle("is-complete", ratio >= 1);
       });
     };
     const schedule = () => {
@@ -189,8 +188,8 @@ export function useMouseParallax<T extends HTMLElement = HTMLDivElement>(maxOffs
   const ref = useRef<T>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const element = ref.current;
+    if (!element) return;
     if (prefersReducedMotion()) return;
 
     let frame = 0;
@@ -199,14 +198,14 @@ export function useMouseParallax<T extends HTMLElement = HTMLDivElement>(maxOffs
 
     const draw = () => {
       frame = 0;
-      for (const layer of el.querySelectorAll<HTMLElement>("[data-depth]")) {
+      for (const layer of element.querySelectorAll<HTMLElement>("[data-depth]")) {
         const depth = parseFloat(layer.dataset.depth ?? "") || 0;
         layer.style.transform = `translate3d(${(-x * maxOffset * depth).toFixed(2)}px, ${(-y * maxOffset * depth).toFixed(2)}px, 0)`;
       }
     };
 
     const handleMouseMove = (event: globalThis.MouseEvent) => {
-      const rect = el.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       x = (event.clientX - rect.left) / rect.width - 0.5;
       y = (event.clientY - rect.top) / rect.height - 0.5;
       if (!frame) frame = requestAnimationFrame(draw);
@@ -217,12 +216,12 @@ export function useMouseParallax<T extends HTMLElement = HTMLDivElement>(maxOffs
       if (!frame) frame = requestAnimationFrame(draw);
     };
 
-    el.addEventListener("mousemove", handleMouseMove);
-    el.addEventListener("mouseleave", handleMouseLeave);
+    element.addEventListener("mousemove", handleMouseMove);
+    element.addEventListener("mouseleave", handleMouseLeave);
     return () => {
       if (frame) cancelAnimationFrame(frame);
-      el.removeEventListener("mousemove", handleMouseMove);
-      el.removeEventListener("mouseleave", handleMouseLeave);
+      element.removeEventListener("mousemove", handleMouseMove);
+      element.removeEventListener("mouseleave", handleMouseLeave);
     };
   }, [maxOffset]);
 
@@ -240,16 +239,16 @@ export function useTilt<T extends HTMLElement = HTMLDivElement>(maxAngle = 6): T
   const ref = useRef<T>(null);
 
   const onMouseMove = (event: MouseEvent<T>) => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
+    const element = ref.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width - 0.5;
     const y = (event.clientY - rect.top) / rect.height - 0.5;
-    el.style.transform = `rotateY(${x * maxAngle * 2}deg) rotateX(${-y * maxAngle * 2}deg) translateZ(0)`;
+    element.style.transform = `rotateY(${x * maxAngle * 2}deg) rotateX(${-y * maxAngle * 2}deg) translateZ(0)`;
   };
   const onMouseLeave = () => {
-    const el = ref.current;
-    if (el) el.style.transform = "";
+    const element = ref.current;
+    if (element) element.style.transform = "";
   };
 
   return { ref, onMouseMove, onMouseLeave };
@@ -266,10 +265,10 @@ interface ScrollRangeOptions {
   end?: ScrollRangeEdge;
 }
 
-function edgeToScrollY([kind, x]: ScrollRangeEdge, top: number, height: number, viewportHeight: number): number {
-  if (kind === "entry") return top - viewportHeight + x * height;
-  if (kind === "exit") return top + x * height;
-  return top - viewportHeight + x * (viewportHeight + height);
+function edgeToScrollY([kind, fraction]: ScrollRangeEdge, top: number, height: number, viewportHeight: number): number {
+  if (kind === "entry") return top - viewportHeight + fraction * height;
+  if (kind === "exit") return top + fraction * height;
+  return top - viewportHeight + fraction * (viewportHeight + height);
 }
 
 /**
@@ -282,15 +281,15 @@ function useScrollRange(
   { start = ["entry", 0], end = ["exit", 1] }: ScrollRangeOptions = {},
 ): void {
   // 배열은 매번 새로 만들어지므로 낱값으로 풀어 의존성을 비교한다.
-  const [startKind, startX] = start;
-  const [endKind, endX] = end;
+  const [startKind, startFraction] = start;
+  const [endKind, endFraction] = end;
 
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !supportsScrollTimeline("scroll()")) return;
-    const stage = el.closest<HTMLElement>(STAGE_INNER_SELECTOR);
+    const element = ref.current;
+    if (!element || !supportsScrollTimeline("scroll()")) return;
+    const stage = element.closest<HTMLElement>(STAGE_INNER_SELECTOR);
     let frame = 0;
-    let last = "";
+    let lastRangeKey = "";
     const measure = () => {
       frame = 0;
       const viewportHeight = window.innerHeight;
@@ -299,20 +298,20 @@ function useScrollRange(
       if (stage) {
         const rect = stage.getBoundingClientRect();
         scale = rect.width / (stage.offsetWidth || DESIGN_WIDTH);
-        top = rect.top + window.scrollY + offsetTopWithinStage(el, stage) * scale;
+        top = rect.top + window.scrollY + offsetTopWithinStage(element, stage) * scale;
       } else {
-        top = el.getBoundingClientRect().top + window.scrollY;
+        top = element.getBoundingClientRect().top + window.scrollY;
       }
-      const height = el.offsetHeight * scale;
-      const a = Math.round(edgeToScrollY([startKind, startX], top, height, viewportHeight));
-      const b = Math.round(edgeToScrollY([endKind, endX], top, height, viewportHeight));
-      const key = `${a}|${b}`;
-      if (key === last) return;
-      last = key;
-      el.style.setProperty("--range-start", `${a}px`);
-      el.style.setProperty("--range-end", `${b}px`);
+      const height = element.offsetHeight * scale;
+      const rangeStart = Math.round(edgeToScrollY([startKind, startFraction], top, height, viewportHeight));
+      const rangeEnd = Math.round(edgeToScrollY([endKind, endFraction], top, height, viewportHeight));
+      const rangeKey = `${rangeStart}|${rangeEnd}`;
+      if (rangeKey === lastRangeKey) return;
+      lastRangeKey = rangeKey;
+      element.style.setProperty("--range-start", `${rangeStart}px`);
+      element.style.setProperty("--range-end", `${rangeEnd}px`);
       // 숫자가 들어간 뒤에야 애니메이션을 켠다.
-      el.classList.add("is-ranged");
+      element.classList.add("is-ranged");
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -326,7 +325,7 @@ function useScrollRange(
       window.removeEventListener("resize", schedule);
       resizeObserver.disconnect();
     };
-  }, [ref, startKind, startX, endKind, endX]);
+  }, [ref, startKind, startFraction, endKind, endFraction]);
 }
 
 /** 확대샷으로 시작해 들어오는 동안 제 크기로 물러난다(.u-scroll-zoom-out). */
@@ -357,8 +356,8 @@ export function useScrollZoom<T extends HTMLElement = HTMLDivElement>({
   const ref = useRef<T>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const element = ref.current;
+    if (!element) return;
     if (prefersReducedMotion()) return;
     // 지원하면 .u-scroll-zoom + useScrollRange 로 CSS 가 맡는다.
     if (supportsScrollTimeline("scroll()")) return;
@@ -366,14 +365,14 @@ export function useScrollZoom<T extends HTMLElement = HTMLDivElement>({
     let frame = 0;
     const draw = () => {
       frame = 0;
-      const rect = el.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       const viewportHeight = window.innerHeight;
       // 0 = 아래에서 막 들어옴, 0.5 = 한가운데, 1 = 위로 다 빠져나감
       const ratio = clamp01((viewportHeight - rect.top) / (viewportHeight + rect.height));
       const scale =
         ratio < 0.5 ? enterScale + (1 - enterScale) * (ratio / 0.5) : 1 + (exitScale - 1) * ((ratio - 0.5) / 0.5);
       const z = ratio < 0.5 ? -depth * (1 - ratio / 0.5) : 0;
-      el.style.transform = `perspective(1600px) translate3d(0, 0, ${z.toFixed(1)}px) scale(${scale.toFixed(4)})`;
+      element.style.transform = `perspective(1600px) translate3d(0, 0, ${z.toFixed(1)}px) scale(${scale.toFixed(4)})`;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -404,17 +403,17 @@ export function useIsScrolling(idleDelay = 900): boolean {
     if (prefersReducedMotion()) return;
 
     let timer = 0;
-    let active = false;
+    let isActive = false;
     const handleScroll = () => {
       // 쪽 이동이 부른 scrollTo(0) 은 사람이 굴린 게 아니다.
       if (consumeProgrammaticScroll()) return;
-      if (!active) {
-        active = true;
+      if (!isActive) {
+        isActive = true;
         setIsScrolling(true);
       }
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        active = false;
+        isActive = false;
         setIsScrolling(false);
       }, idleDelay);
     };

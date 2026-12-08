@@ -2,6 +2,8 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 
+import type { AvatarLink } from "@/engine/avatarLink";
+
 import type { PresentedControls } from "../app/presentation";
 import type { MovementReport } from "../movement/useTerrainMovement";
 import type { CollapseSequence } from "../story/blockerCollapse";
@@ -12,7 +14,6 @@ import type { BakedTerrain } from "../terrain/useBakedTerrain";
 import type { RippleHandle } from "../world/waterRipples";
 import type { CollapseState } from "./useBlockerCollapse";
 import type { RiverShapes } from "./useWorldLayers";
-import type { AvatarLink } from "@/engine/avatarLink";
 import type { Terrain } from "./useTerrainLayers";
 import { setBaseFov } from "./cameraFocus";
 import { CLEARED_SKY, focus, focusTick } from "./immersion/focusFog";
@@ -33,7 +34,7 @@ export function useRendererSetup(fov: number) {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    // 화면 고정이 끝나고 돌아갈 시야각도 같이 옮긴다 — 고정 중에 설정을 바꾸면 예전 값으로 되돌아갔다(Codex 리뷰)
+    // 화면 고정이 끝나고 돌아갈 시야각도 같이 옮긴다 — 안 옮기면 고정 중에 설정을 바꿨을 때 예전 값으로 되돌아간다
     setBaseFov(fov);
   }, [camera, fov]);
 
@@ -104,9 +105,9 @@ export function useSceneFrame({
     const sequence = collapseRef.current;
     if (sequence && !sequence.isDone) {
       sequence.tick(Math.min(0.05, dt), camera); // 창을 되살릴 때 dt 가 튀면 한 번에 끝나 버린다
-      setCollapse((v) =>
-        v && v.code === sequence.code && v.progress === sequence.progress
-          ? v
+      setCollapse((current) =>
+        current && current.code === sequence.code && current.progress === sequence.progress
+          ? current
           : { code: sequence.code, progress: sequence.progress },
       );
     }
@@ -139,9 +140,9 @@ export function useSceneFrame({
         let sum = 0;
         let max = 0;
         for (let i = 0; i < n; i++) {
-          const v = frameTimes.current[i];
-          sum += v;
-          if (v > max) max = v;
+          const frameTime = frameTimes.current[i];
+          sum += frameTime;
+          if (frameTime > max) max = frameTime;
         }
         report.fps = n / sum;
         report.worstFrameMs = max * 1000;

@@ -1,6 +1,6 @@
 /**
  * 주머니 속 — 흙바닥에 쏟아 놓은 것들의 그림. 손으로 그리지 않고 실물 모형을 놓고 한 장 찍는다:
- * 끈 달린 삼베 주머니(미르 라이브러리), 접었다 편 편지 두 장(letters 의 그 종이), 조가비 가락지 한 쌍(고리 모형).
+ * 끈 달린 삼베 주머니(국가유산청 공개 모형), 접었다 편 편지 두 장(letters 의 그 종이), 조가비 가락지 한 쌍(고리 모형).
  * 화면 밖 그림판에 한 번 그려 읽기 화면(LetterReadHud)에 넘긴다. 좌표는 미터.
  */
 import { assetUrl } from "@/config/env";
@@ -19,12 +19,12 @@ const SHEET = { width: 0.33, height: 0.22 };
 /** 접었다 편 종이 — 세로로 두 번 접힌 금을 따라 살짝 꺾여 누웠다 */
 function buildSheet(texture: THREE.Texture) {
   const geometry = new THREE.PlaneGeometry(SHEET.width, SHEET.height, 12, 2).rotateX(-Math.PI / 2);
-  const at = geometry.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const u = at.getX(i) / SHEET.width + 0.5;
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const u = positions.getX(i) / SHEET.width + 0.5;
     // 접힌 금(1/3 · 2/3)에서 솟고 그 사이는 처진다
     const fold = Math.abs(((u * 3) % 1) - 0.5) * 2;
-    at.setY(i, 0.006 + 0.012 * (1 - fold));
+    positions.setY(i, 0.006 + 0.012 * (1 - fold));
   }
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({
@@ -184,7 +184,7 @@ export async function renderPouchView(gl: THREE.WebGLRenderer) {
   target.dispose();
   moon.shadow.map?.dispose();
 
-  const toScreen = Uint8ClampedArray.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** (1 / 2.2)));
+  const toScreen = Uint8ClampedArray.from({ length: 256 }, (_, level) => Math.round(255 * (level / 255) ** (1 / 2.2)));
   const canvas = document.createElement("canvas");
   canvas.width = VIEW.width;
   canvas.height = VIEW.height;

@@ -51,8 +51,8 @@ function CoinDrop({ kind, position, lift = 0, from, children }: CoinDropProps) {
   useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
-    const t0 = getCoinDroppedTime(kind);
-    const t = t0 ? (performance.now() - t0) / 1000 : 99;
+    const droppedAt = getCoinDroppedTime(kind);
+    const t = droppedAt ? (performance.now() - droppedAt) / 1000 : 99;
 
     if (from) {
       const total = 0.72;
@@ -78,8 +78,8 @@ function CoinDrop({ kind, position, lift = 0, from, children }: CoinDropProps) {
         y = landY + Math.sin(b * Math.PI) * 0.1 * (1 - b); // 바닥에서 한 번 튕김
       }
       group.position.set(x, y, z);
-      const rk = Math.min(1, t / 0.58);
-      const ease = easeOutCubic(rk);
+      const progress = Math.min(1, t / 0.58);
+      const ease = easeOutCubic(progress);
       group.rotation.z = (1 - ease) * 1.4; // 구르며 눕는다
       return;
     }
@@ -87,7 +87,7 @@ function CoinDrop({ kind, position, lift = 0, from, children }: CoinDropProps) {
     // 제자리에서 수직으로 떨어져 눕는다
     const total = 0.55;
     let dy = 0;
-    let rz = 0;
+    let rotationZ = 0;
     if (t < total) {
       const fall = 0.3;
       const height = 0.7;
@@ -99,12 +99,12 @@ function CoinDrop({ kind, position, lift = 0, from, children }: CoinDropProps) {
         dy = Math.sin(b * Math.PI) * 0.12 * (1 - b);
       }
       dy = Math.max(0, dy);
-      const rk = Math.min(1, t / 0.42);
-      const ease = easeOutCubic(rk);
-      rz = (1 - ease) * 1.35 - Math.sin(rk * Math.PI) * 0.14;
+      const progress = Math.min(1, t / 0.42);
+      const ease = easeOutCubic(progress);
+      rotationZ = (1 - ease) * 1.35 - Math.sin(progress * Math.PI) * 0.14;
     }
     group.position.set(bx, landY + dy, bz);
-    group.rotation.z = rz;
+    group.rotation.z = rotationZ;
   });
   return (
     <group ref={groupRef} position={[bx, landY, bz]}>
@@ -191,7 +191,7 @@ export default function CorridorCoins({ coin, outline }: CorridorCoinsProps) {
   };
   const returnFallback: Record<VendingId, readonly number[]> = { drink: coin.drinkReturn, coffee: coin.coffeeReturn };
   // 반환구로 돌아온 동전 — 틀린 자판기에 넣었을 때뿐 아니라 전원이 꺼진 자판기에 넣었을 때도(맞는 자판기의 반환구로) 나온다.
-  // 예전엔 앞의 두 경우만 그려 전원 없이 넣은 동전이 사라진 것처럼 보였다(11/11 플레이테스트).
+  // 전원 없이 넣은 경우를 빼면 그 동전이 사라진 것처럼 보인다.
   const returnedTo = (kind: CoinKind): VendingId | null => {
     const location = getCoinLocation(kind);
     return location.startsWith("returned:") ? (location.slice("returned:".length) as VendingId) : null;

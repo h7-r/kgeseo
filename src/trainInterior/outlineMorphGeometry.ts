@@ -255,7 +255,7 @@ export async function buildOutlineGeometry(): Promise<THREE.BufferGeometry> {
   const geometry = new THREE.BufferGeometry();
   let previous: Point[][] | null = null;
   shapes.forEach((loops, shapeIndex) => {
-    const data = new Float32Array(vertexCount * 4);
+    const segmentEnds = new Float32Array(vertexCount * 4);
     const main = loops[0];
     const current = slotPoints.map((points, slot) => {
       const loop = loops[slot];
@@ -271,11 +271,11 @@ export async function buildOutlineGeometry(): Promise<THREE.BufferGeometry> {
     for (const points of current) {
       points.forEach((point, i) => {
         const next = points[(i + 1) % points.length];
-        for (let corner = 0; corner < 4; corner++) data.set([...point, ...next], (segment * 4 + corner) * 4);
+        for (let corner = 0; corner < 4; corner++) segmentEnds.set([...point, ...next], (segment * 4 + corner) * 4);
         segment++;
       });
     }
-    geometry.setAttribute(`aShape${shapeIndex}`, new THREE.BufferAttribute(data, 4));
+    geometry.setAttribute(`aShape${shapeIndex}`, new THREE.BufferAttribute(segmentEnds, 4));
     previous = current;
   });
 

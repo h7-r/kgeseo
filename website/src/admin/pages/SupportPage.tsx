@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { toAdminError } from "../api/client";
@@ -23,6 +23,7 @@ import { formatDateTime, formatNumber } from "../lib/format";
 import { useQueryChoice } from "../lib/useQueryChoice";
 import Badge, { type BadgeTone } from "../ui/Badge";
 import DataTable from "../ui/DataTable";
+import FieldRow from "../ui/FieldRow";
 import Modal from "../ui/Modal";
 import Panel from "../ui/Panel";
 import PillTabs from "../ui/PillTabs";
@@ -38,21 +39,22 @@ const FILTERS = [
 
 const STATUS_TONE: Record<InquiryStatus, BadgeTone> = { open: "red", answered: "blue", closed: "gray" };
 
-type Run = (work: () => Promise<InquiryDetail>, done: string) => Promise<void>;
+/** 문의를 바꾸는 요청을 보내고, 끝나면 doneText 를 안내로 띄운다 */
+type RunChange = (work: () => Promise<InquiryDetail>, doneText: string) => Promise<void>;
 
 /** 주소의 ?open=<문의 id> — 상세 창 */
 const OPEN_PARAM = "open";
 
 /**
- * CS 관리 — 1:1 문의 목록 · 상세 · 답변 · 상태(관리자 API v0.3 P3-1).
+ * CS 관리 — 1:1 문의 목록 · 상세 · 답변 · 상태.
  * 목록을 열 때마다 서버가 「문의 목록 조회」를, 상세를 열면 「문의 열람」을 남긴다. 이메일은 목록에선 서버가 가리고 상세에서만 전체다.
  * 열린 문의는 주소의 ?open=<id> — 활동 로그의 대상에서 바로 오고, 새로고침해도 그 창이 유지된다.
  */
 export default function SupportPage() {
   const [filter, setFilter] = useQueryChoice("filter", FILTERS, "all");
   const [reload, setReload] = useState(0);
-  const key = `${filter}:${reload}`;
-  const [resource, retry] = useAdminResource(`inquiries:${key}`, (signal) => fetchInquiryPage(filter, 0, signal));
+  const listKey = `${filter}:${reload}`;
+  const [resource, retry] = useAdminResource(`inquiries:${listKey}`, (signal) => fetchInquiryPage(filter, 0, signal));
   // 「더 보기」로 이어 받은 쪽들 — 필터 · 새로고침이 바뀌면 버린다
   const [more, setMore] = useState<{ key: string; items: InquiryListItem[]; next: number | null } | null>(null);
   const [params, setParams] = useSearchParams();
@@ -76,8 +78,8 @@ export default function SupportPage() {
   const loadMore = (next: number) =>
     fetchInquiryPage(filter, next).then((page) =>
       setMore((current) => ({
-        key,
-        items: [...(current?.key === key ? current.items : []), ...page.items],
+        key: listKey,
+        items: [...(current?.key === listKey ? current.items : []), ...page.items],
         next: page.next_offset,
       })),
     );
@@ -86,8 +88,8 @@ export default function SupportPage() {
     <>
       <ResourceView resource={resource} retry={retry} loadingText="문의를 불러오는 중…">
         {(page: InquiryPage) => {
-          const rows = more?.key === key ? [...page.items, ...more.items] : page.items;
-          const next = more?.key === key ? more.next : page.next_offset;
+          const rows = more?.key === listKey ? [...page.items, ...more.items] : page.items;
+          const next = more?.key === listKey ? more.next : page.next_offset;
           return (
             <>
               <div className="adm-grid adm-grid--four">
@@ -196,20 +198,20 @@ function InquiryModal({ id, onClose, onChanged }: { id: string; onClose: () => v
   const [version, setVersion] = useState(0);
   const [resource, retry] = useAdminResource(`inquiry:${id}:${version}`, (signal) => fetchInquiry(id, signal));
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  const run: Run = async (work, done) => {
-    setBusy(true);
-    setNotice("");
+  const runChange: RunChange = async (work, doneText) => {
+    setIsBusy(true);
+    setFeedback("");
     try {
       await work();
-      setNotice(done);
+      setFeedback(doneText);
       setVersion((count) => count + 1);
       onChanged();
     } catch (error) {
       const kind = toAdminError(error).kind;
-      setNotice(
+      setFeedback(
         kind === "conflict"
           ? "종료된 문의에는 답할 수 없습니다. 상태를 먼저 바꿔 주세요."
           : kind === "invalidQuery"
@@ -217,37 +219,37 @@ function InquiryModal({ id, onClose, onChanged }: { id: string; onClose: () => v
             : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   };
 
   return (
-    <Modal title="문의 상세" meta="여기서 본 것은 활동 로그에 「문의 열람」으로 남습니다" onClose={onClose} wide>
+    <Modal title="문의 상세" meta="여기서 본 것은 활동 로그에 「문의 열람」으로 남습니다" onClose={onClose} isWide>
       <ResourceView resource={resource} retry={retry} loadingText="문의를 불러오는 중…" notFoundText="없는 문의입니다.">
         {(detail: InquiryDetail) => (
           <div className="adm-grid adm-grid--two">
             <Panel title={detail.title} meta={detail.number}>
               <dl className="adm-fields">
-                <Row label="상태">
+                <FieldRow label="상태">
                   <Badge tone={STATUS_TONE[detail.status]}>{STATUS_LABEL[detail.status]}</Badge>
                   {detail.priority === "urgent" && <Badge tone="red">긴급</Badge>}
-                </Row>
-                <Row label="유형">{CATEGORY_LABEL[detail.category]}</Row>
-                <Row label="접수자">
+                </FieldRow>
+                <FieldRow label="유형">{CATEGORY_LABEL[detail.category]}</FieldRow>
+                <FieldRow label="접수자">
                   {detail.nickname ? (
                     detail.nickname
                   ) : (
                     <span className="adm-muted">비회원 — 답변은 아래 이메일로 따로 보내야 합니다</span>
                   )}
-                </Row>
-                <Row label="답변 받을 이메일">
+                </FieldRow>
+                <FieldRow label="답변 받을 이메일">
                   <span className="is-mono">{detail.email}</span>
-                </Row>
-                <Row label="접수 IP">
+                </FieldRow>
+                <FieldRow label="접수 IP">
                   <span className="is-mono">{detail.client_ip_display ?? "—"}</span>
-                </Row>
-                <Row label="접수 시각">{formatDateTime(detail.created_at)}</Row>
-                <Row label="첫 답변">{detail.answered_at ? formatDateTime(detail.answered_at) : "—"}</Row>
+                </FieldRow>
+                <FieldRow label="접수 시각">{formatDateTime(detail.created_at)}</FieldRow>
+                <FieldRow label="첫 답변">{detail.answered_at ? formatDateTime(detail.answered_at) : "—"}</FieldRow>
               </dl>
               <p className="adm-audit-note" style={{ whiteSpace: "pre-wrap" }}>
                 {detail.body}
@@ -275,7 +277,7 @@ function InquiryModal({ id, onClose, onChanged }: { id: string; onClose: () => v
                   rows={6}
                   maxLength={4000}
                   value={draft}
-                  disabled={busy || detail.status === "closed"}
+                  disabled={isBusy || detail.status === "closed"}
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={
                     detail.status === "closed" ? "종료된 문의입니다. 상태를 바꾸면 답할 수 있습니다." : "답변 내용"
@@ -286,18 +288,20 @@ function InquiryModal({ id, onClose, onChanged }: { id: string; onClose: () => v
                 <button
                   type="button"
                   className="adm-button adm-button--primary"
-                  disabled={busy || detail.status === "closed" || !draft.trim()}
+                  disabled={isBusy || detail.status === "closed" || !draft.trim()}
                   onClick={() =>
-                    run(() => replyInquiry(detail.id, draft.trim()), "답변을 등록했습니다.").then(() => setDraft(""))
+                    runChange(() => replyInquiry(detail.id, draft.trim()), "답변을 등록했습니다.").then(() =>
+                      setDraft(""),
+                    )
                   }
                 >
                   답변 등록
                 </button>
-                <StatusButtons detail={detail} busy={busy} run={run} />
+                <StatusButtons detail={detail} isBusy={isBusy} runChange={runChange} />
               </div>
-              {notice && (
+              {feedback && (
                 <p className="adm-muted" role="status">
-                  {notice}
+                  {feedback}
                 </p>
               )}
             </Panel>
@@ -308,17 +312,25 @@ function InquiryModal({ id, onClose, onChanged }: { id: string; onClose: () => v
   );
 }
 
-function StatusButtons({ detail, busy, run }: { detail: InquiryDetail; busy: boolean; run: Run }) {
-  const set = (patch: { status?: InquiryStatus; priority?: InquiryPriority }, done: string) =>
-    run(() => updateInquiry(detail.id, patch), done);
+function StatusButtons({
+  detail,
+  isBusy,
+  runChange,
+}: {
+  detail: InquiryDetail;
+  isBusy: boolean;
+  runChange: RunChange;
+}) {
+  const update = (patch: { status?: InquiryStatus; priority?: InquiryPriority }, doneText: string) =>
+    runChange(() => updateInquiry(detail.id, patch), doneText);
   return (
     <>
       {detail.status !== "closed" ? (
         <button
           type="button"
           className="adm-button"
-          disabled={busy}
-          onClick={() => set({ status: "closed" }, "종료했습니다.")}
+          disabled={isBusy}
+          onClick={() => update({ status: "closed" }, "종료했습니다.")}
         >
           종료
         </button>
@@ -326,8 +338,8 @@ function StatusButtons({ detail, busy, run }: { detail: InquiryDetail; busy: boo
         <button
           type="button"
           className="adm-button"
-          disabled={busy}
-          onClick={() => set({ status: "open" }, "다시 열었습니다.")}
+          disabled={isBusy}
+          onClick={() => update({ status: "open" }, "다시 열었습니다.")}
         >
           다시 열기
         </button>
@@ -336,8 +348,8 @@ function StatusButtons({ detail, busy, run }: { detail: InquiryDetail; busy: boo
         <button
           type="button"
           className="adm-button"
-          disabled={busy}
-          onClick={() => set({ priority: "normal" }, "보통으로 바꿨습니다.")}
+          disabled={isBusy}
+          onClick={() => update({ priority: "normal" }, "보통으로 바꿨습니다.")}
         >
           긴급 해제
         </button>
@@ -345,21 +357,12 @@ function StatusButtons({ detail, busy, run }: { detail: InquiryDetail; busy: boo
         <button
           type="button"
           className="adm-button"
-          disabled={busy}
-          onClick={() => set({ priority: "urgent" }, "긴급으로 표시했습니다.")}
+          disabled={isBusy}
+          onClick={() => update({ priority: "urgent" }, "긴급으로 표시했습니다.")}
         >
           긴급 표시
         </button>
       )}
     </>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="adm-field-row">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }

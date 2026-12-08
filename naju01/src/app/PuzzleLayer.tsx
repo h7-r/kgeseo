@@ -1,5 +1,5 @@
 /**
- * 퍼즐 세 스테이지와 그 HUD 를 한 자리에 모은다. 씬(NajuScene)의 무리를 읽어 바꿔 끼우는 것들이라 씬 뒤에 붙인다.
+ * 퍼즐 스테이지들과 그 HUD 를 한 자리에 모은다. 씬(NajuScene)의 무리를 읽어 바꿔 끼우는 것들이라 씬 뒤에 붙인다.
  * 순서가 곧 붙는 순서다 — 뒤 스테이지가 앞 스테이지의 상태를 구독하므로 바꾸지 않는다.
  */
 import DialogueLayer from "../dialogue/DialogueLayer";

@@ -33,11 +33,11 @@ export interface CorridorDepthRule {
 /** z 자리의 밝기 배수(0~1). */
 export function computeCorridorDepthBrightness(z: number, rule: CorridorDepthRule): number {
   const t = Math.min(1, Math.abs(z - rule.doorZ) / Math.max(1, rule.falloff));
-  let b = Math.max(rule.minBrightness, 1 - rule.darkness * t);
+  let brightness = Math.max(rule.minBrightness, 1 - rule.darkness * t);
   if (rule.endDarkness > 0 && z < rule.doorZ) {
     const toEnd = Math.max(1, rule.doorZ - rule.z0);
     const u = Math.min(1, (rule.doorZ - z) / toEnd); // 0 = 문 앞, 1 = 복도 끝
-    b *= 1 - rule.endDarkness * Math.pow(u, rule.endCurve);
+    brightness *= 1 - rule.endDarkness * Math.pow(u, rule.endCurve);
   }
   const { darkBoundary, darkFactor, brightBoundary } = rule;
   if (darkBoundary !== undefined && Number.isFinite(darkBoundary) && darkFactor !== undefined && darkFactor < 1) {
@@ -45,9 +45,9 @@ export function computeCorridorDepthBrightness(z: number, rule: CorridorDepthRul
     let w = THREE.MathUtils.clamp((darkBoundary - z) / 4, 0, 1);
     if (brightBoundary !== undefined && Number.isFinite(brightBoundary))
       w *= THREE.MathUtils.clamp((z - brightBoundary) / 4, 0, 1);
-    b *= 1 - w * (1 - darkFactor);
+    brightness *= 1 - w * (1 - darkFactor);
   }
-  return b;
+  return brightness;
 }
 
 /** 형광등 깜빡임 한 가지 */

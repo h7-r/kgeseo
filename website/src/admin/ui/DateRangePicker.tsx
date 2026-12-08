@@ -27,35 +27,35 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange>(value);
   const [picking, setPicking] = useState<"from" | "to">("from");
-  const [view, setView] = useState(() => yearMonthOf(value.to));
-  const popRef = useRef<HTMLDivElement>(null);
+  const [viewMonth, setViewMonth] = useState(() => yearMonthOf(value.to));
+  const rootRef = useRef<HTMLDivElement>(null);
   const today = todayKst();
   const error = validateRange(draft, maxDays);
 
   useEffect(() => {
     if (!isOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (popRef.current && !popRef.current.contains(event.target as Node)) setIsOpen(false);
+    const handlePointerDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setIsOpen(false);
     };
-    const onKey = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen]);
 
-  const open = () => {
+  const openPopover = () => {
     setDraft(value);
     setPicking("from");
-    setView(yearMonthOf(value.to));
+    setViewMonth(yearMonthOf(value.to));
     setIsOpen(true);
   };
 
-  const pick = (iso: string) => {
+  const pickDay = (iso: string) => {
     if (iso > today) return;
     if (picking === "from" || iso < draft.from) {
       setDraft({ from: iso, to: iso });
@@ -66,22 +66,22 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
     }
   };
 
-  const apply = () => {
+  const applyDraft = () => {
     if (error) return;
     onApply(draft);
     setIsOpen(false);
   };
 
-  const cells = calendarCells(view.year, view.month);
+  const cells = calendarCells(viewMonth.year, viewMonth.month);
 
   return (
-    <div className="adm-daterange" ref={popRef}>
+    <div className="adm-daterange" ref={rootRef}>
       <button
         type="button"
         className="adm-button adm-button--ghost adm-daterange__button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        onClick={isOpen ? () => setIsOpen(false) : open}
+        onClick={isOpen ? () => setIsOpen(false) : openPopover}
       >
         <CalendarIcon />
         <span className="adm-mono">
@@ -89,7 +89,7 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
         </span>
       </button>
       {isOpen && (
-        <div className="adm-daterange__pop" role="dialog" aria-label="기간 고르기">
+        <div className="adm-daterange__popover" role="dialog" aria-label="기간 고르기">
           <div className="adm-daterange__inputs">
             <label className="adm-daterange__field">
               <span>시작일</span>
@@ -118,16 +118,16 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
                 type="button"
                 className="adm-button adm-button--ghost adm-button--small"
                 aria-label="지난달"
-                onClick={() => setView(shiftMonth(view.year, view.month, -1))}
+                onClick={() => setViewMonth(shiftMonth(viewMonth.year, viewMonth.month, -1))}
               >
                 ‹
               </button>
-              <b>{monthLabel(view.year, view.month)}</b>
+              <b>{monthLabel(viewMonth.year, viewMonth.month)}</b>
               <button
                 type="button"
                 className="adm-button adm-button--ghost adm-button--small"
                 aria-label="다음달"
-                onClick={() => setView(shiftMonth(view.year, view.month, 1))}
+                onClick={() => setViewMonth(shiftMonth(viewMonth.year, viewMonth.month, 1))}
               >
                 ›
               </button>
@@ -159,7 +159,7 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
                     disabled={cell.iso > today}
                     aria-pressed={isEdge}
                     aria-label={cell.iso}
-                    onClick={() => pick(cell.iso)}
+                    onClick={() => pickDay(cell.iso)}
                   >
                     {Number(cell.iso.slice(8, 10))}
                   </button>
@@ -182,7 +182,7 @@ export default function DateRangePicker({ value, maxDays, onApply }: DateRangePi
               type="button"
               className="adm-button adm-button--primary adm-button--small"
               disabled={!!error}
-              onClick={apply}
+              onClick={applyDraft}
             >
               적용
             </button>

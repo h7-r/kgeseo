@@ -11,21 +11,21 @@ const SCENES = {
 
 type SceneName = keyof typeof SCENES;
 
-let webglSupported: boolean | null = null;
+let webglSupportCache: boolean | null = null;
 
 /** WebGL 문맥을 만들 수 있는지 한 번만 확인하고 답을 기억한다. */
 function isWebglSupported(): boolean {
-  if (webglSupported !== null) return webglSupported;
+  if (webglSupportCache !== null) return webglSupportCache;
   try {
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    webglSupported = Boolean(context);
+    webglSupportCache = Boolean(context);
     // 확인용 문맥을 바로 돌려준다. 안 그러면 GC 전까지 GPU 문맥 하나가 더 살아 있다(브라우저 한도 16개).
     context?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
-    webglSupported = false;
+    webglSupportCache = false;
   }
-  return webglSupported;
+  return webglSupportCache;
 }
 
 const slotStyle: CSSProperties = { position: "absolute", inset: 0, pointerEvents: "none" };
@@ -33,9 +33,9 @@ const slotStyle: CSSProperties = { position: "absolute", inset: 0, pointerEvents
 interface SceneSlotProps {
   scene: SceneName;
   /** 페이지 load 뒤 한가할 때 붙인다. 장식이 본문 이미지 로딩과 경쟁하지 않게 한다. */
-  deferred?: boolean;
+  isDeferred?: boolean;
   /** false 면 화면 안에 있어도 렌더 루프를 세운다. */
-  active?: boolean;
+  isActive?: boolean;
   style?: CSSProperties;
   /**
    * 장면이 화면을 맡을 수 있는지 알린다 — 첫 장을 그릴 준비가 끝나면 true,
@@ -48,15 +48,21 @@ interface SceneSlotProps {
  * 3D 장면을 안전하게 얹는 칸. 화면 근처에 올 때만 붙이고, 밖으로 나가면 렌더를 세운다.
  * WebGL 이 없거나 장면이 죽으면 조용히 비워 둔다 — 뒤의 배경이 그대로 보인다.
  */
-export default function SceneSlot({ scene, deferred = false, active = true, style, onReadyChange }: SceneSlotProps) {
+export default function SceneSlot({
+  scene,
+  isDeferred = false,
+  isActive = true,
+  style,
+  onReadyChange,
+}: SceneSlotProps) {
   const slotRef = useRef<HTMLDivElement>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
-  const reducedMotion = usePrefersReducedMotion();
-  const [failed, setFailed] = useState(false);
+  const isReducedMotion = usePrefersReducedMotion();
+  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
-    if (failed) return;
+    if (hasFailed) return;
     const slot = slotRef.current;
     if (!slot) return;
 
@@ -68,7 +74,7 @@ export default function SceneSlot({ scene, deferred = false, active = true, styl
         ([entry]) => {
           // WebGL 확인은 문맥을 하나 만들었다 버리는 비싼 일이라 실제로 붙일 때까지 미룬다.
           if (entry.isIntersecting && !isWebglSupported()) {
-            setFailed(true);
+            setHasFailed(true);
             return;
           }
           setIsVisible(entry.isIntersecting);
@@ -86,7 +92,7 @@ export default function SceneSlot({ scene, deferred = false, active = true, styl
       cancelIdle = runWhenIdle(observe, 2500, 900);
     };
 
-    if (!deferred) observe();
+    if (!isDeferred) observe();
     else if (document.readyState === "complete") startWhenIdle();
     else window.addEventListener("load", startWhenIdle, { once: true });
 
@@ -95,21 +101,21 @@ export default function SceneSlot({ scene, deferred = false, active = true, styl
       cancelIdle?.();
       window.removeEventListener("load", startWhenIdle);
     };
-  }, [deferred, failed]);
+  }, [isDeferred, hasFailed]);
 
   // 오류 경계가 장면을 껐으면 바깥에 알린다 — 빈 캔버스를 배경인 줄 알고 구역 바탕을 걷어 둔 채로 두지 않게.
   useEffect(() => {
-    if (failed) onReadyChange?.(false);
-  }, [failed, onReadyChange]);
+    if (hasFailed) onReadyChange?.(false);
+  }, [hasFailed, onReadyChange]);
 
   const Scene = SCENES[scene];
 
   return (
     <div ref={slotRef} aria-hidden="true" style={{ ...slotStyle, ...style }}>
-      {isMounted && !failed && (
-        <SceneErrorBoundary onError={() => setFailed(true)}>
+      {isMounted && !hasFailed && (
+        <SceneErrorBoundary onError={() => setHasFailed(true)}>
           <Suspense fallback={null}>
-            <Scene visible={isVisible && active} reducedMotion={reducedMotion} onReadyChange={onReadyChange} />
+            <Scene isVisible={isVisible && isActive} isReducedMotion={isReducedMotion} onReadyChange={onReadyChange} />
           </Suspense>
         </SceneErrorBoundary>
       )}

@@ -4,12 +4,11 @@ import * as THREE from "three";
 import type { PresentedControls } from "../../app/presentation";
 import type { loadRock } from "../../loaders/rockAssets";
 import { MESH_NAMES } from "../../plan/meshNames";
-import { UNITS_PER_METER } from "../../plan/sitePlan";
+import { planPoint, UNITS_PER_METER } from "../../plan/sitePlan";
 import type { BakedTerrain } from "../../terrain/useBakedTerrain";
 import type { GroundShading } from "../useNajuControls";
 import type { CliffShapes, GroundShapes, Terrain } from "../useTerrainLayers";
 import GroundMaterial from "./GroundMaterial";
-import { planPoint } from "../../plan/sitePlan";
 import SlopeSegment from "./SlopeSegment";
 
 const U = UNITS_PER_METER;
@@ -67,8 +66,8 @@ export default function GroundLayer({
         </mesh>
       )}
 
-      {grass?.map((g, i) => (
-        <mesh name={MESH_NAMES.grass} key={`grass-${i}`} geometry={g} receiveShadow>
+      {grass?.map((geometry, i) => (
+        <mesh name={MESH_NAMES.grass} key={`grass-${i}`} geometry={geometry} receiveShadow>
           <GroundMaterial shading={shading} brightness={controls.brightness} doubleSided />
         </mesh>
       ))}

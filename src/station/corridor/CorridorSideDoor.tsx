@@ -83,7 +83,7 @@ export default function CorridorSideDoor({
   const panelLine = scaleColor(panelLineColor, brightness);
   const outlineNode = showOutline ? <Outlines thickness={outlineWidth} color={outlineColor} /> : null;
 
-  const d = facing;
+  const facingSign = facing;
   // 문짝은 개구부를 거의 꽉 채운다(둘레 틈만 살짝)
   const doorW = width - 0.06;
   const doorH = height - 0.06;
@@ -92,9 +92,9 @@ export default function CorridorSideDoor({
   const insetDepth = Math.max(0, Math.min(inset, 0.1));
   const thresholdDepth = Math.max(0, Math.min(thresholdProtrusion, 0.4));
   // 문 앞면은 벽보다 앞, 문틀 면보다 안
-  const doorFace = d * Math.max(0.01, frameDepth - 0.02 - insetDepth);
-  const doorX = doorFace - d * (doorThickness / 2); // 문짝 중심 — 부속들이 이 값 기준
-  const front = doorX + d * (doorThickness / 2 + 0.02); // 문 앞면 위에 살짝 뜬 선·패널
+  const doorFace = facingSign * Math.max(0.01, frameDepth - 0.02 - insetDepth);
+  const doorX = doorFace - facingSign * (doorThickness / 2); // 문짝 중심 — 부속들이 이 값 기준
+  const front = doorX + facingSign * (doorThickness / 2 + 0.02); // 문 앞면 위에 살짝 뜬 선·패널
   const bar = 0.05;
 
   const parts = useMemo(() => {
@@ -125,7 +125,7 @@ export default function CorridorSideDoor({
     const hinges = buildMergedBoxes(
       [0.78, 0.5, 0.2].map((t): BoxPiece => ({
         size: [0.1, 0.5, 0.22],
-        position: [doorX + d * (doorThickness / 2 + 0.02), 0.4 + t * (doorH - 0.6), -doorW / 2 + 0.02],
+        position: [doorX + facingSign * (doorThickness / 2 + 0.02), 0.4 + t * (doorH - 0.6), -doorW / 2 + 0.02],
       })),
     );
 
@@ -134,7 +134,7 @@ export default function CorridorSideDoor({
       [-1, 1].flatMap((sz) =>
         [-0.14, 0.14].map((oy): BoxPiece => ({
           size: [0.05, 0.09, 0.09],
-          position: [d * 0.09, oy, sz * (width * 0.42)],
+          position: [facingSign * 0.09, oy, sz * (width * 0.42)],
         })),
       ),
     );
@@ -144,16 +144,16 @@ export default function CorridorSideDoor({
     const frame = buildMergedBoxes([
       {
         size: [frameGeoDepth, frameThickness, width + 2 * frameThickness],
-        position: [d * (frameGeoDepth / 2), height + frameThickness / 2 - 0.03, 0],
+        position: [facingSign * (frameGeoDepth / 2), height + frameThickness / 2 - 0.03, 0],
       },
       ...[-1, 1].map((sz): BoxPiece => ({
         size: [frameGeoDepth, height + frameThickness, frameThickness],
-        position: [d * (frameGeoDepth / 2), height / 2, sz * (width / 2 + frameThickness / 2)],
+        position: [facingSign * (frameGeoDepth / 2), height / 2, sz * (width / 2 + frameThickness / 2)],
       })),
     ]);
 
     return { gaps, panels, hinges, nails, frame };
-  }, [width, height, doorThickness, frameGeoDepth, d, front, doorX, doorW, doorH, bar]);
+  }, [width, height, doorThickness, frameGeoDepth, facingSign, front, doorX, doorW, doorH, bar]);
 
   useEffect(
     () => () => {
@@ -162,8 +162,8 @@ export default function CorridorSideDoor({
     [parts],
   );
 
-  const rnd = createRandom(seed * 97 + 5);
-  const knobX = doorX + d * (doorThickness / 2 + 0.02);
+  const random = createRandom(seed * 97 + 5);
+  const knobX = doorX + facingSign * (doorThickness / 2 + 0.02);
 
   return (
     <group position={[x, 0, z]}>
@@ -197,7 +197,7 @@ export default function CorridorSideDoor({
         <meshToonMaterial color={scaleColor(lockPlateColor, brightness)} gradientMap={TOON_GRADIENT} />
       </mesh>
       <mesh
-        position={[doorX + d * (doorThickness / 2 + 0.13), height * 0.44, doorW / 2 - 0.45]}
+        position={[doorX + facingSign * (doorThickness / 2 + 0.13), height * 0.44, doorW / 2 - 0.45]}
         rotation={[0, 0, Math.PI / 2]}
         castShadow
       >
@@ -205,7 +205,7 @@ export default function CorridorSideDoor({
         <meshToonMaterial color={scaleColor(knobColor, brightness)} gradientMap={TOON_GRADIENT} />
         {outlineNode}
       </mesh>
-      <mesh position={[doorX + d * (doorThickness / 2 + 0.03), height * 0.36, doorW / 2 - 0.45]}>
+      <mesh position={[doorX + facingSign * (doorThickness / 2 + 0.03), height * 0.36, doorW / 2 - 0.45]}>
         <boxGeometry args={[0.03, 0.13, 0.08]} />
         <meshToonMaterial color={keyholeColor} gradientMap={TOON_GRADIENT} />
       </mesh>
@@ -214,11 +214,11 @@ export default function CorridorSideDoor({
         [0.28, -0.2].map((tilt, i) => {
           const y = height * (i === 0 ? 0.55 : 0.3);
           return (
-            <group key={`bd${i}`} position={[front + d * 0.06, y, 0]} rotation={[tilt, 0, 0]}>
+            <group key={`bd${i}`} position={[front + facingSign * 0.06, y, 0]} rotation={[tilt, 0, 0]}>
               <mesh castShadow>
                 <boxGeometry args={[0.14, 0.62, width + 0.5]} />
                 <meshToonMaterial
-                  color={scaleColor(boardColor, brightness * (0.85 + rnd() * 0.3))}
+                  color={scaleColor(boardColor, brightness * (0.85 + random() * 0.3))}
                   map={makeWornDoorTexture(seed + 70 + i, grime)}
                   gradientMap={TOON_GRADIENT}
                 />
@@ -232,7 +232,7 @@ export default function CorridorSideDoor({
         })}
 
       {/* 개구부 밑, 벽에서 복도로 얕게 나온 문턱 */}
-      <mesh position={[d * (thresholdDepth / 2), 0.06, 0]} receiveShadow>
+      <mesh position={[facingSign * (thresholdDepth / 2), 0.06, 0]} receiveShadow>
         <boxGeometry args={[Math.max(0.04, thresholdDepth), 0.12, width + 0.12]} />
         <meshToonMaterial color={scaleColor(thresholdColor, brightness)} gradientMap={TOON_GRADIENT} />
         {outlineNode}

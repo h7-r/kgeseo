@@ -17,7 +17,6 @@ import type { CoffeeVendingValues, DrinkVendingValues, VendingControlValues } fr
 /** 「비밀 복도 › 커피선택」 선택지 값(저장 데이터라 한글) → 온도 id. "없음" 이면 자판기 상태를 따른다. */
 const COFFEE_CHOICE: Record<string, CoffeeTemperature> = { 핫: "hot", 아이스: "iced" };
 
-// (도 × π) ÷ 180 순서를 지킨다 — 곱셈 순서가 바뀌면 마지막 자리가 달라질 수 있다
 /** 몸통 선과 캔·버튼·배출구 같은 안쪽 선. 색만 다르다. */
 const getMachineOutline = (v: DrinkVendingValues | CoffeeVendingValues, color: string): OutlineValues => ({
   outline: v.outline,
@@ -29,10 +28,10 @@ const getMachineOutline = (v: DrinkVendingValues | CoffeeVendingValues, color: s
 });
 
 interface VendingAreaProps {
+  /** 컷신 카메라 높이의 기준(「시점(눈높이)」) */
   eyeHeight: number;
   corridor: CorridorValues;
   vending: VendingControlValues;
-  /** 컷신 카메라 높이의 기준(「시점(눈높이)」) */
   brightnessAt: (z: number) => number;
   isCollisionEnabled: boolean;
   drinkMachine: VendingMachineState;

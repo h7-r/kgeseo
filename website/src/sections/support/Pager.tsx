@@ -25,19 +25,22 @@ export default function Pager({ page, pageCount, onChange }: PagerProps) {
       >
         ‹
       </button>
-      {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
-        <button
-          key={n}
-          type="button"
-          className={n === page ? "pager__page is-active" : "pager__page"}
-          style={n === page ? activePageStyle : whitePageStyle}
-          onClick={() => onChange(n)}
-          aria-label={`${n}쪽`}
-          aria-current={n === page ? "page" : undefined}
-        >
-          {n}
-        </button>
-      ))}
+      {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => {
+        const isCurrent = pageNumber === page;
+        return (
+          <button
+            key={pageNumber}
+            type="button"
+            className={isCurrent ? "pager__page is-active" : "pager__page"}
+            style={isCurrent ? activePageStyle : whitePageStyle}
+            onClick={() => onChange(pageNumber)}
+            aria-label={`${pageNumber}쪽`}
+            aria-current={isCurrent ? "page" : undefined}
+          >
+            {pageNumber}
+          </button>
+        );
+      })}
       <button
         type="button"
         className="carousel-arrow carousel-arrow--next"

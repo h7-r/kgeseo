@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type CSSProperties,
   type ErrorInfo,
   type ReactNode,
   type RefObject,
@@ -26,23 +27,32 @@ import {
 import { useReadProgress } from "@/hooks/motion";
 import GameTransition from "@/layout/GameTransition";
 import HeaderLayer from "@/layout/HeaderLayer";
+import ServiceEndBanner from "@/layout/ServiceEndBanner";
 import SiteBackdrop from "@/layout/SiteBackdrop";
-import { useIsMobileLayout } from "@/mobile/layoutMode";
-import MobileBackdrop from "@/mobile/MobileBackdrop";
-import GameStartGuide from "@/mobile/GameStartGuide";
-import MobilePlayNotice from "@/mobile/MobilePlayNotice";
-import MobileHeader from "@/mobile/MobileHeader";
 import VideoModal from "@/layout/videoPlayer/VideoModal";
 import { dispatchPageChange, scrollToTopSilently } from "@/lib/pageEvents";
+import GameStartGuide from "@/mobile/GameStartGuide";
+import { useIsMobileLayout } from "@/mobile/layoutMode";
+import MobileBackdrop from "@/mobile/MobileBackdrop";
+import MobileHeader from "@/mobile/MobileHeader";
+import MobilePlayNotice from "@/mobile/MobilePlayNotice";
 import { QUERY, ROUTES, isAdminRoute, launchGame, pageTitle, safeNextPath } from "@/navigation/routes";
 import ErrorPage from "@/pages/ErrorPage";
 import HomePage from "@/pages/HomePage";
+import ServiceEndPage from "@/pages/ServiceEndPage";
 import SocialCallbackPage from "@/pages/SocialCallbackPage";
+import WithdrawnNotice from "@/sections/myPage/WithdrawnNotice";
 import { getSessionUser, useSessionChecking, useSessionUser } from "@/services/session";
 import { useSiteStatusRedirect } from "@/services/siteStatus";
-import ServiceEndPage from "@/pages/ServiceEndPage";
-import ServiceEndBanner from "@/layout/ServiceEndBanner";
-import WithdrawnNotice from "@/sections/myPage/WithdrawnNotice";
+
+/*
+ * background-position · stroke-dashoffset · conic-gradient 각도를 돌리는 끝없는 장식은
+ * 합성만으로 안 돼 매 프레임 다시 칠한다. 화면 밖(여유 200px)에 있을 때만 멈춘다.
+ */
+const ANIMATED_SELECTOR =
+  ".u-shine-text, .divider-arc__glow, .heartbeat-line__pulse, .heartbeat-line__glow, .layered-rings__ring, .u-rotating-border";
+
+const SESSION_CHECKING_TEXT = "로그인 상태를 확인하고 있습니다…";
 
 /** 시험운영이 끝나면 닫힌 화면을 종료 안내로, 관리자가 점검 모드를 켜면 점검 화면으로 보낸다(관리자 주소 · 게임은 예외). */
 function SiteStatusGate() {
@@ -51,7 +61,7 @@ function SiteStatusGate() {
 }
 
 export default function App() {
-  // 모바일 배치 — 머리띠 · 배경을 모바일판으로 바꾼다. 3D 배경은 휴대폰 GPU · 배터리 몫이라 정지 배경으로(계획서 5.3)
+  // 모바일 배치 — 머리띠 · 배경을 모바일판으로 바꾼다. 3D 배경은 휴대폰 GPU · 배터리 몫이라 정지 배경으로
   const isMobile = useIsMobileLayout();
   const { pathname } = useLocation();
   // 관리자 화면은 사이트 장식(3D 배경 · 머리띠) 없이 자기 틀만 그린다. 훅을 다 부른 뒤에 가른다.
@@ -146,9 +156,7 @@ function PlayRedirect() {
     else navigate(ROUTES.login, { replace: true });
   }, [navigate, isChecking]);
 
-  return (
-    <TransitNotice>{isChecking ? "로그인 상태를 확인하고 있습니다…" : "게임으로 이동하고 있습니다…"}</TransitNotice>
-  );
+  return <TransitNotice>{isChecking ? SESSION_CHECKING_TEXT : "게임으로 이동하고 있습니다…"}</TransitNotice>;
 }
 
 /** 로그인한 사람에게 로그인 · 가입 폼을 보이지 않는다 — 홈(또는 ?next=)으로 보낸다. */
@@ -161,7 +169,7 @@ function RedirectIfSession({ children }: { children: ReactNode }) {
 
 /** 화면을 옮기는 사이에 한 줄만 보여 주는 자리 */
 function TransitNotice({ children }: { children: ReactNode }) {
-  return <p style={{ padding: "160px 24px", textAlign: "center", color: "#8fa0c4" }}>{children}</p>;
+  return <p style={transitNoticeStyle}>{children}</p>;
 }
 
 /**
@@ -172,7 +180,7 @@ function RequireSession({ children }: { children: ReactNode }) {
   const user = useSessionUser();
   const isChecking = useSessionChecking();
   if (user) return children;
-  if (isChecking) return <TransitNotice>로그인 상태를 확인하고 있습니다…</TransitNotice>;
+  if (isChecking) return <TransitNotice>{SESSION_CHECKING_TEXT}</TransitNotice>;
   return <ErrorPage kind="403" />;
 }
 
@@ -223,19 +231,12 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
   }
 }
 
-/*
- * background-position · stroke-dashoffset · conic-gradient 각도를 돌리는 끝없는 장식은
- * 합성만으로 안 돼 매 프레임 다시 칠한다. 화면 밖(여유 200px)에 있을 때만 멈춘다.
- */
-const ANIMATED_SELECTOR =
-  ".u-shine-text, .divider-arc__glow, .heartbeat-line__pulse, .heartbeat-line__glow, .layered-rings__ring, .u-rotating-border";
-
 /** root 안의 끝없는 장식 애니메이션이 화면 밖이면 .is-paused 를 붙인다. resetKey 가 바뀌면 다시 건다. */
 function usePauseOffscreen(rootRef: RefObject<HTMLElement | null>, resetKey?: unknown): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
+    const visibilityObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) entry.target.classList.toggle("is-paused", !entry.isIntersecting);
       },
@@ -243,10 +244,10 @@ function usePauseOffscreen(rootRef: RefObject<HTMLElement | null>, resetKey?: un
     );
     const seen = new WeakSet<Element>();
     const scan = () => {
-      for (const el of root.querySelectorAll(ANIMATED_SELECTOR)) {
-        if (seen.has(el)) continue;
-        seen.add(el);
-        observer.observe(el);
+      for (const element of root.querySelectorAll(ANIMATED_SELECTOR)) {
+        if (seen.has(element)) continue;
+        seen.add(element);
+        visibilityObserver.observe(element);
       }
     };
     scan();
@@ -254,8 +255,10 @@ function usePauseOffscreen(rootRef: RefObject<HTMLElement | null>, resetKey?: un
     const mutationObserver = new MutationObserver(scan);
     mutationObserver.observe(root, { childList: true, subtree: true });
     return () => {
-      observer.disconnect();
+      visibilityObserver.disconnect();
       mutationObserver.disconnect();
     };
   }, [rootRef, resetKey]);
 }
+
+const transitNoticeStyle: CSSProperties = { padding: "160px 24px", textAlign: "center", color: "#8fa0c4" };

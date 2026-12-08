@@ -78,7 +78,7 @@ export function useSceneTransition(isTrain: boolean, near: NearTarget) {
         dropChair(chairDragState.x, chairDragState.z);
       },
       // 첫 탑승만 검은 막으로 가린다 — 기차 안을 처음 그리는 순간(셰이더 · 텍스처 올리기)에 화면이 0.3초쯤 멎는다
-      // (베타 11/13 「기차 탈 때 렉」, 미리 지어 둬도 남는 몫). 두 번째부터는 멎지 않아 예전대로 바로 넘어간다
+      // (미리 지어 둬도 남는 몫). 두 번째부터는 멎지 않아 바로 넘어간다
       { fade: !hasBoardedOnce.current },
     );
     hasBoardedOnce.current = true;

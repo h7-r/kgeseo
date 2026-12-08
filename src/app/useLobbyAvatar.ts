@@ -18,7 +18,7 @@ import { IS_LOBBY_OUTLINE_DISABLED, IS_LOBBY_TOON_DISABLED, USES_CHIBI_RUNTIME }
 
 /**
  * 로비 아바타 외형. 저장소는 마운트 때 한 번만 읽는다(캐릭터 생성 화면이 적고 / 로 넘어온다).
- * 런타임은 주소로 하나만 쓴다 — 안 쓰는 쪽은 저장소를 읽지 않고, 씬·패널에도 넘기지 않는다(isSidekick/isChibi).
+ * 런타임은 주소로 하나만 쓴다 — 안 쓰는 쪽은 저장소를 읽지 않고, 씬·패널에도 넘기지 않는다(USES_CHIBI_RUNTIME).
  */
 export function useLobbyAvatar() {
   const [sidekickConfig, setSidekickConfig] = useState<SidekickConfig>(() =>

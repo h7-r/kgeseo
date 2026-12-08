@@ -65,7 +65,7 @@ export default function CorridorCabinets({
   const { outline, brightnessAt } = shading;
   const spots = computeWallCabinetSpots(corridor);
   // 소화전 자물쇠 · 서버 진행 구독은 여기서만 — 역 씬(StationScene)에서 받으면 풀리는 순간 역 전체가 다시 그려져
-  // 개발 서버에서 멈칫했다(미르 11/9, 튜토피드백 10회차). 이 값을 쓰는 것은 벽함 둘과 자물쇠뿐이다.
+  // 개발 서버에서 멈칫했다. 이 값을 쓰는 것은 벽함 둘과 자물쇠뿐이다.
   const { hydrantDoorId, isHydrantLocked } = useWallCabinetDoors(corridor, padlock.visible);
   const hydrantBrightness = brightnessAt(spots.hydrant.z) * corridor.wallBrightness;
 
@@ -108,7 +108,7 @@ export default function CorridorCabinets({
           ceilingHeight={corridor.height}
           conduitColor={corridor.pipeColor}
           brightness={brightnessAt(spots.panel.z) * corridor.wallBrightness}
-          // 「맞은편 배전반도 열렸다」 알림 동안 빛난다 — 완전 전원 전엔 깜깜해서(12회차)
+          // 「맞은편 배전반도 열렸다」 알림 동안 빛난다 — 완전 전원 전엔 깜깜해서
           glow={readPanelRevealGlow}
           renderInterior={({ doorId, isDoorOpen, width, height, depth, facing, brightness }) => (
             <ElectricPanelInterior
@@ -181,7 +181,7 @@ export default function CorridorCabinets({
           outline={outline}
         />
       )}
-      {/* 밸브 자물쇠를 새로 풀면 맞은편 배전반이 같이 열리는 것을 보여 준다(10회차) */}
+      {/* 밸브 자물쇠를 새로 풀면 맞은편 배전반이 같이 열리는 것을 보여 준다 */}
       {corridor.panelVisible && padlock.visible && (
         <PanelUnlockReveal
           hydrantDoorId={hydrantDoorId}
@@ -210,7 +210,7 @@ export default function CorridorCabinets({
           sideRoundness={padlock.sideRoundness}
           lockId={hydrantDoorId}
           answer={padlock.answer}
-          // `?fresh` 판은 서버 판정 대신 그 자리 판정 — 이미 푼 계정이면 서버가 아무 답이나 「이미 완료」로 받는다(12회차)
+          // `?fresh` 판은 서버 판정 대신 그 자리 판정 — 이미 푼 계정이면 서버가 아무 답이나 「이미 완료」로 받는다
           submit={isFreshRun() ? undefined : submitFireCabinetLock}
           handleDistance={padlock.handleDistance}
           shackleRadius={padlock.shackleRadius}

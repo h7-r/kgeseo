@@ -17,6 +17,49 @@ export interface ItemLook {
   model?: { url: string; size: number };
 }
 
+export const SERPENT_MODEL = "/_sf_local/codeprops/serpent.glb";
+const LIQUOR_BOTTLE_MODEL = "/_sf_local/lib/ast-prop-liquor-bottle-porcelain-01.glb";
+/** 끈 달린 주머니 — 아랑사의 주머니(바위 틈 · 주머니 속 그림이 같이 쓴다) */
+export const POUCH_MODEL = "/_sf_local/lib/ast-prop-bird-feed-pouch-01.glb";
+/** 고리 — 조가비 가락지(주머니 속 그림) */
+export const RING_MODEL = "/_sf_local/lib/ast-prop-silver-ring-2-01.glb";
+// 사발 · 귀때동이 모형의 출처는 국가유산청(CC BY 4.0)
+const BOWL_MODEL = "/_sf_local/lib/ast-prop-sabal-rice-bowl-01.glb";
+const JUG_MODEL = "/_sf_local/lib/ast-prop-spouted-jar-gwittae-01.glb";
+
+/** 사발 · 귀때동이 · 주머니 옆선(미터). 아래에서 위로 */
+const BOWL_PROFILE: [number, number][] = [
+  [0, 0],
+  [0.045, 0],
+  [0.05, 0.02],
+  [0.11, 0.12],
+  [0.1, 0.12],
+  [0.04, 0.025],
+  [0, 0.025],
+];
+const JUG_PROFILE: [number, number][] = [
+  [0, 0],
+  [0.12, 0],
+  [0.2, 0.15],
+  [0.18, 0.3],
+  [0.12, 0.38],
+  [0.13, 0.4],
+  [0, 0.4],
+];
+const POUCH_PROFILE: [number, number][] = [
+  [0, 0],
+  [0.05, 0.005],
+  [0.075, 0.04],
+  [0.07, 0.085],
+  [0.03, 0.115],
+  [0.022, 0.125],
+  [0.045, 0.15],
+  [0, 0.15],
+];
+
+/** 관솔불의 불이 붙는 자리 — 밑동에서 이만큼 위(미터). 불꽃은 여기서 솟는다 */
+export const PINE_TORCH_TIP = 0.5;
+
 /** 쌀 자루 · 술병 옆선(미터). 아래에서 위로 */
 const RICE_SACK_PROFILE: [number, number][] = [
   [0, 0],
@@ -115,14 +158,14 @@ export function buildItemLooks(): Record<ItemKind, ItemLook> {
       material: makeToonMaterial("#FFFFFF", { vertexColors: true, emissive: new THREE.Color("#3A2A10") }),
       lift: 0,
     },
-    // 함 속 구렁이상 — 미르의 구렁이 모형(코드 소품)을 손바닥만 하게
+    // 함 속 구렁이상 — 구렁이 모형(코드 소품)을 손바닥만 하게
     serpentFigure: {
       geometry: new THREE.CylinderGeometry(0.05, 0.06, 0.08, 10).translate(0, 0.04, 0),
       material: makeToonMaterial("#6B6F5A"),
       lift: 0,
       model: { url: SERPENT_MODEL, size: 0.16 },
     },
-    // 사발 셋 · 귀때동이 — 미르 라이브러리(국가유산청 CC BY 4.0). 같은 사발을 크기만 달리 쓴다
+    // 사발 셋 · 귀때동이 — 같은 사발 모형을 크기만 달리 쓴다
     bowlLarge: bowlLook(0.3),
     bowlMedium: bowlLook(0.22),
     bowlSmall: bowlLook(0.15),
@@ -153,44 +196,8 @@ export function buildItemLooks(): Record<ItemKind, ItemLook> {
   };
 }
 
-export const SERPENT_MODEL = "/_sf_local/codeprops/serpent.glb";
-export const LIQUOR_BOTTLE_MODEL = "/_sf_local/lib/ast-prop-liquor-bottle-porcelain-01.glb";
-/** 끈 달린 주머니 — 아랑사의 주머니(바위 틈 · 주머니 속 그림이 같이 쓴다) */
-export const POUCH_MODEL = "/_sf_local/lib/ast-prop-bird-feed-pouch-01.glb";
-/** 고리 — 조가비 가락지(주머니 속 그림) */
-export const RING_MODEL = "/_sf_local/lib/ast-prop-silver-ring-2-01.glb";
-const BOWL_MODEL = "/_sf_local/lib/ast-prop-sabal-rice-bowl-01.glb";
-const JUG_MODEL = "/_sf_local/lib/ast-prop-spouted-jar-gwittae-01.glb";
-const BOWL_PROFILE: [number, number][] = [
-  [0, 0],
-  [0.045, 0],
-  [0.05, 0.02],
-  [0.11, 0.12],
-  [0.1, 0.12],
-  [0.04, 0.025],
-  [0, 0.025],
-];
-const JUG_PROFILE: [number, number][] = [
-  [0, 0],
-  [0.12, 0],
-  [0.2, 0.15],
-  [0.18, 0.3],
-  [0.12, 0.38],
-  [0.13, 0.4],
-  [0, 0.4],
-];
-const POUCH_PROFILE: [number, number][] = [
-  [0, 0],
-  [0.05, 0.005],
-  [0.075, 0.04],
-  [0.07, 0.085],
-  [0.03, 0.115],
-  [0.022, 0.125],
-  [0.045, 0.15],
-  [0, 0.15],
-];
 /** 삼베 주머니 — 아가리를 졸라맨 자루. 미터, 바닥이 원점 */
-export const buildPouchGeometry = () => buildLathe(POUCH_PROFILE);
+const buildPouchGeometry = () => buildLathe(POUCH_PROFILE);
 /** 사발 — 모형을 읽기 전에는 옆선만. diameter 는 지름(미터) */
 function bowlLook(diameter: number): ItemLook {
   const scale = diameter / 0.22;
@@ -207,8 +214,6 @@ const jugLook = (): ItemLook => ({
   lift: 0,
   model: { url: JUG_MODEL, size: 0.42 },
 });
-/** 관솔불의 불이 붙는 자리 — 밑동에서 이만큼 위(미터). 불꽃은 여기서 솟는다 */
-export const PINE_TORCH_TIP = 0.5;
 /**
  * 관솔불 — 손목 굵기 소나무 가지에 삼끈을 돌려 감고, 끝에 송진 먹인 헝겊을 두툼하게 말았다(꼭짓점 색). 미터, 밑이 원점.
  * 불꽃은 모양에 넣지 않는다 — 들고 있을 때 실제 불꽃으로 그린다(gut/TorchRite)
@@ -322,10 +327,10 @@ function gearStoneOutline(grow = 0) {
   const points: THREE.Vector2[] = [];
   for (let i = 0; i < teeth * 2; i++) {
     const r = i % 2 === 0 ? outer : inner;
-    const a0 = (i / (teeth * 2)) * Math.PI * 2;
-    const a1 = ((i + 0.55) / (teeth * 2)) * Math.PI * 2;
-    points.push(new THREE.Vector2(Math.cos(a0) * r, Math.sin(a0) * r));
-    points.push(new THREE.Vector2(Math.cos(a1) * r, Math.sin(a1) * r));
+    const startAngle = (i / (teeth * 2)) * Math.PI * 2;
+    const endAngle = ((i + 0.55) / (teeth * 2)) * Math.PI * 2;
+    points.push(new THREE.Vector2(Math.cos(startAngle) * r, Math.sin(startAngle) * r));
+    points.push(new THREE.Vector2(Math.cos(endAngle) * r, Math.sin(endAngle) * r));
   }
   return points;
 }
@@ -353,8 +358,8 @@ export function buildGearStoneGeometry() {
 
 /**
  * 톱니돌 빛 테두리 — 돌판 톱니 윤곽을 따라 바깥으로 1.6 cm 두른 얇은 띠(돌판 높이만큼 선 벽 + 윗면 고리). 바닥에 놓인 톱니돌이
- * 돌멩이로 안 보이게 톱니 모양이 빛으로 읽힌다(미르 11/10). 돌판처럼 눕히고 바닥이 원점이다.
- * 돌판을 통째로 키운 껍데기(뒷면)는 보는 각도에 따라 두께가 크게 달라져(Codex 01) 윤곽을 직접 띄운다
+ * 돌멩이로 안 보이게 톱니 모양이 빛으로 읽힌다. 돌판처럼 눕히고 바닥이 원점이다.
+ * 돌판을 통째로 키운 껍데기(뒷면)는 보는 각도에 따라 두께가 크게 달라져 윤곽을 직접 띄운다
  */
 export function buildGearStoneRimGeometry() {
   // 안쪽 가장자리는 돌판 모서리 깎임(0.006)보다 조금 바깥 — 돌판과 겹쳐 깜빡이지 않게
@@ -381,13 +386,13 @@ export function buildStrawShoeGeometry() {
       .rotateY(Math.PI)
       .translate(0, 0.035, -0.1),
   );
-  const flat = parts.map((g) => {
-    const out = g.index ? g.toNonIndexed() : g;
-    if (out.hasAttribute("uv")) out.deleteAttribute("uv");
-    return out;
+  const flat = parts.map((part) => {
+    const unindexed = part.index ? part.toNonIndexed() : part;
+    if (unindexed.hasAttribute("uv")) unindexed.deleteAttribute("uv");
+    return unindexed;
   });
   const merged = mergeGeometries(flat, false)!;
-  parts.forEach((g) => g.dispose());
+  parts.forEach((part) => part.dispose());
   merged.computeVertexNormals();
   return merged;
 }

@@ -74,7 +74,7 @@ export default function ZoneCulling({
   // 이동(FRAME_PRIORITY.movement)이 먼저 사람 자리를 적고 기본 순서(0)인 여기서 읽는다.
   useFrame(() => {
     if (!enabled) {
-      for (const r of [headquarters, corridor, train, backdrop]) setZone(r, true);
+      for (const zoneRef of [headquarters, corridor, train, backdrop]) setZone(zoneRef, true);
       return;
     }
     // 어느 구역에 있나는 사람 자리로, 무엇이 보이나는 카메라로 — 3인칭 카메라 자리로 구역을 고르면 벽 뒤로 넘어간다.

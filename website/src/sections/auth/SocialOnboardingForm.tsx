@@ -21,6 +21,7 @@ import { MAX_LENGTH, normalizeInput } from "@/lib/validation";
 import {
   BackendAuthError,
   ONBOARDING_RESTART_MESSAGE,
+  SOCIAL_PROVIDER_LABEL,
   clearOnboarding,
   completeSocialOnboarding,
   onboardingFailure,
@@ -29,7 +30,7 @@ import {
 import type { SessionUser } from "@/services/session";
 import { COLOR, GRADIENT, SHADOW } from "@/styles/tokens";
 
-const PROVIDER_LABEL = { google: "Google", naver: "네이버" } as const;
+const MS_PER_MINUTE = 60_000;
 
 interface SocialOnboardingFormProps {
   onboarding: OnboardingRequired;
@@ -51,17 +52,17 @@ export default function SocialOnboardingForm({
   onEnded,
 }: SocialOnboardingFormProps) {
   // 안내에 쓰는 남은 분. 화면을 열 때 한 번만 센다 — 끝나는 순간은 아래 타이머가 따로 잡는다.
-  const [minutesLeft] = useState(() => Math.max(1, Math.ceil((onboarding.expiresAt - Date.now()) / 60_000)));
+  const [minutesLeft] = useState(() => Math.max(1, Math.ceil((onboarding.expiresAt - Date.now()) / MS_PER_MINUTE)));
   const [nickname, setNickname] = useState(onboarding.suggestedNickname);
   const [isNicknameTouched, setIsNicknameTouched] = useState(false);
   const [serverNicknameError, setServerNicknameError] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
   const consent = useConsents();
   const [alertMessage, setAlertMessage] = useInputAlert([nickname, consent.consents]);
   const bot = useBotGuard();
   const { isSubmitting, run: runSubmit } = useSubmitLock();
 
-  const end = (message: string) => {
+  const endOnboarding = (message: string) => {
     clearOnboarding();
     onEnded(message);
   };
@@ -80,16 +81,16 @@ export default function SocialOnboardingForm({
 
   // 회원가입과 같은 규칙(형식·예약어·금칙어). 쓸 수 있는지(중복)는 서버만 안다.
   const formatError = checkNickname(nickname);
-  const isNicknameShown = isNicknameTouched || submitted;
+  const isNicknameShown = isNicknameTouched || isSubmitted;
   const nicknameError = isNicknameShown ? formatError || serverNicknameError : "";
 
   const handleSubmit = () =>
     runSubmit(async () => {
       consent.markSubmitted();
-      setSubmitted(true);
+      setIsSubmitted(true);
       setAlertMessage("");
-      const consentPassed = consent.check();
-      if (formatError || !consentPassed) {
+      const hasConsentPassed = consent.check();
+      if (formatError || !hasConsentPassed) {
         const fieldErrors = formatError ? { nickname: formatError } : {};
         setAlertMessage(describeBlockedSubmit("회원가입", fieldErrors, consent.problem));
         return;
@@ -99,7 +100,7 @@ export default function SocialOnboardingForm({
         return;
       }
       if (Date.now() >= onboarding.expiresAt) {
-        end(ONBOARDING_RESTART_MESSAGE);
+        endOnboarding(ONBOARDING_RESTART_MESSAGE);
         return;
       }
       try {
@@ -108,7 +109,7 @@ export default function SocialOnboardingForm({
         onDone(user);
       } catch (error) {
         const failure = onboardingFailure(error instanceof BackendAuthError ? error : new BackendAuthError(null));
-        if (failure.action === "restart") end(failure.message);
+        if (failure.action === "restart") endOnboarding(failure.message);
         // 닉네임 문제는 증표를 그대로 두고 같은 화면에서 다시 고르게 한다.
         else if (failure.action === "nickname") setServerNicknameError(failure.message);
         else setAlertMessage(failure.message);
@@ -120,7 +121,7 @@ export default function SocialOnboardingForm({
       <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
         <h1 style={titleStyle}>가입 마무리</h1>
         <p style={subtitleStyle}>
-          {PROVIDER_LABEL[onboarding.provider]} 계정으로 처음 오셨네요.
+          {SOCIAL_PROVIDER_LABEL[onboarding.provider]} 계정으로 처음 오셨네요.
           <br />
           닉네임을 정하고 약관에 동의하면 가입이 끝납니다.
         </p>
@@ -153,7 +154,7 @@ export default function SocialOnboardingForm({
         <ConsentGroup
           variant={variant}
           consents={consent.consents}
-          allAgreed={consent.allAgreed}
+          isAllAgreed={consent.isAllAgreed}
           error={consent.error}
           onChange={consent.update}
           onShowTerms={onShowTerms}

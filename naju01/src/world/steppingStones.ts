@@ -71,10 +71,10 @@ export function buildSteppingStonePrototypes(count = 6, seed = 6101): THREE.Buff
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3));
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
-    const bb = geometry.boundingBox;
-    if (!bb) continue;
-    const length = Math.max(1e-6, bb.max.z - bb.min.z);
-    geometry.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+    const bounds = geometry.boundingBox;
+    if (!bounds) continue;
+    const length = Math.max(1e-6, bounds.max.z - bounds.min.z);
+    geometry.translate(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
     geometry.scale(1 / length, 1 / length, 1 / length);
     prototypes.push(geometry);
   }

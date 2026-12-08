@@ -28,8 +28,14 @@ export default function ResourceView<T>({
 }: ResourceViewProps<T>) {
   const location = useLocation();
 
-  if (resource.status === "loading") return <StatusScreen kind="loading" title={loadingText} compact />;
+  if (resource.status === "loading") return <StatusScreen kind="loading" title={loadingText} isCompact />;
   if (resource.status === "ready") return children(resource.data);
+
+  const retryButton = (
+    <button type="button" className="adm-button adm-button--primary" onClick={retry}>
+      다시 시도
+    </button>
+  );
 
   switch (resource.error.kind) {
     case "unauthenticated":
@@ -54,11 +60,7 @@ export default function ResourceView<T>({
           kind="error"
           title="조회 조건을 서버가 받지 않았습니다"
           description="검색어 · 기간 같은 조건을 바꾸거나 다시 시도해 주세요."
-          action={
-            <button type="button" className="adm-button adm-button--primary" onClick={retry}>
-              다시 시도
-            </button>
-          }
+          action={retryButton}
         />
       );
     default:
@@ -69,11 +71,7 @@ export default function ResourceView<T>({
           description={
             resource.error.status ? `오류 ${resource.error.status}` : "인터넷 연결이나 서버 상태를 확인해 주세요."
           }
-          action={
-            <button type="button" className="adm-button adm-button--primary" onClick={retry}>
-              다시 시도
-            </button>
-          }
+          action={retryButton}
         />
       );
   }

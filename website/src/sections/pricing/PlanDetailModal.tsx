@@ -7,19 +7,19 @@ import DetailBlockView from "./DetailBlockView";
 
 interface PlanDetailModalProps {
   plan: PricingPlan;
-  open: boolean;
+  isOpen: boolean;
   onClose: () => void;
   /** 카드의 「구독하기」와 같은 일을 한다. */
   onSubscribe: () => void;
 }
 
 /** 플랜 카드를 눌렀을 때 — 가격 · 혜택 풀이 · 이용 조건 · 플랜 비교 · 플랜 변경 · 맞는 사람. */
-export default function PlanDetailModal({ plan, open, onClose, onSubscribe }: PlanDetailModalProps) {
+export default function PlanDetailModal({ plan, isOpen, onClose, onSubscribe }: PlanDetailModalProps) {
   const { billing, blocks } = PLAN_DETAILS[plan.name];
   const isFree = plan.price === "Free";
 
   return (
-    <Modal open={open} onClose={onClose} title={plan.name} description={plan.summary} className="modal--detail">
+    <Modal isOpen={isOpen} onClose={onClose} title={plan.name} description={plan.summary} className="modal--detail">
       {/* 내용만 모달 안에서 넘긴다. 제목과 「구독하기」는 늘 보인다. */}
       <div className="pricing-detail" tabIndex={0} role="region" aria-label={`${plan.name} 플랜 내용`}>
         <div className="pricing-detail__price">

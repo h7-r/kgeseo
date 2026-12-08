@@ -317,6 +317,7 @@
 .u-shine-text {
   --band-color: var(--color-white);
   --band-faint: rgba(255, 255, 255, 0.65);
+  --text-fill: linear-gradient(115deg, #ffffff 0%, #ffffff 36%, #cdd6ee 50%, #4f6cb0 74%, #2f3e70 100%);
   background-image:
     linear-gradient(
       115deg,
@@ -343,9 +344,6 @@
   -webkit-text-fill-color: transparent !important;
   color: transparent !important;
   animation: shine-band 8s cubic-bezier(0.45, 0, 0.2, 1) infinite;
-}
-.u-shine-text {
-  --text-fill: linear-gradient(115deg, #ffffff 0%, #ffffff 36%, #cdd6ee 50%, #4f6cb0 74%, #2f3e70 100%);
 }
 @keyframes shine-band {
   0% {

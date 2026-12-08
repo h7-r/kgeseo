@@ -54,11 +54,11 @@ function isSamePanel(a: PuzzlePanel, b: PuzzlePanel) {
   if (a.title !== b.title || a.rule !== b.rule || a.diagram !== b.diagram) return false;
   // 거리는 반 미터 단위로만 본다 — 걸을 때마다 다시 그리지 않게
   if (Math.round((a.distance ?? 0) * 2) !== Math.round((b.distance ?? 0) * 2)) return false;
-  const ra = a.rows ?? [];
-  const rb = b.rows ?? [];
+  const rowsA = a.rows ?? [];
+  const rowsB = b.rows ?? [];
   return (
-    ra.length === rb.length &&
-    ra.every((row, i) => row.label === rb[i].label && row.value === rb[i].value && row.ok === rb[i].ok)
+    rowsA.length === rowsB.length &&
+    rowsA.every((row, i) => row.label === rowsB[i].label && row.value === rowsB[i].value && row.ok === rowsB[i].ok)
   );
 }
 

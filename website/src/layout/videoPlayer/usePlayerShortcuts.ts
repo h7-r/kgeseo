@@ -1,7 +1,21 @@
 import { useEffect, type RefObject } from "react";
 
+import { SEEK_STEP_SECONDS } from "./useVideoPlayback";
+
+/** ↑↓ · 휠 한 칸에 바뀌는 소리 크기(0~1). */
+const VOLUME_STEP = 0.05;
+/** 휠 한 칸에 옮기는 장면 길이(초). 방향키보다 잘게 움직인다. */
+const WHEEL_SEEK_SECONDS = 2;
+// 트랙패드는 아주 잘게 여러 번 오므로 이만큼 쌓일 때마다 한 칸으로 센다.
+const WHEEL_STEP = 60;
+
 // 진행 막대(role="slider")처럼 tabIndex 로 초점을 받는 것도 차례에 넣어야 가두기가 새지 않는다.
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** 지금 들리는 소리 크기. 음소거 중엔 0 에서 센다 — 남은 volume 값에서 세면 ↓ 가 소리를 도로 켠다. */
+function readAudibleVolume(video: HTMLVideoElement | null): number {
+  return video?.muted ? 0 : (video?.volume ?? 0);
+}
 
 interface KeyboardShortcutOptions {
   boxRef: RefObject<HTMLDivElement | null>;
@@ -37,9 +51,6 @@ export function useKeyboardShortcuts({
     document.body.style.overflow = "hidden";
     boxRef.current?.focus({ preventScroll: true });
 
-    // 음소거 중엔 0 에서 센다. 남은 volume 값에서 세면 ↓ 가 소리를 도로 켠다.
-    const audibleVolume = () => (videoRef.current?.muted ? 0 : (videoRef.current?.volume ?? 0));
-
     const handleKeyDown = (event: KeyboardEvent) => {
       // Cmd+F(찾기)·Ctrl+R 같은 브라우저 단축키는 그대로 둔다.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -59,16 +70,16 @@ export function useKeyboardShortcuts({
         togglePlay();
       } else if (key === "arrowright") {
         event.preventDefault();
-        seekBy(5);
+        seekBy(SEEK_STEP_SECONDS);
       } else if (key === "arrowleft") {
         event.preventDefault();
-        seekBy(-5);
+        seekBy(-SEEK_STEP_SECONDS);
       } else if (key === "arrowup") {
         event.preventDefault();
-        changeVolume(audibleVolume() + 0.05);
+        changeVolume(readAudibleVolume(videoRef.current) + VOLUME_STEP);
       } else if (key === "arrowdown") {
         event.preventDefault();
-        changeVolume(audibleVolume() - 0.05);
+        changeVolume(readAudibleVolume(videoRef.current) - VOLUME_STEP);
       } else if (key === "m") {
         event.preventDefault();
         toggleMute();
@@ -111,9 +122,6 @@ export function useKeyboardShortcuts({
   ]);
 }
 
-// 트랙패드는 아주 잘게 여러 번 오므로 이만큼 쌓일 때마다 한 칸으로 센다.
-const WHEEL_STEP = 60;
-
 interface WheelControlOptions {
   boxRef: RefObject<HTMLDivElement | null>;
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -134,11 +142,9 @@ export function useWheelControl({ boxRef, videoRef, seekBy, changeVolume }: Whee
       const direction = Math.sign(accumulated);
       accumulated = 0;
       if (event.target instanceof Element && event.target.closest(".player__volume")) {
-        const current = videoRef.current;
-        const level = current?.muted ? 0 : (current?.volume ?? 0);
-        changeVolume(level - direction * 0.05); // 위로 굴리면 크게
+        changeVolume(readAudibleVolume(videoRef.current) - direction * VOLUME_STEP); // 위로 굴리면 크게
       } else {
-        seekBy(direction * 2); // 아래로 굴리면 앞으로
+        seekBy(direction * WHEEL_SEEK_SECONDS); // 아래로 굴리면 앞으로
       }
     };
     element.addEventListener("wheel", handleWheel, { passive: false });

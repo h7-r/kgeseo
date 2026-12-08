@@ -47,8 +47,8 @@ const BUTTON_TO_CAN = BUTTON_COLORS.map((buttonColor) => {
   let best = 0;
   let bestDistance = Infinity;
   CAN_FLAVORS.forEach((flavor, j) => {
-    const [r2, g2, b2] = hexToRgb(flavor.background);
-    const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
+    const [canR, canG, canB] = hexToRgb(flavor.background);
+    const d = (r - canR) ** 2 + (g - canG) ** 2 + (b - canB) ** 2;
     if (d < bestDistance) {
       bestDistance = d;
       best = j;
@@ -58,7 +58,7 @@ const BUTTON_TO_CAN = BUTTON_COLORS.map((buttonColor) => {
 });
 /**
  * 진열 캔을 돌려 세우는 각 — 라벨의 이름(워드마크)은 둘레 1/4 · 3/4 자리에 찍히는데, 원통은 이음매(0)가 앞을 봐서
- * 그대로 세우면 유리 너머로 사선 띠만 보였다. 소화전 자물쇠가 이 이름의 글자를 읽어 푸는 퀴즈라 이름이 앞을 봐야 한다(11/23).
+ * 그대로 세우면 유리 너머로 사선 띠만 보인다. 소화전 자물쇠가 이 이름의 글자를 읽어 푸는 퀴즈라 이름이 앞을 봐야 한다.
  */
 const CAN_LABEL_FRONT_YAW = -Math.PI / 2;
 
@@ -69,8 +69,8 @@ const HINT_CAN = 0;
 
 const TRIM = 0.28;
 
-/** 배출구에 놓이는 힌트 쪽지 — 크기가 안 바뀌어 한 장만 만든다. */
 const GLASS_OPACITY = 0.16;
+/** 배출구에 놓이는 힌트 쪽지 — 크기가 안 바뀌어 한 장만 만든다. */
 const HINT_NOTE_GEOMETRY = new THREE.PlaneGeometry(0.16, 0.2);
 /** 쪽지가 앞으로 들린 각(라디안)과 그때 가장 낮은 모서리가 바닥 위에 오는 높이 */
 const HINT_NOTE_TILT = 0.2;
@@ -175,18 +175,18 @@ export default function CanVendingMachine({
   const ceiling = height - TRIM - 0.56;
   const floor = TRIM + 0.15;
   // 서서 볼 때 버튼·동전구가 눈높이 근처에 오도록 아래 묶음을 크게 잡는다. 셋의 합이 버튼줄 높이를 정한다.
-  const trayHeight0 = 1.55;
-  const adHeight0 = 1.25;
-  const controlHeight0 = 0.66;
+  const baseTrayHeight = 1.55;
+  const baseAdHeight = 1.25;
+  const baseControlHeight = 0.66;
 
   // 높이를 줄이면 아래 묶음이 창을 밀어내 캔 줄이 겹친다. 창 몫을 먼저 떼되 속 높이의 35% 는 아래 묶음 몫으로 남긴다.
   const innerHeight = ceiling - floor;
   const minWindowHeight = rows * 0.75;
   const lowerRoom = Math.max(0, Math.max(innerHeight * 0.35, innerHeight - minWindowHeight));
-  const shrink = Math.min(1, lowerRoom / (trayHeight0 + adHeight0 + controlHeight0));
-  const trayHeight = trayHeight0 * shrink;
-  const adHeight = adHeight0 * shrink;
-  const controlHeight = controlHeight0 * shrink;
+  const shrink = Math.min(1, lowerRoom / (baseTrayHeight + baseAdHeight + baseControlHeight));
+  const trayHeight = baseTrayHeight * shrink;
+  const adHeight = baseAdHeight * shrink;
+  const controlHeight = baseControlHeight * shrink;
 
   const adBottom = floor + trayHeight;
   const adTop = adBottom + adHeight;
@@ -221,13 +221,13 @@ export default function CanVendingMachine({
 
   // 음료 종류는 여기저기 뒤섞는다(일자 나열 X).
   const cans = useMemo(() => {
-    const rnd = createRandom(20260909);
+    const random = createRandom(20260909);
     const list: { x: number; y: number; flavor: number }[] = [];
     for (let s = 0; s < rows; s++) {
       for (let i = 0; i < columns; i++) {
         const x = -windowWidth / 2 + (windowWidth / columns) * (i + 0.5);
         const y = shelfTop + band * s + canHeight / 2;
-        list.push({ x, y, flavor: Math.floor(rnd() * CAN_FLAVORS.length) });
+        list.push({ x, y, flavor: Math.floor(random() * CAN_FLAVORS.length) });
       }
     }
     return list;
@@ -418,7 +418,7 @@ export default function CanVendingMachine({
               setHintPaperWaiting(vendingId, false);
             }}
           />
-          {/* 쪽지가 배출구 그늘에 묻혀 못 보고 지나갔다(11/16) — 소화전 핸들과 같은 빛무리를 작게. 종이가 사라지면 같이 사라진다 */}
+          {/* 쪽지가 배출구 그늘에 묻혀 못 보고 지나가기 쉽다 — 소화전 핸들과 같은 빛무리를 작게. 종이가 사라지면 같이 사라진다 */}
           <GlowHalo position={[0, 0.06, 0.04]} visible={() => true} size={[0.3, 0.42]} />
           {/* 배출구 속이 어두워 테가 없으면 흰 종이가 떠 있는 네모로 보인다 — 외곽선용 지오를 같이 넘긴다 */}
           <AimHighlight id={`hintPaper:${vendingId}`} anchor={() => [0, 0, 0]} grow={0.1}>

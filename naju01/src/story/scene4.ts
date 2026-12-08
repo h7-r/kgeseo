@@ -50,12 +50,12 @@ export function buildBoatMarkPrototypes(count = 3, seed = 7401): THREE.BufferGeo
       middle.rotateY((random() - 0.5) * 0.05);
       middle.translate((random() - 0.5) * 0.06, 0.015, z);
       pieces.push(applyColor(middle, SCENE4_STYLE.smoothed));
-      for (const s of [-1, 1]) {
+      for (const side of [-1, 1]) {
         const thickness = 0.05 + t * 0.06 + random() * 0.02;
         const ridge = buildBox(0.22 + t * 0.12, thickness, length / segments - 0.02);
-        ridge.rotateZ(s * 0.25);
+        ridge.rotateZ(side * 0.25);
         ridge.rotateY((random() - 0.5) * 0.08);
-        ridge.translate(s * (width / 2 + 0.12), thickness * 0.45, z);
+        ridge.translate(side * (width / 2 + 0.12), thickness * 0.45, z);
         pieces.push(applyColor(ridge, random() < 0.35 ? SCENE4_STYLE.wetSoil : SCENE4_STYLE.pushedSoil));
       }
     }
@@ -132,9 +132,9 @@ export function buildFootprintPrototypes(count = 3, seed = 7403): THREE.BufferGe
     const stride = 0.62;
     const gap = 0.13; // 좌우 발 사이
     for (let k = 0; k < steps; k++) {
-      const s = k % 2 ? 1 : -1;
+      const side = k % 2 ? 1 : -1;
       const z = (k - (steps - 1) / 2) * stride;
-      const x = s * gap + (random() - 0.5) * 0.06;
+      const x = side * gap + (random() - 0.5) * 0.06;
       const angle = (random() - 0.5) * 0.3;
       // 앞이 좁고 뒤가 둥근 타원 테를 여섯 도막으로. 발 길이 0.25 m 쯤에 맞춘 반지름이다.
       for (let j = 0; j < 6; j++) {

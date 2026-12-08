@@ -1,17 +1,26 @@
+import type { CSSProperties } from "react";
+
 import ComingSoonChip from "@/components/ComingSoonChip";
 import { MY_PAGE_CONTENT, type AccountAction } from "@/data/myPage";
 import { FONT } from "@/lib/style";
 import type { ExportMyDataResult } from "@/services/account/exportMyData";
 import { COLOR } from "@/styles/tokens";
 
-import { darkCardStyle, darkRowStyle, labelTextStyle, strongValueTextStyle, subheadingStyle } from "./myPageStyles";
+import {
+  darkCardStyle,
+  darkRowStyle,
+  labelTextStyle,
+  strongValueTextStyle,
+  subheadingStyle,
+  valueTextStyle,
+} from "./myPageStyles";
 
 // 계정 설정 · 구독 탭. 내 진행 · 업적 · 아이템(서버 저장본)은 ProgressTabs 가 그린다. 껍데기는 MyPagePanel.
 
 /** 「내보내기」 줄의 상태. 파일을 만드는 동안 busy, 못 만들면 왜 못 만들었는지 */
 export type ExportState = "idle" | "busy" | Extract<ExportMyDataResult, { ok: false }>["reason"];
 
-const EXPORT_VALUE: Record<Exclude<ExportState, "idle">, string> = {
+const EXPORT_STATE_LABEL: Record<Exclude<ExportState, "idle">, string> = {
   busy: "파일을 만드는 중…",
   error: "실패 — 다시 시도",
   signedOut: "다시 로그인해 주세요",
@@ -28,13 +37,14 @@ export function AccountTab({ hasPassword, exportState, onAction }: AccountTabPro
   return (
     <>
       {MY_PAGE_CONTENT.account.groups.map((group) => (
-        <div key={group.title} style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
+        <div key={group.title} style={groupStyle}>
           <span style={subheadingStyle}>{group.title}</span>
           {group.items.map(({ label, value: listedValue, action: listedAction }) => {
             // 소셜 전용 계정에는 바꿀 비밀번호가 없다(/me providers 에 local 없음)
             const isSocialOnlyPassword = listedAction === "changePassword" && hasPassword === false;
             const action = isSocialOnlyPassword ? undefined : listedAction;
-            const value = action === "exportData" && exportState !== "idle" ? EXPORT_VALUE[exportState] : listedValue;
+            const value =
+              action === "exportData" && exportState !== "idle" ? EXPORT_STATE_LABEL[exportState] : listedValue;
             return (
               <div
                 key={label}
@@ -53,14 +63,9 @@ export function AccountTab({ hasPassword, exportState, onAction }: AccountTabPro
                       }
                     : undefined
                 }
-                style={{
-                  ...darkRowStyle,
-                  height: "56px",
-                  padding: "16px 20px",
-                  ...(action ? { cursor: "pointer" } : { opacity: 0.72 }),
-                }}
+                style={action ? actionRowStyle : staticRowStyle}
               >
-                <span style={{ fontFamily: FONT.mono, fontSize: "16px", color: COLOR.textBright }}>{label}</span>
+                <span style={valueTextStyle}>{label}</span>
                 {action ? (
                   <span style={{ fontFamily: FONT.mono, fontSize: "16px", color: "#9aabd8" }}>{value} →</span>
                 ) : isSocialOnlyPassword ? (
@@ -85,10 +90,7 @@ export function SubscriptionTab() {
     <>
       <div style={{ ...darkCardStyle, gap: "16px" }}>
         {MY_PAGE_CONTENT.subscription.plan.map(([label, value]) => (
-          <div
-            key={label}
-            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "24px" }}
-          >
+          <div key={label} style={planRowStyle}>
             <span style={labelTextStyle}>{label}</span>
             <span style={strongValueTextStyle}>{value}</span>
           </div>
@@ -100,3 +102,17 @@ export function SubscriptionTab() {
     </>
   );
 }
+
+const groupStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "10px", width: "100%" };
+
+const rowStyle: CSSProperties = { ...darkRowStyle, height: "56px", padding: "16px 20px" };
+const actionRowStyle: CSSProperties = { ...rowStyle, cursor: "pointer" };
+// 누를 수 없는 줄은 가라앉혀 보인다
+const staticRowStyle: CSSProperties = { ...rowStyle, opacity: 0.72 };
+
+const planRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  height: "24px",
+};

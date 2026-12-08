@@ -118,7 +118,7 @@ export function buildRiverSurface({ x: X, zStart, zEnd, cellsPerMeter = 0.6, wav
   const clearCrest = new THREE.Color(CLEAR_WATER.crest);
   const crestNow = new THREE.Color();
   const baseColors = colors.slice(); // 마루를 덧칠하기 전 색
-  const temp = new THREE.Color();
+  const scratch = new THREE.Color();
   const normals = new Float32Array(count * 3);
   geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
 
@@ -164,13 +164,13 @@ export function buildRiverSurface({ x: X, zStart, zEnd, cellsPerMeter = 0.6, wav
       // 마루는 하늘빛을 받아 밝다
       const t = THREE.MathUtils.clamp(h * 0.32 + 0.5, 0, 1);
       const k = i * 3;
-      temp.setRGB(
+      scratch.setRGB(
         baseColors[k] + (clearColors[k] - baseColors[k]) * sunny,
         baseColors[k + 1] + (clearColors[k + 1] - baseColors[k + 1]) * sunny,
         baseColors[k + 2] + (clearColors[k + 2] - baseColors[k + 2]) * sunny,
       );
-      temp.lerp(crestNow, Math.pow(t, 2.5) * crestMix);
-      col.setXYZ(i, temp.r, temp.g, temp.b);
+      scratch.lerp(crestNow, Math.pow(t, 2.5) * crestMix);
+      col.setXYZ(i, scratch.r, scratch.g, scratch.b);
     }
     pos.needsUpdate = true;
     col.needsUpdate = true;
@@ -278,10 +278,10 @@ export function buildFarBank({ x: X, z: Z, layers = 4, noise, horizonColor = "#C
       // 봉우리가 넓으면 둥근 둔덕이 늘어선 것처럼 뭉툭해진다 — 가늘고 촘촘하게
       let x = x0;
       while (x < x0 + width) {
-        const r = noise(x * 0.9, 9.1) * 0.5 + 0.5;
-        const r2 = noise(x * 0.21 + 40, 3.3) * 0.5 + 0.5;
-        trees.push({ x, width: 0.7 + r * 1.5, height: 2.6 + r * 3.2 + r2 * 4.5 });
-        x += 0.9 + r * 1.9;
+        const fineRoll = noise(x * 0.9, 9.1) * 0.5 + 0.5;
+        const broadRoll = noise(x * 0.21 + 40, 3.3) * 0.5 + 0.5;
+        trees.push({ x, width: 0.7 + fineRoll * 1.5, height: 2.6 + fineRoll * 3.2 + broadRoll * 4.5 });
+        x += 0.9 + fineRoll * 1.9;
       }
     }
 

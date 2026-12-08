@@ -53,14 +53,14 @@ const FIRES_SECONDS = 2.5;
 const ENTER_RADIUS = 0.9;
 /**
  * 구렁이상을 끼우느라 틈 코앞에 서 있었으면 — 이만큼(m) 물러났다 다시 다가서야 끌어당긴다. 안 물러나도 이만큼(초) 뒤에는 당긴다.
- * 7초 → 3초(미르 11/12 「포털이 생기는 쪽에 너무 가까이 서 있어서 입장이 안 된다」, 자리 다시 잡기 01회차 Codex) — 그동안은 한 번 알린다
+ * 7초는 길어 틈 가까이 선 사람이 못 들어가는 줄 알았다 — 3초로 두고, 그동안은 한 번 알린다
  */
 const ARM_DISTANCE = ENTER_RADIUS + 0.25;
 const ARM_SECONDS = 3;
 /**
- * 틈이 열린 뒤 이만큼(m) 걸음을 떼면 끌어당긴다 — 구렁이 바위(틈에서 1.1 m)에 붙어 서서 끼우면 ARM_DISTANCE 안이라, 틈이 열리자마자
- * 걸어 들어가도 아무 일 없이 틈을 그대로 지나쳐 버렸다(끼운 뒤 10.4 초까지, 지금은 6.4 초 — 미르 11/11 「한 번에 입장이 잘 안 된다」).
- * 가만히 서서 구렁이를 보는 동안에는 여전히 당기지 않는다
+ * 틈이 열린 뒤 이만큼(m) 걸음을 떼면 끌어당긴다 — 구렁이 바위(틈에서 1.1 m)에 붙어 서서 끼우면 ARM_DISTANCE 안이라, 이 조건이 없으면
+ * 틈이 열리자마자 걸어 들어가도 ARM_SECONDS 가 지날 때까지(끼운 뒤 6.4 초) 아무 일 없이 틈을 그대로 지나쳐 버린다.
+ * 가만히 서서 구렁이를 보는 동안에는 당기지 않는다
  */
 const ARM_STEP = 0.3;
 /** 때를 이만큼(초) 넘겨 맞으면 이어 하기로 돌아온 것 — 소리와 알림 없이 끝난 모습으로 둔다 */
@@ -420,7 +420,7 @@ function EdgeRiftScene() {
       openedAt.current ??= here;
       const stepped = Math.hypot(here.x - openedAt.current.x, here.z - openedAt.current.z);
       if (distance > ARM_DISTANCE || stepped > ARM_STEP || since > RIFT_AT + ARM_SECONDS) isArmed.current = true;
-      // 아직 채비 전인데 코앞에 서 있다 — 곧 당기지만 고장처럼 보이지 않게 한 번 알린다(자리 다시 잡기 01회차 Codex)
+      // 아직 채비 전인데 코앞에 서 있다 — 곧 당기지만 고장처럼 보이지 않게 한 번 알린다
       else if (!told.current.arming && distance < ARM_DISTANCE) {
         told.current.arming = true;
         showNotice("틈이 열렸다 — 한 걸음 내디디면 건너간다.", 3.5, { fleeting: true });
@@ -446,8 +446,8 @@ function EdgeRiftScene() {
       // 틈은 한 방향이다 — 두고 온 물건은 함께 넘어온다. 구렁이상은 살아나 먼저 이 길로 갔다
       inventory.bringAlong(RITE_ARRIVAL.x, RITE_ARRIVAL.z);
       cliff.advance("crossed");
-      // 바위 위에서 줄 서 있던 글(편지 귀띔 · 틈이 열린다는 글)은 여기서 내린다 — 건너고 나서 「아래 물가에서 징 소리가 올라온다」가
-      // 뜨고, 도착 글은 그 뒤로 밀려 20초 늦게 떴다(11/11 통플레이)
+      // 바위 위에서 줄 서 있던 글(편지 귀띔 · 틈이 열린다는 글)은 여기서 내린다 — 안 내리면 건너고 나서 「아래 물가에서 징 소리가
+      // 올라온다」가 뜨고, 도착 글은 그 뒤로 밀려 20초 늦게 뜬다
       clearPendingNotices();
       showNotice("틈을 지나자 발밑이 자갈로 바뀐다 — 바위 아래 물가, 금줄 앞이다. 그 밤 아랑사가 떨어져 내린 곳.", 7);
     }

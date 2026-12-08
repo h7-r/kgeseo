@@ -45,10 +45,10 @@ export function buildClouds({ radius = 520, count = 30, seed = 4242, palette = S
     // 머리 위보다 지평 쪽에 몰아 둔다
     const azimuth = random() * Math.PI * 2;
     const elevation = (5 + Math.pow(random(), 2.0) * 30) * (Math.PI / 180);
-    const r0 = radius * (0.8 + random() * 0.4);
-    const cx = Math.cos(azimuth) * Math.cos(elevation) * r0;
-    const cy = Math.sin(elevation) * r0;
-    const cz = Math.sin(azimuth) * Math.cos(elevation) * r0;
+    const distance = radius * (0.8 + random() * 0.4);
+    const cx = Math.cos(azimuth) * Math.cos(elevation) * distance;
+    const cy = Math.sin(elevation) * distance;
+    const cz = Math.sin(azimuth) * Math.cos(elevation) * distance;
     const width = 26 + random() * 54;
     // 뭉치를 많고 작게 — 하나면 그냥 타원이다
     const puffs = 5 + Math.floor(random() * 6);
@@ -74,10 +74,10 @@ export function buildClouds({ radius = 520, count = 30, seed = 4242, palette = S
       const colors = new Float32Array(n * 3);
       for (let v = 0; v < n; v++) {
         const up = (g.attributes.position.getY(v) - position.y) / (r * UNITS_PER_METER) + 0.5;
-        const cc = base.clone().lerp(c, THREE.MathUtils.clamp(up * 1.4, 0.25, 1));
-        colors[v * 3] = cc.r;
-        colors[v * 3 + 1] = cc.g;
-        colors[v * 3 + 2] = cc.b;
+        const shaded = base.clone().lerp(c, THREE.MathUtils.clamp(up * 1.4, 0.25, 1));
+        colors[v * 3] = shaded.r;
+        colors[v * 3 + 1] = shaded.g;
+        colors[v * 3 + 2] = shaded.b;
       }
       g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       pieces.push(g);

@@ -23,12 +23,12 @@ function loadMaterial() {
     new Promise<THREE.Texture>((resolve, reject) =>
       loader.load(
         url,
-        (t) => {
-          t.flipY = false; // glTF 규약
-          t.colorSpace = colorSpace;
-          t.anisotropy = 8;
-          t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-          resolve(t);
+        (texture) => {
+          texture.flipY = false; // glTF 규약
+          texture.colorSpace = colorSpace;
+          texture.anisotropy = 8;
+          texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+          resolve(texture);
         },
         undefined,
         reject,
@@ -62,25 +62,25 @@ const savedColors = new WeakMap<THREE.BufferGeometry, THREE.TypedArray>();
  * 구운 그림엔 음영이 없어(remove_lighting) 정점색을 그냥 끄면 절벽이 평면처럼 보인다.
  */
 function toShadeFactor(geo: THREE.BufferGeometry) {
-  const c = geo.attributes.color;
-  if (!c) return false;
-  const n = c.count;
-  const original = c.array.slice();
+  const colorAttribute = geo.attributes.color;
+  if (!colorAttribute) return false;
+  const n = colorAttribute.count;
+  const original = colorAttribute.array.slice();
   let sum = 0;
   const brightness = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const l = 0.2126 * c.getX(i) + 0.7152 * c.getY(i) + 0.0722 * c.getZ(i);
+    const luma = 0.2126 * colorAttribute.getX(i) + 0.7152 * colorAttribute.getY(i) + 0.0722 * colorAttribute.getZ(i);
     // 정점색에 NaN 이 섞이면 계수가 통째로 NaN 이 되어 그 면이 검게 죽는다
-    brightness[i] = Number.isFinite(l) ? l : 1;
+    brightness[i] = Number.isFinite(luma) ? luma : 1;
     sum += brightness[i];
   }
   const mean = sum / Math.max(1, n) || 1;
   const factors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     // 묶지 않으면 어두운 정점이 새까맣게 죽는다
-    const r = brightness[i] / mean;
-    const g = Number.isFinite(r) ? Math.min(1.25, Math.max(0.62, r)) : 1;
-    factors[i * 3] = factors[i * 3 + 1] = factors[i * 3 + 2] = g;
+    const ratio = brightness[i] / mean;
+    const factor = Number.isFinite(ratio) ? Math.min(1.25, Math.max(0.62, ratio)) : 1;
+    factors[i * 3] = factors[i * 3 + 1] = factors[i * 3 + 2] = factor;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(factors, 3));
   return original;

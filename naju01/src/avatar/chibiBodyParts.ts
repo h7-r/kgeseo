@@ -23,8 +23,8 @@ export function attachParts(
   errors: PartError[],
   disposables: Disposables,
 ): THREE.SkinnedMesh[] {
-  const out: THREE.SkinnedMesh[] = [];
-  if (!partsGltf) return out;
+  const attached: THREE.SkinnedMesh[] = [];
+  if (!partsGltf) return attached;
   partsGltf.scene.traverse((object) => {
     if (!(object instanceof THREE.SkinnedMesh)) return;
     const geometry = object.geometry.clone();
@@ -57,9 +57,9 @@ export function attachParts(
     }
     mesh.bind(targetSkin.skeleton, targetSkin.bindMatrix);
     targetSkin.parent?.add(mesh);
-    out.push(mesh);
+    attached.push(mesh);
   });
-  return out;
+  return attached;
 }
 
 interface MeshParts {
@@ -87,11 +87,11 @@ export function collectMeshParts(model: THREE.Object3D, disposables: Disposables
     // GLB 노드 extras: slot(body/hair/top/bottom) + variant 번호
     let owner: THREE.Object3D | null = object;
     while (owner && owner.userData.slot === undefined && owner.userData.chibi_part === undefined) owner = owner.parent;
-    const data: Record<string, unknown> = owner?.userData ?? {};
+    const userData: Record<string, unknown> = owner?.userData ?? {};
     parts.push({
       object,
-      slot: String(data.slot ?? data.chibi_part ?? "body"),
-      variant: Number(data.variant ?? -1),
+      slot: String(userData.slot ?? userData.chibi_part ?? "body"),
+      variant: Number(userData.variant ?? -1),
     });
     const part = object.userData.chibi_part;
     if (part === "body" || object.name.includes("Nose")) skinMaterials.push(...clonedList);
@@ -110,7 +110,7 @@ export function collectMeshParts(model: THREE.Object3D, disposables: Disposables
       soles.push({ object, kind: "body", indices, left, right });
     }
     // 신발은 밑창이 맨발보다 낮다 — 신었을 때는 신발 바닥이 지면 기준이다(보이는 것만 센다).
-    if (data.slot === "shoes") {
+    if (userData.slot === "shoes") {
       const position = object.geometry.getAttribute("position");
       const indices: number[] = [];
       // 최저점 + 5cm. 0 미만으로 잡으면 밑창이 정확히 0 인 신발은 비어 신발이 땅에 묻히고,
@@ -118,10 +118,10 @@ export function collectMeshParts(model: THREE.Object3D, disposables: Disposables
       let lowest = Infinity;
       for (let i = 0; i < position.count; i += 1) lowest = Math.min(lowest, position.getY(i));
       for (let i = 0; i < position.count; i += 1) if (position.getY(i) < lowest + 0.05) indices.push(i);
-      const left = data.side === "l" ? indices : [];
-      const right = data.side === "r" ? indices : [];
+      const left = userData.side === "l" ? indices : [];
+      const right = userData.side === "r" ? indices : [];
       // 매 프레임 전부 보는 지면 맞춤 목록만 볼록 껍질 꼭짓점으로 줄인다 — 한 뼈에 통째로 묶인 신발은 최저점이 같다.
-      // 접지 IK 는 좌우 목록을 3칸마다 보므로(step 3) 결과가 바뀌지 않게 원래 목록 그대로 둔다(검토 12회차).
+      // 접지 IK 는 좌우 목록을 3칸마다 보므로(step 3) 결과가 바뀌지 않게 원래 목록 그대로 둔다.
       const ground = isRigidlySkinned(object.geometry, indices) ? [...hullIndices(position, indices)] : indices;
       soles.push({ object, kind: "shoe", indices: ground, left, right });
     }

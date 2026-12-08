@@ -29,11 +29,11 @@ export default function HeadquartersChairs({
   const outline = useMemo(() => pickOutlineValues(common), [common]);
   return (
     <Suspense fallback={null}>
-      {chairs.map((c, i) => {
+      {chairs.map((values, i) => {
         const id = `chair${i}`;
         const placed = lobby.chairSpots[id];
-        const x = placed ? placed.x : c.x;
-        const z = placed ? placed.z : c.z;
+        const x = placed ? placed.x : values.x;
+        const z = placed ? placed.z : values.z;
         const isDragged = lobby.draggedChair === id;
         const chair = (
           <>
@@ -66,10 +66,10 @@ export default function HeadquartersChairs({
                 // 끄는 동안 충돌을 끈다 — 안 끄면 끌고 가는 의자에 내가 막힌다
                 collidable={common.collidable && !isDragged}
                 pos={[x, z]}
-                rot={c.rotation}
-                y={c.height}
+                rot={values.rotation}
+                y={values.height}
                 scale={common.size}
-                sizeMul={c.sizeMul}
+                sizeMul={values.sizeMul}
                 color={common.color}
               />
             </AimHighlight>
@@ -82,8 +82,8 @@ export default function HeadquartersChairs({
                 id={id}
                 origin={[x, z]}
                 // Chair 안 충돌 박스와 같은 식이어야 한다(Chair 의 ×0.85 는 여기 넣지 않는다)
-                radius={0.65 * CHAIR_SCALE * common.size * c.sizeMul}
-                height={1.9 * CHAIR_SCALE * common.size * c.sizeMul}
+                radius={0.65 * CHAIR_SCALE * common.size * values.sizeMul}
+                height={1.9 * CHAIR_SCALE * common.size * values.sizeMul}
                 distance={drag.distance}
                 followBody={drag.followBody}
                 slack={drag.slack}

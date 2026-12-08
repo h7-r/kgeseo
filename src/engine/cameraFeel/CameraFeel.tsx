@@ -41,30 +41,30 @@ export default function CameraFeel({ firstPerson }: { firstPerson: boolean }) {
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, MAX_FRAME_DELTA);
-    const w = walk.current;
-    w.time += dt;
-    const fx = offsets.current;
+    const gait = walk.current;
+    gait.time += dt;
+    const offset = offsets.current;
 
     // ── 충격 ──
     cameraFeel.trauma = Math.max(0, cameraFeel.trauma - dt * 0.8);
-    // 「화면 흔들림 줄이기」(설정) — 충격 흔들림 · 걸음 출렁임을 다 끈다(멀미 피드백, 베타 11/13)
+    // 「화면 흔들림 줄이기」(설정) — 충격 흔들림 · 걸음 출렁임을 다 끈다(멀미 대책)
     const isReduced = isMotionReduced();
     const shake = values.shake && !isReduced ? cameraFeel.trauma * cameraFeel.trauma * values.shakeStrength : 0;
     // 나주의 0.6 배 — 좁은 방에서 같은 각도면 벽이 크게 움직여 멀미가 난다
-    fx.yaw = shake * 0.027 * smoothNoise(w.time * 17, 1);
-    fx.pitch = shake * 0.021 * smoothNoise(w.time * 19, 2);
-    fx.roll = shake * 0.03 * smoothNoise(w.time * 13, 3);
+    offset.yaw = shake * 0.027 * smoothNoise(gait.time * 17, 1);
+    offset.pitch = shake * 0.021 * smoothNoise(gait.time * 19, 2);
+    offset.roll = shake * 0.03 * smoothNoise(gait.time * 13, 3);
 
     // ── 걸음 ── 컷신이 카메라를 쥐었거나 3인칭이면 걷지 않는 것으로 친다
     const position = camera.position;
     let horizontal = 0;
     let vertical = 0;
-    if (w.hasLast && dt > 0) {
+    if (gait.hasLast && dt > 0) {
       horizontal = Math.hypot(position.x - lastPosition.x, position.z - lastPosition.z) / dt;
       vertical = Math.abs(position.y - lastPosition.y) / dt;
     }
     lastPosition.copy(position);
-    w.hasLast = true;
+    gait.hasLast = true;
     const isWalking =
       values.bob &&
       firstPerson &&
@@ -72,14 +72,14 @@ export default function CameraFeel({ firstPerson }: { firstPerson: boolean }) {
       horizontal > 0.4 &&
       horizontal < TELEPORT_SPEED &&
       vertical < 1.5;
-    if (isWalking) w.phase += ((horizontal * dt) / STRIDE) * Math.PI;
+    if (isWalking) gait.phase += ((horizontal * dt) / STRIDE) * Math.PI;
     // 멈출 때 출렁임이 뚝 끊기지 않게 무게를 천천히 뺀다
     const target = isWalking ? Math.min(1.4, horizontal / 4) : 0;
-    w.weight += (target - w.weight) * (1 - Math.exp(-dt * (isWalking ? 6 : 4)));
-    const amount = isReduced ? 0 : w.weight * values.bobAmount;
-    fx.lift = -0.05 * amount * (1 - Math.cos(2 * w.phase)) * 0.5;
-    fx.side = 0.025 * amount * Math.sin(w.phase);
-    fx.roll += 0.0025 * amount * Math.sin(w.phase);
+    gait.weight += (target - gait.weight) * (1 - Math.exp(-dt * (isWalking ? 6 : 4)));
+    const amount = isReduced ? 0 : gait.weight * values.bobAmount;
+    offset.lift = -0.05 * amount * (1 - Math.cos(2 * gait.phase)) * 0.5;
+    offset.side = 0.025 * amount * Math.sin(gait.phase);
+    offset.roll += 0.0025 * amount * Math.sin(gait.phase);
   });
 
   useEffect(() => {
@@ -88,29 +88,29 @@ export default function CameraFeel({ firstPerson }: { firstPerson: boolean }) {
     const turn = new THREE.Quaternion();
     const previousBefore = scene.onBeforeRender;
     const previousAfter = scene.onAfterRender;
-    scene.onBeforeRender = function (renderer, s, renderCamera, ...rest) {
-      previousBefore.call(this, renderer, s, renderCamera, ...rest);
+    scene.onBeforeRender = function (renderer, renderScene, renderCamera, ...rest) {
+      previousBefore.call(this, renderer, renderScene, renderCamera, ...rest);
       // 홀로그램처럼 다른 카메라로 그리는 렌더타깃은 건드리지 않는다
       if (renderCamera !== camera) return;
-      const fx = offsets.current;
-      if (!fx.yaw && !fx.pitch && !fx.roll && !fx.lift && !fx.side) return;
+      const offset = offsets.current;
+      if (!offset.yaw && !offset.pitch && !offset.roll && !offset.lift && !offset.side) return;
       saved.position.copy(camera.position);
       saved.quaternion.copy(camera.quaternion);
       saved.changed = true;
-      camera.translateY(fx.lift);
-      camera.translateX(fx.side);
-      euler.set(fx.pitch, fx.yaw, fx.roll);
+      camera.translateY(offset.lift);
+      camera.translateX(offset.side);
+      euler.set(offset.pitch, offset.yaw, offset.roll);
       camera.quaternion.multiply(turn.setFromEuler(euler));
       camera.updateMatrixWorld(true);
     };
-    scene.onAfterRender = function (renderer, s, renderCamera, ...rest) {
+    scene.onAfterRender = function (renderer, renderScene, renderCamera, ...rest) {
       if (renderCamera === camera && saved.changed) {
         camera.position.copy(saved.position);
         camera.quaternion.copy(saved.quaternion);
         camera.updateMatrixWorld(true);
         saved.changed = false;
       }
-      previousAfter.call(this, renderer, s, renderCamera, ...rest);
+      previousAfter.call(this, renderer, renderScene, renderCamera, ...rest);
     };
     return () => {
       scene.onBeforeRender = previousBefore;

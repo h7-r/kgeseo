@@ -1,5 +1,5 @@
 // 자동 생성 데이터 — 손으로 고치지 않는다.
-// 원본: 통계청 2018 센서스 행정구역 경계(southkorea/southkorea-maps). mapshaper 로 약 1km 간격까지 줄이고,
+// 출처: 통계청 2018 센서스 행정구역 경계(southkorea/southkorea-maps). mapshaper 로 약 1km 간격까지 줄이고,
 // 경도·위도를 코사인 보정해 평면 정수 좌표로 바꿨다. 시도가 같은 점을 공유해 경계에 틈이 없다.
 
 /** 좌표 변환 기준. 평면 x = (경도 - LON0) * cos36° * SCALE, y = (LAT0 - 위도) * SCALE */

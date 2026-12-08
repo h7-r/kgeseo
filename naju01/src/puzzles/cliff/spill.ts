@@ -69,7 +69,7 @@ const NOISE = /* glsl */ `
     vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }`;
-const groundLayer = {
+const GROUND_LAYER = {
   transparent: true,
   depthWrite: false,
   side: THREE.DoubleSide,
@@ -112,7 +112,7 @@ function makeWaterMaterial(length: number) {
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(color, alpha);
       }`,
-    ...groundLayer,
+    ...GROUND_LAYER,
   });
 }
 
@@ -140,7 +140,7 @@ function makeDampMaterial(length: number) {
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(vec3(0.014, 0.016, 0.024) + vec3(0.03, 0.04, 0.07) * grain * body, alpha);
       }`,
-    ...groundLayer,
+    ...GROUND_LAYER,
   });
 }
 
@@ -177,7 +177,7 @@ function makePuddleMaterial() {
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(color, min(alpha, 0.95));
       }`,
-    ...groundLayer,
+    ...GROUND_LAYER,
   });
 }
 

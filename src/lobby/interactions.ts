@@ -13,6 +13,9 @@ import { playSound, startLoop, stopLoop } from "@/audio/sound";
 import { exposeDevHook } from "@/debug/devHooks";
 import { createChangeSignal } from "@/lib/changeSignal";
 
+/** 로비 효과음(서랍·의자·물건)의 공통 음량. */
+const LOBBY_SOUND_VOLUME = 0.9;
+
 export interface Point3 {
   readonly x: number;
   readonly y: number;
@@ -148,10 +151,10 @@ export function getAimedPosition(): Vector3Tuple | null {
  * 겨냥 대상으로 등록한다. 컴포넌트가 살아 있는 동안만.
  * position·run 은 매 렌더 새 함수라 의존성에 넣으면 등록이 계속 풀린다 — 최신 값을 ref 로 읽는다.
  */
-export function useInteractable(id: string, info: InteractableSpec) {
-  const latest = useRef(info);
+export function useInteractable(id: string, spec: InteractableSpec) {
+  const latest = useRef(spec);
   useLayoutEffect(() => {
-    latest.current = info;
+    latest.current = spec;
   });
   useEffect(() => {
     interactables.set(id, {
@@ -248,7 +251,7 @@ type DrawerDirection = "open" | "close";
  * Leva 연출값으로 몇 칸이 열려 있어 이 상자만 보면 모른다.
  */
 export function moveDrawer(cabinetId: string, row: number, maxAmount: number, direction: DrawerDirection) {
-  playSound(direction === "open" ? "drawerOpen" : "drawerClose", { volume: 0.9 });
+  playSound(direction === "open" ? "drawerOpen" : "drawerClose", { volume: LOBBY_SOUND_VOLUME });
   playDrawerSteps(cabinetId, row, maxAmount, direction);
 }
 
@@ -285,7 +288,7 @@ export const getDraggedChair = () => state.draggedChair;
 export function grabChair(id: string) {
   if (state.draggedChair || state.heldItem) return false;
   updateLobbyState({ draggedChair: id });
-  startLoop("chair", { volume: 0.9 });
+  startLoop("chair", { volume: LOBBY_SOUND_VOLUME });
   return true;
 }
 
@@ -312,7 +315,7 @@ const getItemSoundId = (id: string, pickingUp: boolean): ItemSoundId =>
 export function pickUpItem(itemId: string) {
   if (state.heldItem || state.draggedChair) return;
   updateLobbyState({ heldItem: itemId });
-  playSound(getItemSoundId(itemId, true), { volume: 0.9 });
+  playSound(getItemSoundId(itemId, true), { volume: LOBBY_SOUND_VOLUME });
 }
 
 /** 든 것을 겹침 검사를 통과한 자리에 놓는다. */
@@ -320,7 +323,7 @@ export function placeHeldItem(spot: ItemSpot | null | undefined) {
   const held = state.heldItem;
   if (!held || !spot) return false;
   updateLobbyState({ heldItem: null, itemSpots: { ...state.itemSpots, [held]: { ...spot } } });
-  playSound(getItemSoundId(held, false), { volume: 0.9 });
+  playSound(getItemSoundId(held, false), { volume: LOBBY_SOUND_VOLUME });
   return true;
 }
 
@@ -330,7 +333,7 @@ export function returnHeldItem() {
   if (!held) return;
   const itemSpots = { ...state.itemSpots };
   delete itemSpots[held];
-  playSound(getItemSoundId(held, false), { volume: 0.9 });
+  playSound(getItemSoundId(held, false), { volume: LOBBY_SOUND_VOLUME });
   updateLobbyState({ heldItem: null, itemSpots });
 }
 

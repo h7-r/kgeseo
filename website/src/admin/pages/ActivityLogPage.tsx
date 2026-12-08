@@ -35,6 +35,9 @@ const logIdOf = (log: AuditLogEntry) => String(log.id);
 const PERIODS = [...AUDIT_PERIODS, { id: "custom", label: "직접 고르기" }] as const;
 type PeriodId = (typeof PERIODS)[number]["id"];
 
+/** 「직접 고르기」인데 주소에 기간이 없을 때 달력이 시작하는 날 수 */
+const DEFAULT_CUSTOM_DAYS = 30;
+
 /** 주소의 ?from= · ?to= 로 고른 기간. 둘 다 날짜이고 규칙에 맞을 때만 쓴다 */
 function readCustomRange(params: URLSearchParams): DateRange | null {
   const from = params.get("from") ?? "";
@@ -44,15 +47,15 @@ function readCustomRange(params: URLSearchParams): DateRange | null {
 }
 
 /**
- * 관리자 감사 기록(admin_audit_logs). 이메일 · IP 원문은 기록에 없다 — IP 는 서버가 앞 두 자리만 남긴다(감사 기록 확장 11/16).
+ * 관리자 감사 기록(admin_audit_logs). 이메일 · IP 원문은 기록에 없다 — IP 는 서버가 앞 두 자리만 남긴다.
  * 기간은 빠른 탭 또는 달력(직접 고르기), 한 일은 탭, 찾기는 받은 기록 안에서 닉네임 · id 로 거른다(서버에 검색어를 보내지 않는다).
  */
 export default function ActivityLogPage() {
   const [period, setPeriod] = useQueryChoice<PeriodId>("period", PERIODS, "30");
   const [action, setAction] = useQueryChoice("action", AUDIT_ACTION_FILTERS, "all");
   const [params, setParams] = useSearchParams();
-  const custom = readCustomRange(params);
-  const query = params.get("find") ?? "";
+  const customRange = readCustomRange(params);
+  const find = params.get("find") ?? "";
   // 「오늘」은 화면을 연 때로 고정 — 그려질 때마다 시계를 읽으면 자정 근처에 조건이 흔들린다
   const [openedAt] = useState(() => Date.now());
 
@@ -80,7 +83,9 @@ export default function ActivityLogPage() {
 
   // 「직접 고르기」인데 주소에 기간이 없으면 최근 30일을 달력 시작값으로
   const range: DateRange =
-    period === "custom" ? (custom ?? kstPeriod(30, openedAt)) : kstPeriod(Number(period), openedAt);
+    period === "custom"
+      ? (customRange ?? kstPeriod(DEFAULT_CUSTOM_DAYS, openedAt))
+      : kstPeriod(Number(period), openedAt);
 
   return (
     <>
@@ -96,19 +101,19 @@ export default function ActivityLogPage() {
         </div>
       </div>
       <SearchField
-        key={`find:${query}`}
+        key={`find:${find}`}
         label="기록 찾기"
         placeholder="관리자 · 대상 닉네임 또는 id 앞부분"
-        initial={query}
+        initial={find}
         onSearch={applyFind}
         help="받아 둔 기록 안에서 거릅니다. 검색어는 서버로 가지 않습니다. 더 오래된 기록은 「더 보기」로 먼저 받으세요."
       />
-      <AuditLogTable key={`${range.from}:${range.to}:${action}`} range={range} action={action} find={query} />
+      <AuditLogTable key={`${range.from}:${range.to}:${action}`} range={range} action={action} find={find} />
     </>
   );
 }
 
-function matches(log: AuditLogEntry, find: string): boolean {
+function matchesFind(log: AuditLogEntry, find: string): boolean {
   const term = find.trim().toLowerCase();
   if (!term) return true;
   const actors = [log.admin, log.target].filter((actor): actor is AuditActor => actor !== null);
@@ -139,8 +144,8 @@ function AuditLogTable({ range, action, find }: { range: DateRange; action: stri
   return (
     <ResourceView resource={resource} retry={retry} loadingText="활동 로그를 불러오고 있습니다">
       {(first) => {
-        const all = extra ? appendUnique(first.logs, extra.logs, logIdOf) : first.logs;
-        const logs = all.filter((log) => matches(log, find));
+        const loadedLogs = extra ? appendUnique(first.logs, extra.logs, logIdOf) : first.logs;
+        const logs = loadedLogs.filter((log) => matchesFind(log, find));
         const nextOffset = extra ? extra.next_offset : first.next_offset;
 
         const loadMore = async () => {
@@ -171,7 +176,7 @@ function AuditLogTable({ range, action, find }: { range: DateRange; action: stri
               minWidth={1080}
               emptyText={
                 find
-                  ? `「${find}」 에 맞는 기록이 받아 둔 ${formatNumber(all.length)}건 안에 없습니다.`
+                  ? `「${find}」 에 맞는 기록이 받아 둔 ${formatNumber(loadedLogs.length)}건 안에 없습니다.`
                   : "이 기간 · 종류의 기록이 없습니다."
               }
               columns={[
@@ -224,7 +229,7 @@ function AuditLogTable({ range, action, find }: { range: DateRange; action: stri
             <footer className="adm-table-foot">
               <span className="adm-table-foot__count">
                 {find
-                  ? `「${find}」 ${formatNumber(logs.length)}건 · 받아 둔 ${formatNumber(all.length)}건 중`
+                  ? `「${find}」 ${formatNumber(logs.length)}건 · 받아 둔 ${formatNumber(loadedLogs.length)}건 중`
                   : `${formatNumber(logs.length)}건 표시`}
                 {nextOffset === null ? " · 마지막까지 모두" : ""}
               </span>

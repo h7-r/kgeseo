@@ -78,17 +78,17 @@ export default function Painting({ position, width = 2.6, direction = -1, bright
   // 전선이 닿는 액자 위 두 곳에서 그림 가운데로 때리는 번개
   const strikes = useMemo(() => {
     const x = d * 0.2;
-    return [-1, 1].map((s) => {
+    return [-1, 1].map((side) => {
       const path = new THREE.LineCurve3(
-        new THREE.Vector3(x, height / 2 + FRAME, s * (width / 2 - 0.1)),
-        new THREE.Vector3(x, 0, s * 0.08),
+        new THREE.Vector3(x, height / 2 + FRAME, side * (width / 2 - 0.1)),
+        new THREE.Vector3(x, 0, side * 0.08),
       );
       return buildLightningGeometry(path, path.getLength());
     });
   }, [width, height, d]);
   useEffect(
     () => () => {
-      strikes.forEach((g) => g.dispose());
+      strikes.forEach((geometry) => geometry.dispose());
       strikeMaterial.dispose();
     },
     [strikes, strikeMaterial],
@@ -120,13 +120,13 @@ export default function Painting({ position, width = 2.6, direction = -1, bright
     uniforms.uFade.value = surge;
     // 번개가 치는 동안만 그린다. 셰이더는 예열이 안 보이는 메시까지 구워 둔다.
     if (strikesRef.current) strikesRef.current.visible = surge > 0;
-    const on = computeWindowStartup(now - getPaintingStruckAt() - LIGHT_DELAY_SECONDS);
+    const windowGlow = computeWindowStartup(now - getPaintingStruckAt() - LIGHT_DELAY_SECONDS);
     // visible 은 끄지 않는다 — 처음 켤 때 셰이더 컴파일로 멈춘다
-    if (windowMaterial.current) windowMaterial.current.opacity = on;
+    if (windowMaterial.current) windowMaterial.current.opacity = windowGlow;
     // 번개가 치는 동안은 빛이 번쩍이고, 그 뒤로는 창빛이 은은하게 남는다
-    if (lightRef.current) lightRef.current.intensity = on * 6 + surge * Math.random() * 14;
-    lampMaterial.current?.color.setScalar(0.25 + on * 2.2);
-    plaqueMaterial.current?.color.setScalar(on);
+    if (lightRef.current) lightRef.current.intensity = windowGlow * 6 + surge * Math.random() * 14;
+    lampMaterial.current?.color.setScalar(0.25 + windowGlow * 2.2);
+    plaqueMaterial.current?.color.setScalar(windowGlow);
   });
   // 짙은 호두나무 바깥 + 금박 안쪽 턱 + 리넨 속틀
   const outerFrame = useMemo(
@@ -197,8 +197,8 @@ export default function Painting({ position, width = 2.6, direction = -1, bright
         />
       </mesh>
       <group ref={strikesRef} visible={false}>
-        {strikes.map((g, i) => (
-          <mesh key={i} geometry={g} material={strikeMaterial} frustumCulled={false} renderOrder={4} />
+        {strikes.map((geometry, i) => (
+          <mesh key={i} geometry={geometry} material={strikeMaterial} frustumCulled={false} renderOrder={4} />
         ))}
       </group>
       {/* 액자 위 그림등 — 창에 불이 들면 같이 켜진다 */}

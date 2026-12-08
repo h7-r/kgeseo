@@ -64,8 +64,8 @@ export default function FluorescentLamp({
 }: FluorescentLampProps) {
   const lightRef = useRef<THREE.PointLight>(null);
   const panelMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
-  const onColor = useMemo(() => new THREE.Color(color), [color]);
-  const off = useMemo(() => new THREE.Color(offColor), [offColor]);
+  const litColor = useMemo(() => new THREE.Color(color), [color]);
+  const unlitColor = useMemo(() => new THREE.Color(offColor), [offColor]);
   const [cellColumn, cellRow] = uvCell;
   const panelGeometry = useMemo(() => {
     const geometry = new THREE.BoxGeometry(6.4, 0.22, 1.7);
@@ -89,7 +89,7 @@ export default function FluorescentLamp({
           : 1;
     light.intensity = intensity * level;
     // 빛만 꺼지고 판이 밝으면 가짜로 보인다.
-    panelMaterial.color.copy(off).lerp(onColor, level);
+    panelMaterial.color.copy(unlitColor).lerp(litColor, level);
   });
 
   return (

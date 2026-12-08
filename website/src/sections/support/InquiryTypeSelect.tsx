@@ -51,7 +51,7 @@ export default function InquiryTypeSelect({ placeholder, value, onChange }: Inqu
       event.preventDefault();
       setIsOpen(true);
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setHighlighted((i) => (i + step + INQUIRY_TYPES.length) % INQUIRY_TYPES.length);
+      setHighlighted((index) => (index + step + INQUIRY_TYPES.length) % INQUIRY_TYPES.length);
     }
   };
 
@@ -77,16 +77,16 @@ export default function InquiryTypeSelect({ placeholder, value, onChange }: Inqu
 
       {isOpen && (
         <div className="inquiry-type-select__list" role="listbox" style={pickerPanelStyle}>
-          {INQUIRY_TYPES.map((option, i) => (
+          {INQUIRY_TYPES.map((option, index) => (
             <div
               key={option}
               role="option"
               aria-selected={value === option}
-              onMouseEnter={() => setHighlighted(i)}
+              onMouseEnter={() => setHighlighted(index)}
               onClick={() => select(option)}
               style={{
                 ...pickerOptionStyle,
-                background: i === highlighted ? "rgba(46,72,137,0.08)" : "transparent",
+                background: index === highlighted ? "rgba(46,72,137,0.08)" : "transparent",
                 color: value === option ? COLOR.blue : "#3a4050",
               }}
             >

@@ -241,9 +241,9 @@ export function buildLatchPlateGeometry({
     for (let i = 0; i < n; i++) {
       const y = n === 1 ? 0 : (i / (n - 1) - 0.5) * (plateHalfWidth * 1.1);
       if (x - screwRadius < plateHalfWidth || x + screwRadius > length - thickness * 0.5) continue;
-      const p = new THREE.Path();
-      p.absarc(x, y, screwRadius, 0, Math.PI * 2, true);
-      body.holes.push(p);
+      const screwHole = new THREE.Path();
+      screwHole.absarc(x, y, screwRadius, 0, Math.PI * 2, true);
+      body.holes.push(screwHole);
     }
   }
   const g = new THREE.ExtrudeGeometry(body, {
@@ -257,24 +257,24 @@ export function buildLatchPlateGeometry({
 
   if (hasWing) {
     // ㄱ자로 꺾인 날개 — 문에 닿는 면. 이미 x-y 평면에 두께가 z 라 돌리지 않는다.
-    const w = new THREE.Shape();
+    const wingShape = new THREE.Shape();
     const x0 = -thickness / 2,
       x1 = wing - thickness / 2;
-    w.moveTo(x0, -plateHalfWidth);
-    w.lineTo(x1, -plateHalfWidth);
-    w.lineTo(x1, plateHalfWidth);
-    w.lineTo(x0, plateHalfWidth);
-    w.closePath();
+    wingShape.moveTo(x0, -plateHalfWidth);
+    wingShape.lineTo(x1, -plateHalfWidth);
+    wingShape.lineTo(x1, plateHalfWidth);
+    wingShape.lineTo(x0, plateHalfWidth);
+    wingShape.closePath();
     if (onWing && n > 0) {
       for (let i = 0; i < n; i++) {
         const x = x0 + (x1 - x0) * ((i + 1) / (n + 1));
         if (x - screwRadius < x0 + thickness || x + screwRadius > x1 - thickness * 0.5) continue;
-        const p = new THREE.Path();
-        p.absarc(x, 0, screwRadius, 0, Math.PI * 2, true);
-        w.holes.push(p);
+        const screwHole = new THREE.Path();
+        screwHole.absarc(x, 0, screwRadius, 0, Math.PI * 2, true);
+        wingShape.holes.push(screwHole);
       }
     }
-    const wingGeometry = new THREE.ExtrudeGeometry(w, {
+    const wingGeometry = new THREE.ExtrudeGeometry(wingShape, {
       depth: thickness,
       bevelEnabled: false,
       curveSegments: 12,

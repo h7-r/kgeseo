@@ -142,23 +142,26 @@ export function usePickupItems({
 
   // 시선이 제자리에 걸리면 그리로 스냅한다. 옷걸이 가지처럼 면이 아닌 곳은 광선↔수평면으로 못 잡는다.
   const homeSignature = items
-    .map((o) => `${o.id}:${o.values.x},${o.values.height},${o.values.z},${o.values.rotation},${getPickupTilt(o)}`)
+    .map(
+      (item) =>
+        `${item.id}:${item.values.x},${item.values.height},${item.values.z},${item.values.rotation},${getPickupTilt(item)}`,
+    )
     .join("|");
   useEffect(() => {
-    for (const o of items)
-      registerSnapPoint(`home:${o.id}`, {
-        itemId: o.id,
-        x: o.values.x,
-        y: o.values.height,
-        z: o.values.z,
-        rot: o.values.rotation,
+    for (const item of items)
+      registerSnapPoint(`home:${item.id}`, {
+        itemId: item.id,
+        x: item.values.x,
+        y: item.values.height,
+        z: item.values.z,
+        rot: item.values.rotation,
         // 걸린 모습 그대로 돌아가야 하는 건 모자뿐이다
-        tilt: getPickupTilt(o),
+        tilt: getPickupTilt(item),
         // 모자는 공중에 걸린 점이라 넉넉하게, 책상 위 물건은 넓으면 옆에 놓으려 해도 자꾸 빨려든다
-        radius: o.kind === "hat" ? 1.1 : 0.75,
+        radius: item.kind === "hat" ? 1.1 : 0.75,
       });
     return () => {
-      for (const o of items) unregisterSnapPoint(`home:${o.id}`);
+      for (const item of items) unregisterSnapPoint(`home:${item.id}`);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 목록은 매 렌더 새로 만들어져 자리 값이 바뀔 때만 다시 등록한다
   }, [homeSignature]);

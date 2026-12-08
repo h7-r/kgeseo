@@ -341,7 +341,7 @@ export function updateFinale(
       line.material.uniforms.uHeat.value = 0;
     });
   }
-  (finale.ash.material as THREE.MeshBasicMaterial).opacity = 0.85 * charred;
+  finale.ash.material.opacity = 0.85 * charred;
   finale.flash.visible = flash > 0.01;
   finale.flash.material.opacity = flash;
   finale.flash.scale.setScalar((5 + 6 * (1 - flash)) * M);

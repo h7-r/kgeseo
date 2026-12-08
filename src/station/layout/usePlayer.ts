@@ -83,8 +83,8 @@ export function usePlayer({
 
   const near = useCallback((p: FloorPoint) => {
     let target: NearTarget = NEAR_TARGET.none;
-    // 타는 문은 출동 안내가 데려가는 오른쪽 문(발판 있는 문) 하나뿐이다 — 뒤쪽 칸 문(후문)으로 다가가 타는 건 필요 없었다
-    // (미르 플레이 시험 11/8, 튜토피드백 01회차). 열리는 문(doorState)도 이 문만.
+    // 타는 문은 출동 안내가 데려가는 오른쪽 문(발판 있는 문) 하나뿐이다 — 뒤쪽 칸 문(후문)으로 다가가 탈 일이 없다.
+    // 열리는 문(doorState)도 이 문만.
     const door = trainDoors.rightmost(p.x, p.z);
     doorState.car = door ? door.car : null;
     doorState.distance = door ? door.distance : Infinity;

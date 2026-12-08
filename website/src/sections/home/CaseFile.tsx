@@ -5,8 +5,8 @@ import { useScrollToSection } from "@/layout/headerScroll";
 import { SCRIM_ATTR } from "@/lib/layout";
 import { FONT, gradientText } from "@/lib/style";
 import { START_GAME, useSiteNavigate } from "@/navigation/routes";
-import { useStartLabel } from "@/services/siteStatus";
 import { sectionAnchor } from "@/navigation/subMenus";
+import { useStartLabel } from "@/services/siteStatus";
 import { COLOR, GRADIENT, SHADOW } from "@/styles/tokens";
 
 // 바로 아래 구간이 앙암바위 미션을 소개해서, 여기서는 특정 사건보다 게임이 굴러가는 순서를 보여 준다.
@@ -49,6 +49,7 @@ const FACTS = [
 export default function CaseFile() {
   const navigate = useSiteNavigate();
   const scrollToSection = useScrollToSection();
+  const startLabel = useStartLabel("지금 플레이하기");
 
   return (
     <section className="case-file" style={sectionStyle} {...sectionAnchor("case-file")}>
@@ -80,8 +81,8 @@ export default function CaseFile() {
         </p>
 
         <dl style={factRowStyle}>
-          {FACTS.map(([value, label], i) => (
-            <div key={label} style={{ ...factCellStyle, ...(i > 0 ? factDividerStyle : factFirstCellStyle) }}>
+          {FACTS.map(([value, label], index) => (
+            <div key={label} style={index === 0 ? factFirstCellStyle : factDividedCellStyle}>
               <dt style={factLabelStyle}>{label}</dt>
               <dd style={factValueStyle}>{value}</dd>
             </div>
@@ -90,7 +91,7 @@ export default function CaseFile() {
 
         <div style={{ display: "flex", gap: "16px" }}>
           <button type="button" className="button" style={filledButtonStyle} onClick={() => navigate(START_GAME)}>
-            <span className="button__label">{useStartLabel("지금 플레이하기")}</span>
+            <span className="button__label">{startLabel}</span>
           </button>
           <button type="button" className="button" style={outlineButtonStyle} onClick={() => scrollToSection("angam")}>
             <span className="button__label">첫 사건 보기</span>
@@ -110,7 +111,7 @@ export default function CaseFile() {
               <div style={stepHeadStyle}>
                 <span style={stepTitleStyle}>{step.title}</span>
                 {"isComingSoon" in step ? (
-                  <ComingSoonChip style={{ fontSize: "14px" }} />
+                  <ComingSoonChip style={stepChipStyle} />
                 ) : (
                   <span style={stepTagStyle}>{step.tag}</span>
                 )}
@@ -189,10 +190,10 @@ const factCellStyle: CSSProperties = {
   padding: "0 36px",
 };
 
-const factDividerStyle: CSSProperties = { borderLeft: "1px solid rgba(159,178,234,0.25)" };
+const factDividedCellStyle: CSSProperties = { ...factCellStyle, borderLeft: "1px solid rgba(159,178,234,0.25)" };
 
 // 첫 칸은 제목·본문 왼쪽 줄에 붙인다
-const factFirstCellStyle: CSSProperties = { paddingLeft: 0 };
+const factFirstCellStyle: CSSProperties = { ...factCellStyle, paddingLeft: 0 };
 
 const factValueStyle: CSSProperties = {
   margin: 0,
@@ -325,6 +326,9 @@ const stepTagStyle: CSSProperties = {
   color: "#cdd8f6",
   whiteSpace: "nowrap",
 };
+
+// 옆 단계의 꼬리표와 같은 글 크기
+const stepChipStyle: CSSProperties = { fontSize: "14px" };
 
 const stepDescriptionStyle: CSSProperties = {
   fontFamily: FONT.body,

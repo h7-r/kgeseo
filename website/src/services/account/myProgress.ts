@@ -22,7 +22,7 @@ export type MyProgressResult =
 export class SignedOutError extends Error {}
 
 /** /me 아래 하나를 읽는다. 본문이 없으면(아직 저장이 없음) null. 401 이면 로그아웃으로 알린다 */
-export async function getMine<T>(path: string): Promise<T | null> {
+export async function fetchMine<T>(path: string): Promise<T | null> {
   const response = await fetch(apiUrl(path), { credentials: "include", cache: "no-store" });
   if (response.status === 401) throw new SignedOutError();
   if (!response.ok) throw new Error(`${path} ${response.status}`);
@@ -33,9 +33,9 @@ export async function getMine<T>(path: string): Promise<T | null> {
 export async function fetchMyProgress(): Promise<MyProgressResult> {
   try {
     const [save, items, character] = await Promise.all([
-      getMine<GameSaveBody>("/api/v1/me/game-save"),
-      getMine<OwnedItemBody[]>("/api/v1/me/items"),
-      getMine<CharacterBody>("/api/v1/me/character"),
+      fetchMine<GameSaveBody>("/api/v1/me/game-save"),
+      fetchMine<OwnedItemBody[]>("/api/v1/me/items"),
+      fetchMine<CharacterBody>("/api/v1/me/character"),
     ]);
     return { status: "ready", progress: summarizeMyProgress(save, items ?? [], character) };
   } catch (error) {

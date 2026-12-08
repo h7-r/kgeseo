@@ -120,25 +120,25 @@ export const Desks = memo(function Desks({ desks, common, collision }: DesksProp
   const outline = useMemo(() => pickOutlineValues(common), [common]);
   return (
     <Suspense fallback={null}>
-      {desks.map((d, i) => (
+      {desks.map((desk, i) => (
         <AutoCollider
           key={`desk${i}`}
           name={`desk${i}`}
           enabled={collision.enabled}
           margin={collision.margin}
-          remeasureKey={`${d.x},${d.z},${d.rotation},${d.width},${d.depth},${common.size}`}
+          remeasureKey={`${desk.x},${desk.z},${desk.rotation},${desk.width},${desk.depth},${common.size}`}
         >
           <MeasuredItem
             id={`surface:desk${i}`}
             isSurface
-            remeasureKey={`${d.x},${d.z},${d.rotation},${d.width},${d.depth},${d.height},${common.size},${common.lift}`}
+            remeasureKey={`${desk.x},${desk.z},${desk.rotation},${desk.width},${desk.depth},${desk.height},${common.size},${common.lift}`}
           >
             <Desk
-              pos={[d.x, d.z]}
-              rot={d.rotation}
-              stretch={d.width}
-              zStretch={d.depth}
-              yStretch={d.height}
+              pos={[desk.x, desk.z]}
+              rot={desk.rotation}
+              stretch={desk.width}
+              zStretch={desk.depth}
+              yStretch={desk.height}
               scale={common.size}
               lift={common.lift}
               outline={outline}
@@ -161,20 +161,20 @@ export const Computers = memo(function Computers({ common, monitors }: Computers
   const outline = useMemo(() => pickOutlineValues(common), [common]);
   return (
     <Suspense fallback={null}>
-      {monitors.map((p, i) => (
+      {monitors.map((monitor, i) => (
         <MeasuredItem
           key={`pc${i}`}
           id={`pc${i}`}
           occupiesSpace
-          remeasureKey={`${p.x},${p.z},${p.rotation},${p.height},${p.sizeMul},${common.size}`}
+          remeasureKey={`${monitor.x},${monitor.z},${monitor.rotation},${monitor.height},${monitor.sizeMul},${common.size}`}
         >
           <PcSet
             outline={outline}
-            pos={[p.x, p.z]}
-            rot={p.rotation}
-            y={p.height}
+            pos={[monitor.x, monitor.z]}
+            rot={monitor.rotation}
+            y={monitor.height}
             scale={common.size}
-            sizeMul={p.sizeMul}
+            sizeMul={monitor.sizeMul}
             color={common.color}
           />
         </MeasuredItem>

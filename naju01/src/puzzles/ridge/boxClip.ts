@@ -1,9 +1,9 @@
 /**
- * 함에서 솟은 빛 속의 영상 — 「그날 밤」(public/naju-film/box-night.mp4, 25초). 그림판 영상(shadowPlay)을 이 영상으로 바꿨다(해랑 11/13).
+ * 함에서 솟은 빛 속의 영상 — 「그날 밤」(public/naju-film/box-night.mp4, 25초).
  *   달 앞 벼랑을 초롱 들고 걷는 아랑사 → 벼랑 끝에 선다, 풀숲이 흔들린다 → 미끄러진다 → 벼랑 끝에서 셋이 내려다본다
  *   → 추락 · 눈가의 눈물 → 달아나는 셋 → 물보라 → 가라앉은 수면에 초롱만 떠 있다.
- * 자막 · 소리 큐 시각은 영상의 컷에 맞춘다(0.5초 간격 장면표로 잼). 「세 사람의 계략으로 미끄러져 떨어졌다」는 글이 짚는다(미르 11/11).
- * shadowPlay 의 그림은 굿판 그림패(gut/tagArt) · 엔딩 되짚기(ending)가 아직 쓴다 — 그쪽은 미르 영역이라 손대지 않았다.
+ * 자막 · 소리 큐 시각은 영상의 컷에 맞춘다(0.5초 간격 장면표로 잼). 「세 사람의 계략으로 미끄러져 떨어졌다」는 자막이 짚는다.
+ * shadowPlayArt 의 그림 재료는 굿판 그림패(gut/tagArt) · 엔딩 되짚기(ending)가 따로 쓴다.
  */
 import type { FilmCaption } from "../filmCaption";
 import { createFilmClip } from "../filmClip";
@@ -11,7 +11,7 @@ import { createFilmClip } from "../filmClip";
 const URL = "/naju-film/box-night.mp4";
 /** 영상 크기(px) — 위아래 검은 띠는 잘라 넣었다 */
 const SOURCE = { width: 1024, height: 484 };
-/** 판 크기(미터) — 가장자리가 풀리므로 그림판 때(3.2)보다 조금 넓게 */
+/** 판 크기(미터) — 가장자리가 빛 속으로 풀리므로 넉넉히 넓게 */
 const PLANE = { width: 4.7, height: (4.7 * SOURCE.height) / SOURCE.width };
 
 /** 컷 시작 시각(초) */

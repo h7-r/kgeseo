@@ -59,11 +59,11 @@ export function buildStrawShoePrototypes(count = 2, seed = 6301): THREE.BufferGe
       pieces.push(applyColor(sole, k % 2 ? SCENE3_STYLE.straw : SCENE3_STYLE.strawShade));
     }
     // 울 — 바닥 둘레의 낮은 턱. 없으면 깔창이다.
-    for (const s of [-1, 1])
+    for (const wallSide of [-1, 1])
       for (let k = 0; k < 5; k++) {
         const t = (k + 0.5) / 5;
         const wall = buildBox(0.045, 0.11, (length * 2.2) / 5 - 0.03);
-        wall.translate(s * (soleWidth(t) / 2 - 0.02), 0.12, (-1.1 + 2.2 * t) * length);
+        wall.translate(wallSide * (soleWidth(t) / 2 - 0.02), 0.12, (-1.1 + 2.2 * t) * length);
         pieces.push(applyColor(wall, SCENE3_STYLE.strawShade));
       }
     // 들메끈 — 한쪽이 풀려 늘어져 있다(벗겨진 신이다)

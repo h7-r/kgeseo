@@ -26,7 +26,7 @@ const ignoreRaycast = () => {};
  * 왜곡 잔상 — 같은 무리를 조금씩 어긋나게 여러 벌 겹쳐 그린다.
  * 색은 지평선 쪽으로 당긴다(마을 색 그대로 겹치면 진해져 오히려 또렷해진다).
  * 잔상은 그림일 뿐이라 광선에서 뺀다 — 편집기가 집으면 있지도 않은 마을을 고른다.
- * 반투명 잔상은 윤곽만 읽히면 된다 — 원경판 짝(farBatches)이 있으면 그것으로 그린다(2,484 → 약 590 삼각형, 10/13).
+ * 반투명 잔상은 윤곽만 읽히면 된다 — 원경판 짝(farBatches)이 있으면 그것으로 그린다(2,484 → 약 590 삼각형).
  * 원본 묶음(batches)만 돈다 — 원경판 짝까지 따로 그리면 두 번 그린다.
  */
 export default function AfterimageGroup({ group, kind, strength, horizonColor }: AfterimageGroupProps) {
@@ -47,8 +47,8 @@ export default function AfterimageGroup({ group, kind, strength, horizonColor }:
     const t = state.clock.elapsedTime;
     layers.current.forEach((layer, i) => {
       if (!layer) return;
-      const v = computeAfterimageSway(afterimages[i], t, offset.current);
-      layer.position.set(v.x * UNITS_PER_METER, v.y * UNITS_PER_METER, v.z * UNITS_PER_METER);
+      const sway = computeAfterimageSway(afterimages[i], t, offset.current);
+      layer.position.set(sway.x * UNITS_PER_METER, sway.y * UNITS_PER_METER, sway.z * UNITS_PER_METER);
     });
   });
 

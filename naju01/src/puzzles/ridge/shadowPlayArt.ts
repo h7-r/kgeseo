@@ -291,8 +291,8 @@ export function drawLantern(g: Pen, x: number, y: number, size: number, strength
   // 손잡이 줄
   g.fillStyle = INK;
   g.fillRect(-size * 0.05, 0, size * 0.1, size * 0.4);
-  // 한지 몸통 — 불빛이 비쳐 밝다. 전에는 먹색 몸통에 작은 불빛 점뿐이라 「고리 · 장신구」로 읽혔다(11/11 독해 시험)
-  const body: [number, number][] = [
+  // 한지 몸통 — 불빛이 비쳐 밝다. 먹색 몸통에 작은 불빛 점뿐이면 「고리 · 장신구」로 읽힌다
+  const body: Point[] = [
     [-size * 0.34, size * 0.4],
     [size * 0.34, size * 0.4],
     [size * 0.5, size * 1.0],
@@ -363,12 +363,12 @@ export function bakeSky(width: number, height: number, moon: { x: number; y: num
   const random = createRandom(seed);
   g.fillStyle = "rgba(205,150,96,0.3)";
   for (let k = 0; k < 10; k++) {
-    const a = random() * Math.PI * 2;
+    const angle = random() * Math.PI * 2;
     const reach = random() * moon.r * 0.72;
     g.beginPath();
     g.ellipse(
-      moon.x + Math.cos(a) * reach,
-      moon.y + Math.sin(a) * reach,
+      moon.x + Math.cos(angle) * reach,
+      moon.y + Math.sin(angle) * reach,
       moon.r * (0.08 + random() * 0.2),
       moon.r * (0.05 + random() * 0.12),
       random() * 3,

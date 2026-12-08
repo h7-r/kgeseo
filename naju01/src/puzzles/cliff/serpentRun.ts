@@ -10,8 +10,10 @@ import { M } from "../units";
 import { EDGE_RIFT, FALL_SPOT, SERPENT_STONE } from "./cliffShape";
 import { floorAt } from "./riteScene";
 
-/** 몸 — 길이 · 가장 굵은 데의 반지름(미터) · 등뼈를 나눈 고리 수 · 고리 하나의 꼭짓점 수 */
-// 11/11 움직임 점검 — 밤 바위 위에서 거의 안 보였다(굵기 0.034 · 제 빛 0.32). 조금 굵게, 제 빛을 올린다
+/**
+ * 몸 — 길이 · 가장 굵은 데의 반지름(미터) · 등뼈를 나눈 고리 수 · 고리 하나의 꼭짓점 수.
+ * 굵기 0.034 · 제 빛 0.32 로는 밤 바위 위에서 거의 안 보였다 — 그보다 굵게, 제 빛도 올려 둔다(emissiveIntensity)
+ */
 const BODY = { length: 1.75, girth: 0.043, rings: 84, sides: 12 };
 /** 기는 빠르기(m/s) */
 const SPEED = 0.95;

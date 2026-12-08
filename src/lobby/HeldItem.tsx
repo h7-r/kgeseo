@@ -28,7 +28,7 @@ const socketQuaternion = new THREE.Quaternion();
 // 바뀐 직후 이 시간 동안만 시작 자리에서 smoothstep 으로 건너간다 — 지수 감쇠는 첫 프레임이 가장 크게 튄다.
 const VIEW_SWITCH_TIME = 0.3;
 
-// 손이 물건에 닿은 뒤에 손으로 건너간다. 지연은 reachAmount 의 「나감」 0.16초와 같고,
+// 손이 물건에 닿은 뒤에 손으로 건너간다. 지연은 computeReachAmount 의 「나감」 0.16초와 같고,
 // 건너감은 손이 물건 겉면 앞에서 멈춘 틈을 메우는 짧은 이동이다. 시작 자리를 안 넘긴 물건은 바로 손에 박힌다.
 const GRAB_DELAY = 0.16;
 const GRAB_TRAVEL = 0.14;
