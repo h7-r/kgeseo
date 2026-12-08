@@ -25,7 +25,7 @@ const signal = createChangeSignal();
 export const getNozzleLocation = () => state.location;
 
 /**
- * 함 속 관창을 꺼낼 수 있나 — 배전반 선 셋을 잇고 차단기를 올린 뒤에만(11/12 「선 연결해야만 호스를 들 수 있게」).
+ * 함 속 관창을 꺼낼 수 있나 — 배전반 선 셋을 잇고 차단기를 올린 뒤에만.
  * 판정은 panelWiringState 가 넣어 준다(그쪽이 이 파일을 쓰므로 여기서 부르면 순환 import). 안 넣으면 늘 꺼낼 수 있다.
  */
 let canReleaseNozzle: () => boolean = () => true;

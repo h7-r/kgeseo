@@ -50,13 +50,13 @@ export default function DraggedBreakerWire({
   const tipPosition = useRef(initialTip);
   const geometryRef = useRef<THREE.TubeGeometry | null>(null);
   const elapsed = useRef(REBUILD_INTERVAL);
-  const tip = useMemo(() => buildConnectorGeometry(shape, 1), [shape]);
+  const tipGeometry = useMemo(() => buildConnectorGeometry(shape, 1), [shape]);
   useEffect(
     () => () => {
       geometryRef.current?.dispose();
-      tip.dispose();
+      tipGeometry.dispose();
     },
-    [tip],
+    [tipGeometry],
   );
   useFrame((_, dt) => {
     const frame = frameRef.current;
@@ -82,22 +82,26 @@ export default function DraggedBreakerWire({
         tipPosition.current.lerp(target, 1 - Math.exp(-dt * 10));
       }
     }
-    const e = tipPosition.current;
-    tipRef.current?.position.copy(e);
+    const end = tipPosition.current;
+    tipRef.current?.position.copy(end);
     elapsed.current += dt;
     if (elapsed.current < REBUILD_INTERVAL) return;
     elapsed.current = 0;
     // 뿌리에서 곧게 조금 올라왔다가 가운데가 살짝 처지며 끝으로 간다
-    const length = Math.hypot(e.x - root[0], e.y - root[1], e.z - root[2]);
+    const length = Math.hypot(end.x - root[0], end.y - root[1], end.z - root[2]);
     const sag = Math.min(0.08, length * 0.18);
     const points = [
       new THREE.Vector3(root[0], root[1], root[2]),
       new THREE.Vector3(root[0] + direction * 0.03, root[1] + 0.08, root[2]),
-      new THREE.Vector3((root[0] + e.x) / 2 + direction * 0.04, (root[1] + 0.08 + e.y) / 2 - sag, (root[2] + e.z) / 2),
-      new THREE.Vector3(e.x + direction * 0.015, e.y - 0.04, e.z),
-      e.clone(),
+      new THREE.Vector3(
+        (root[0] + end.x) / 2 + direction * 0.04,
+        (root[1] + 0.08 + end.y) / 2 - sag,
+        (root[2] + end.z) / 2,
+      ),
+      new THREE.Vector3(end.x + direction * 0.015, end.y - 0.04, end.z),
+      end.clone(),
     ];
-    const next = new THREE.TubeGeometry(
+    const nextTube = new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.4),
       24,
       0.015,
@@ -105,8 +109,8 @@ export default function DraggedBreakerWire({
       false,
     );
     geometryRef.current?.dispose();
-    geometryRef.current = next;
-    if (tubeRef.current) tubeRef.current.geometry = next;
+    geometryRef.current = nextTube;
+    if (tubeRef.current) tubeRef.current.geometry = nextTube;
   });
   return (
     <group ref={frameRef}>
@@ -115,7 +119,7 @@ export default function DraggedBreakerWire({
       </mesh>
       <group ref={tipRef} position={initialTip}>
         <group rotation={[0, direction > 0 ? 0 : Math.PI, 0]}>
-          <mesh geometry={tip} castShadow>
+          <mesh geometry={tipGeometry} castShadow>
             <meshToonMaterial color={scaleColor("#dfe5ea", brightness)} gradientMap={TOON_GRADIENT} />
             <Outlines thickness={2} color="#131416" />
           </mesh>

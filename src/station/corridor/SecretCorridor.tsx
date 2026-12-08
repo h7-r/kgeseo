@@ -11,6 +11,9 @@ import { applySurfaceStains } from "@/station/vertexNoise";
 
 import { computeCorridorDepthBrightness } from "./corridorLighting";
 
+/** 벽 아랫단(굽) 높이. 그 위가 벽 본체다. */
+const BASEBOARD_HEIGHT = 3;
+
 interface SecretCorridorProps {
   /** 복도 바깥벽 */
   x0?: number;
@@ -125,37 +128,37 @@ export default function SecretCorridor({
 
   const floorMap = makeFloorTexture(floorSeed);
   const floorGeometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(
+    const geometry = new THREE.PlaneGeometry(
       width,
       length,
       Math.max(2, Math.round(width / 1.2)),
       Math.max(2, Math.round(length / 1.2)),
     );
-    applySurfaceStains(g, floorSeed + 9, { count: 22, strength: 1.1 });
+    applySurfaceStains(geometry, floorSeed + 9, { count: 22, strength: 1.1 });
     // 얼룩 정점색에 곱해야 한다 — 덮어쓰면 얼룩이 사라진다.
     // 바닥판은 X축 −90° 로 눕혀 로컬 y 가 월드 z 의 반대다(월드z = cz − y).
-    const position = g.attributes.position;
-    const colors = g.attributes.color;
+    const position = geometry.attributes.position;
+    const colors = geometry.attributes.color;
     for (let i = 0; i < position.count; i++) {
       const brightness = depthBrightness(cz - position.getY(i));
       if (colors)
         colors.setXYZ(i, colors.getX(i) * brightness, colors.getY(i) * brightness, colors.getZ(i) * brightness);
     }
     if (colors) colors.needsUpdate = true;
-    return g;
+    return geometry;
   }, [width, length, floorSeed, cz, depthBrightness]);
   useEffect(() => () => floorGeometry.dispose(), [floorGeometry]);
 
   // 바닥 잔해 — 오래 안 쓴 통로라는 걸 말해 주는 단서
   const stones = useMemo(() => {
-    const rnd = createRandom(seed + 17);
+    const random = createRandom(seed + 17);
     return Array.from({ length: rubbleCount }, (_, i): RubbleStone => ({
-      x: x0 + 0.6 + rnd() * (width - 1.2),
-      z: z0 + rnd() * length,
-      y: 0.12 + rnd() * 0.3,
-      scale: 0.25 + rnd() * 0.9,
-      rotation: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI],
-      brightness: 0.75 + rnd() * 0.5,
+      x: x0 + 0.6 + random() * (width - 1.2),
+      z: z0 + random() * length,
+      y: 0.12 + random() * 0.3,
+      scale: 0.25 + random() * 0.9,
+      rotation: [random() * Math.PI, random() * Math.PI, random() * Math.PI],
+      brightness: 0.75 + random() * 0.5,
       seed: seed * 131 + i,
     }));
   }, [rubbleCount, x0, z0, width, length, seed]);
@@ -191,9 +194,9 @@ export default function SecretCorridor({
       <group position={[x0, 0, cz]} rotation={[0, Math.PI / 2, 0]}>
         <WallPiece
           width={length}
-          height={height - 3}
+          height={height - BASEBOARD_HEIGHT}
           x={0}
-          y={(height + 3) / 2}
+          y={(height + BASEBOARD_HEIGHT) / 2}
           color={wallColor}
           seed={seed + 21}
           wear={wear}
@@ -202,7 +205,7 @@ export default function SecretCorridor({
         />
         <WallPiece
           width={length}
-          height={3}
+          height={BASEBOARD_HEIGHT}
           x={0}
           y={1.5}
           color={baseboardColor}
@@ -218,9 +221,9 @@ export default function SecretCorridor({
         <group key={`end${i}`} position={[cx, 0, endZ]} rotation={[0, rotationY, 0]}>
           <WallPiece
             width={width}
-            height={height - 3}
+            height={height - BASEBOARD_HEIGHT}
             x={0}
-            y={(height + 3) / 2}
+            y={(height + BASEBOARD_HEIGHT) / 2}
             color={wallColor}
             seed={seed + 21}
             wear={wear}
@@ -228,7 +231,7 @@ export default function SecretCorridor({
           />
           <WallPiece
             width={width}
-            height={3}
+            height={BASEBOARD_HEIGHT}
             x={0}
             y={1.5}
             color={baseboardColor}
@@ -247,9 +250,9 @@ export default function SecretCorridor({
                 <WallPiece
                   key={`in${i}a`}
                   width={segment.width}
-                  height={height - 3}
+                  height={height - BASEBOARD_HEIGHT}
                   x={segment.center - cz}
-                  y={(height + 3) / 2}
+                  y={(height + BASEBOARD_HEIGHT) / 2}
                   color={wallColor}
                   seed={seed + 21}
                   wear={wear}
@@ -262,7 +265,7 @@ export default function SecretCorridor({
                 <WallPiece
                   key={`in${i}b`}
                   width={segment.width}
-                  height={3}
+                  height={BASEBOARD_HEIGHT}
                   x={segment.center - cz}
                   y={1.5}
                   color={baseboardColor}

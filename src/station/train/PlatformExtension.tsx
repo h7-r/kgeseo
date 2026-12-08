@@ -72,13 +72,6 @@ interface CeilingHole {
   t: number;
 }
 
-/** length 를 spacing 언저리 간격으로 고르게 나눈 z 좌표들(덕트 이음매·행거) */
-function computeEvenlySpacedZ(length: number, spacing: number, centerZ: number): number[] {
-  const count = Math.max(1, Math.round(length / spacing));
-  const step = length / count;
-  return Array.from({ length: count }, (_, i) => centerZ - length / 2 + step / 2 + i * step);
-}
-
 /**
  * 기차 저편을 같은 공간으로 잇는다. 어두운 판으로 가리는 대신 벽·천장을 이어 붙여
  * "기차가 들어와 선 큰 홀" 하나로 만든다.
@@ -136,7 +129,7 @@ export default function PlatformExtension({
   // 월드 좌표로 직접 짜서 판마다 네 귀퉁이 높이를 따로 준다. UV 를 월드 좌표로 잡아 무늬가 이어진다.
   const ceilingMap = makeCeilingTexture(ceilingSeed, ceilingWear);
   const { ceilingGeometry, holes } = useMemo(() => {
-    const rnd = createRandom(ceilingSeed + 5);
+    const random = createRandom(ceilingSeed + 5);
     const nx = Math.max(1, Math.round(ceilingWidth / tileSize));
     const nz = Math.max(1, Math.round(depth / tileSize));
     const tx = ceilingWidth / nx;
@@ -157,13 +150,13 @@ export default function PlatformExtension({
         const x1 = x0 + tx;
         const za = zStart + j * tz;
         const zb = za + tz;
-        const r = rnd();
+        const r = random();
         if (r < collapse) {
-          holes.push({ x: (x0 + x1) / 2, z: (za + zb) / 2, tx, tz, t: rnd() });
+          holes.push({ x: (x0 + x1) / 2, z: (za + zb) / 2, tx, tz, t: random() });
           continue;
         }
-        const sagAmount = r < collapse + sag ? 0.35 + rnd() * 0.8 : 0;
-        const cornerY = () => height - sagAmount * (0.25 + rnd() * 0.75);
+        const sagAmount = r < collapse + sag ? 0.35 + random() * 0.8 : 0;
+        const cornerY = () => height - sagAmount * (0.25 + random() * 0.75);
         const c00 = cornerY();
         const c10 = cornerY();
         const c11 = cornerY();
@@ -249,20 +242,20 @@ export default function PlatformExtension({
 
   // 굵기를 조금씩 달리해야 다발로 보인다 — 다 같으면 빗살무늬가 된다.
   const pipes = useMemo(() => {
-    const rnd = createRandom(seed + 41);
+    const random = createRandom(seed + 41);
     return Array.from({ length: pipeCount }, (_, i) => ({
       x: pipeX + (i - (pipeCount - 1) / 2) * pipeSpacing,
-      r: pipeRadius * (0.6 + rnd() * 0.8),
-      dy: (rnd() - 0.5) * 0.25,
+      r: pipeRadius * (0.6 + random() * 0.8),
+      dy: (random() - 0.5) * 0.25,
     }));
   }, [pipeCount, pipeX, pipeSpacing, pipeRadius, seed]);
 
   const peeledInsulation = useMemo(() => {
-    const rnd = createRandom(seed + 77);
+    const random = createRandom(seed + 77);
     return Array.from({ length: 5 }, () => ({
-      pipe: Math.floor(rnd() * pipeCount),
-      z: centerZ + (rnd() - 0.5) * utilityLength * 0.9,
-      length: 1.2 + rnd() * 3.5,
+      pipe: Math.floor(random() * pipeCount),
+      z: centerZ + (random() - 0.5) * utilityLength * 0.9,
+      length: 1.2 + random() * 3.5,
     }));
   }, [pipeCount, utilityLength, centerZ, seed]);
 
@@ -397,4 +390,11 @@ export default function PlatformExtension({
       )}
     </>
   );
+}
+
+/** length 를 spacing 언저리 간격으로 고르게 나눈 z 좌표들(덕트 이음매·행거) */
+function computeEvenlySpacedZ(length: number, spacing: number, centerZ: number): number[] {
+  const count = Math.max(1, Math.round(length / spacing));
+  const step = length / count;
+  return Array.from({ length: count }, (_, i) => centerZ - length / 2 + step / 2 + i * step);
 }

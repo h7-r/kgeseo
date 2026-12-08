@@ -87,18 +87,18 @@ interface ProductButtonProps {
   onPress?: () => void;
 }
 
-/**
- * 이름표 달린 작은 상품 버튼. 음료 자판기(색 버튼)와 커피 자판기(이름표 버튼)가 같이 쓴다.
- * 홈(패널에 파인 어두운 자리) 위에 그보다 작은 캡을 얹어 둘레에 테가 남게 한다 — 그 테가 '떠 있음'을 만든다.
- */
 /** 전류가 닿은 음료 자판기 — 버튼마다 제멋대로 깜빡인다. null 이면 평소대로 */
-function frenzyLight(vendingId: string | undefined, index: number, nowMs: number) {
+function computeFrenzyLight(vendingId: string | undefined, index: number, nowMs: number) {
   if (vendingId !== "drink" || !isVendingFrenzy(nowMs / 1000)) return null;
   const tick = Math.floor(nowMs / 85);
   const noise = Math.sin((tick + index * 13.7) * 12.9898) * 43758.5453;
   return noise - Math.floor(noise) > 0.45 ? 1 : 0;
 }
 
+/**
+ * 이름표 달린 작은 상품 버튼. 음료 자판기(색 버튼)와 커피 자판기(이름표 버튼)가 같이 쓴다.
+ * 홈(패널에 파인 어두운 자리) 위에 그보다 작은 캡을 얹어 둘레에 테가 남게 한다 — 그 테가 '떠 있음'을 만든다.
+ */
 export default function ProductButton({
   x,
   y,
@@ -151,7 +151,7 @@ export default function ProductButton({
     if (!mesh) return;
     const now = performance.now();
     const pressed = vendingId ? computePressDepth(vendingId, index, now) : 0;
-    const frenzy = frenzyLight(vendingId, index, now);
+    const frenzy = computeFrenzyLight(vendingId, index, now);
     const light = frenzy ?? (vendingId ? computeButtonLight(vendingId, index, now) : alwaysLit ? 1 : 0);
     const isAimed = aimId && aimStore.get() === aimId ? 1 : 0;
 

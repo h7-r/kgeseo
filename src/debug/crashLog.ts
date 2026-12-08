@@ -72,10 +72,10 @@ export const crashLog = {
       `\n  시각   fps  최저  드로우콜  삼각형  지오  텍스처 셰이더  카메라(x,y,z)\n`;
     const table = this.lines
       .map(
-        (r) =>
-          ` -${r.t.toFixed(1).padStart(4)}s ${String(r.fps).padStart(4)} ${String(r.minFps).padStart(5)} ` +
-          `${String(r.calls).padStart(9)} ${(r.triangles / 1000).toFixed(0).padStart(6)}k ${String(r.geometries).padStart(5)} ` +
-          `${String(r.textures).padStart(7)} ${String(r.programs).padStart(6)}   ${r.position}`,
+        (line) =>
+          ` -${line.t.toFixed(1).padStart(4)}s ${String(line.fps).padStart(4)} ${String(line.minFps).padStart(5)} ` +
+          `${String(line.calls).padStart(9)} ${(line.triangles / 1000).toFixed(0).padStart(6)}k ${String(line.geometries).padStart(5)} ` +
+          `${String(line.textures).padStart(7)} ${String(line.programs).padStart(6)}   ${line.position}`,
       )
       .join("\n");
     return head + table;

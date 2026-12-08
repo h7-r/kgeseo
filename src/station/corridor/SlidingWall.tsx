@@ -48,24 +48,24 @@ export default function SlidingWall({
   outline,
 }: SlidingWallProps) {
   const blocks = useMemo(() => {
-    const rnd = createRandom(seed + 5);
+    const random = createRandom(seed + 5);
     const columns = 4;
     const rows = 5;
-    const out: WallBlock[] = [];
+    const placed: WallBlock[] = [];
     for (let i = 0; i < columns; i++)
       for (let j = 0; j < rows; j++) {
-        out.push({
-          z: doorZ + (-0.5 + (i + 0.5) / columns) * doorWidth + (rnd() - 0.5) * 0.5,
-          y: ((j + 0.5) / rows) * doorHeight + (rnd() - 0.5) * 0.5,
-          x: (rnd() - 0.5) * thickness * 0.5,
-          sz: (doorWidth / columns) * (1.1 + rnd() * 0.7),
-          sy: (doorHeight / rows) * (1.1 + rnd() * 0.7),
-          rotation: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI],
-          brightness: 0.7 + rnd() * 0.55,
+        placed.push({
+          z: doorZ + (-0.5 + (i + 0.5) / columns) * doorWidth + (random() - 0.5) * 0.5,
+          y: ((j + 0.5) / rows) * doorHeight + (random() - 0.5) * 0.5,
+          x: (random() - 0.5) * thickness * 0.5,
+          sz: (doorWidth / columns) * (1.1 + random() * 0.7),
+          sy: (doorHeight / rows) * (1.1 + random() * 0.7),
+          rotation: [random() * Math.PI, random() * Math.PI, random() * Math.PI],
+          brightness: 0.7 + random() * 0.55,
           seed: seed * 211 + i * 10 + j,
         });
       }
-    return out;
+    return placed;
   }, [doorZ, doorWidth, doorHeight, thickness, seed]);
 
   const outlineNode = outline?.outline ? (

@@ -21,6 +21,9 @@ const CAR_WINDOWS: WindowRect[] = Array.from({ length: WINDOW_COUNT }, (_, i) =>
   h: 150,
 }));
 
+/** 객차 몸통(그림 픽셀) */
+const CAR = { x0: 190, x1: 1880, top: 540, bottom: 968 };
+
 /** 창 안에 앉은 사람 — 가운데는 창틀 살이 가르므로 좌우로만 앉힌다 */
 function drawSeatedPerson(g: CanvasRenderingContext2D, w: WindowRect, i: number, color: string) {
   const px = w.x + w.w * [0.3, 0.7, 0.27][i % 3];
@@ -40,23 +43,23 @@ function drawSeatedPerson(g: CanvasRenderingContext2D, w: WindowRect, i: number,
 /** 그린 그림에서 색을 떠서 짧은 붓질로 다시 얹는다 */
 function drawBrushStrokes(g: CanvasRenderingContext2D, W: number, H: number, seed: number, count = 36000) {
   const source = g.getImageData(0, 0, W, H).data;
-  const rnd = createRandom(seed);
+  const random = createRandom(seed);
   g.save();
   g.lineCap = "round";
   for (let i = 0; i < count; i++) {
-    const x = rnd() * W,
-      y = rnd() * H;
+    const x = random() * W,
+      y = random() * H;
     const k = ((y | 0) * W + (x | 0)) * 4;
-    const jitter = (rnd() - 0.5) * 18;
+    const jitter = (random() - 0.5) * 18;
     const r = Math.min(255, Math.max(0, source[k] + jitter));
-    const gg = Math.min(255, Math.max(0, source[k + 1] + jitter));
+    const green = Math.min(255, Math.max(0, source[k + 1] + jitter));
     const b = Math.min(255, Math.max(0, source[k + 2] + jitter * 1.2));
     // 대체로 가로 — 아래(승강장)는 원근을 따라 기운다
-    const angle = (rnd() - 0.5) * 0.7 + (y > H * 0.78 ? (x / W - 0.5) * 0.5 : 0);
+    const angle = (random() - 0.5) * 0.7 + (y > H * 0.78 ? (x / W - 0.5) * 0.5 : 0);
     // 16 px 넘게 끌면 경계를 가로질러 어두운 털이 선다
-    const length = 4 + rnd() * 8;
-    g.strokeStyle = `rgba(${r | 0},${gg | 0},${b | 0},${0.22 + rnd() * 0.25})`;
-    g.lineWidth = 1.5 + rnd() * 2.5;
+    const length = 4 + random() * 8;
+    g.strokeStyle = `rgba(${r | 0},${green | 0},${b | 0},${0.22 + random() * 0.25})`;
+    g.lineWidth = 1.5 + random() * 2.5;
     g.beginPath();
     g.moveTo(x - (Math.cos(angle) * length) / 2, y - (Math.sin(angle) * length) / 2);
     g.lineTo(x + (Math.cos(angle) * length) / 2, y + (Math.sin(angle) * length) / 2);
@@ -70,7 +73,7 @@ export function makeLastTrainBackgroundTexture() {
   return makeCachedCanvasTexture(
     "workLampPaintingBackground",
     (g, W, H) => {
-      const rnd = createRandom(1987);
+      const random = createRandom(1987);
 
       // 하늘 — 위는 먹색 남빛, 지평선은 먼 읍내 불빛에 탁한 자줏빛
       const sky = g.createLinearGradient(0, 0, 0, H * 0.62);
@@ -90,9 +93,9 @@ export function makeLastTrainBackgroundTexture() {
       g.fillRect(0, 0, W, H * 0.7);
       // 별 — 크기를 달리하고 밝은 몇은 십자 반짝임
       for (let i = 0; i < 320; i++) {
-        const x = rnd() * W,
-          y = rnd() * H * 0.45;
-        const glow = rnd();
+        const x = random() * W,
+          y = random() * H * 0.45;
+        const glow = random();
         g.fillStyle = `rgba(225,232,248,${0.25 + glow * 0.6})`;
         const r = glow > 0.96 ? 2.6 : glow > 0.8 ? 1.6 : 1;
         g.beginPath();
@@ -111,14 +114,14 @@ export function makeLastTrainBackgroundTexture() {
       }
       // 구름 — 달빛에 윗면만 밝다
       for (let b = 0; b < 9; b++) {
-        const cx = rnd() * W,
-          cy = 120 + rnd() * 330,
-          spread = 260 + rnd() * 420;
+        const cx = random() * W,
+          cy = 120 + random() * 330,
+          spread = 260 + random() * 420;
         for (let k = 0; k < 26; k++) {
-          const x = cx + (rnd() - 0.5) * spread,
-            y = cy + (rnd() - 0.5) * 50;
-          const rx = 40 + rnd() * 90,
-            ry = 14 + rnd() * 26;
+          const x = cx + (random() - 0.5) * spread,
+            y = cy + (random() - 0.5) * 50;
+          const rx = 40 + random() * 90,
+            ry = 14 + random() * 26;
           const gradient = g.createLinearGradient(0, y - ry, 0, y + ry);
           gradient.addColorStop(0, "rgba(120,132,160,0.22)");
           gradient.addColorStop(1, "rgba(20,26,44,0.22)");
@@ -166,10 +169,10 @@ export function makeLastTrainBackgroundTexture() {
       ridge(700, 150, "#1d2640", 2.7);
       // 둘째 겹 산자락의 읍내 불빛
       for (let i = 0; i < 70; i++) {
-        const x = rnd() * W,
-          y = 660 + rnd() * 70;
-        g.fillStyle = `rgba(255,${(190 + rnd() * 50) | 0},120,${0.35 + rnd() * 0.5})`;
-        g.fillRect(x, y, 2 + rnd() * 3, 2);
+        const x = random() * W,
+          y = 660 + random() * 70;
+        g.fillStyle = `rgba(255,${(190 + random() * 50) | 0},120,${0.35 + random() * 0.5})`;
+        g.fillRect(x, y, 2 + random() * 3, 2);
       }
       ridge(760, 90, "#131a2c", 4.1);
       const haze = g.createLinearGradient(0, 700, 0, 1000);
@@ -182,8 +185,8 @@ export function makeLastTrainBackgroundTexture() {
       g.fillStyle = "#181b21";
       g.fillRect(0, 985, W, 70);
       for (let i = 0; i < 2600; i++) {
-        g.fillStyle = `rgba(${(90 + rnd() * 60) | 0},${(90 + rnd() * 55) | 0},${(95 + rnd() * 50) | 0},0.5)`;
-        g.fillRect(rnd() * W, 990 + rnd() * 62, 2 + rnd() * 3, 2);
+        g.fillStyle = `rgba(${(90 + random() * 60) | 0},${(90 + random() * 55) | 0},${(95 + random() * 50) | 0},0.5)`;
+        g.fillRect(random() * W, 990 + random() * 62, 2 + random() * 3, 2);
       }
       for (const y of [1003, 1040]) {
         g.fillStyle = "#2c3038";
@@ -192,7 +195,7 @@ export function makeLastTrainBackgroundTexture() {
         g.fillRect(0, y, W, 2);
       }
 
-      drawCarriage(g, rnd);
+      drawCarriage(g, random);
       drawPlatform(g, W, H);
 
       // 유화 마감 — 붓결 · 캔버스 결 · 가장자리 어둡게 · 니스 누런 기
@@ -231,72 +234,69 @@ export function makeLastTrainBackgroundTexture() {
   );
 }
 
-const CAR = { x0: 190, x1: 1880, top: 540, bottom: 968 };
-
 /** 객차 — 옛 비둘기호 도색. 창은 전부 꺼져 있고 사람은 달빛 실루엣으로 보인다. */
-function drawCarriage(g: CanvasRenderingContext2D, rnd: () => number) {
-  const car = CAR;
+function drawCarriage(g: CanvasRenderingContext2D, random: () => number) {
   g.fillStyle = "#3b4146";
   g.beginPath();
-  g.moveTo(car.x0 - 8, car.top + 26);
-  g.quadraticCurveTo(car.x0 + 20, car.top - 26, car.x0 + 90, car.top - 30);
-  g.lineTo(car.x1 - 90, car.top - 30);
-  g.quadraticCurveTo(car.x1 - 20, car.top - 26, car.x1 + 8, car.top + 26);
+  g.moveTo(CAR.x0 - 8, CAR.top + 26);
+  g.quadraticCurveTo(CAR.x0 + 20, CAR.top - 26, CAR.x0 + 90, CAR.top - 30);
+  g.lineTo(CAR.x1 - 90, CAR.top - 30);
+  g.quadraticCurveTo(CAR.x1 - 20, CAR.top - 26, CAR.x1 + 8, CAR.top + 26);
   g.closePath();
   g.fill();
   g.fillStyle = "rgba(170,180,200,0.35)"; // 지붕 모서리 달빛
-  g.fillRect(car.x0 + 90, car.top - 30, car.x1 - car.x0 - 180, 4);
-  for (let x = car.x0 + 180; x < car.x1 - 150; x += 230) {
+  g.fillRect(CAR.x0 + 90, CAR.top - 30, CAR.x1 - CAR.x0 - 180, 4);
+  for (let x = CAR.x0 + 180; x < CAR.x1 - 150; x += 230) {
     g.fillStyle = "#2a2f33";
-    g.fillRect(x, car.top - 52, 90, 24);
+    g.fillRect(x, CAR.top - 52, 90, 24);
     g.fillStyle = "rgba(170,180,200,0.3)";
-    g.fillRect(x, car.top - 52, 90, 3);
+    g.fillRect(x, CAR.top - 52, 90, 3);
   }
   // 윗단 크림 · 아랫단 짙은 청록 · 붉은 가는 띠
-  const upper = g.createLinearGradient(0, car.top, 0, 800);
+  const upper = g.createLinearGradient(0, CAR.top, 0, 800);
   upper.addColorStop(0, "#d9cfae");
   upper.addColorStop(1, "#b7ab89");
   g.fillStyle = upper;
-  g.fillRect(car.x0, car.top + 10, car.x1 - car.x0, 790 - car.top);
-  const lower = g.createLinearGradient(0, 800, 0, car.bottom);
+  g.fillRect(CAR.x0, CAR.top + 10, CAR.x1 - CAR.x0, 790 - CAR.top);
+  const lower = g.createLinearGradient(0, 800, 0, CAR.bottom);
   lower.addColorStop(0, "#2f5e66");
   lower.addColorStop(1, "#1a3439");
   g.fillStyle = lower;
-  g.fillRect(car.x0, 800, car.x1 - car.x0, car.bottom - 800);
+  g.fillRect(CAR.x0, 800, CAR.x1 - CAR.x0, CAR.bottom - 800);
   g.fillStyle = "#a8322b";
-  g.fillRect(car.x0, 792, car.x1 - car.x0, 10);
-  const sheen = g.createLinearGradient(0, car.top + 10, 0, car.top + 70);
+  g.fillRect(CAR.x0, 792, CAR.x1 - CAR.x0, 10);
+  const sheen = g.createLinearGradient(0, CAR.top + 10, 0, CAR.top + 70);
   sheen.addColorStop(0, "rgba(255,250,230,0.35)");
   sheen.addColorStop(1, "rgba(255,250,230,0)");
   g.fillStyle = sheen;
-  g.fillRect(car.x0, car.top + 10, car.x1 - car.x0, 60);
+  g.fillRect(CAR.x0, CAR.top + 10, CAR.x1 - CAR.x0, 60);
   g.fillStyle = "rgba(170,210,215,0.18)";
-  g.fillRect(car.x0, 842, car.x1 - car.x0, 12);
+  g.fillRect(CAR.x0, 842, CAR.x1 - CAR.x0, 12);
   g.fillStyle = "rgba(0,0,0,0.18)";
-  g.fillRect(car.x0, 930, car.x1 - car.x0, 38);
+  g.fillRect(CAR.x0, 930, CAR.x1 - CAR.x0, 38);
   // 양 끝 — 둥글게 말려 들어가는 그늘
   for (const [x, side] of [
-    [car.x0, 1],
-    [car.x1, -1],
+    [CAR.x0, 1],
+    [CAR.x1, -1],
   ]) {
     const gradient = g.createLinearGradient(x, 0, x + side * 70, 0);
     gradient.addColorStop(0, "rgba(0,0,0,0.4)");
     gradient.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gradient;
-    g.fillRect(side > 0 ? x : x - 70, car.top + 10, 70, car.bottom - car.top - 10);
+    g.fillRect(side > 0 ? x : x - 70, CAR.top + 10, 70, CAR.bottom - CAR.top - 10);
   }
   g.strokeStyle = "rgba(60,55,40,0.45)";
   g.lineWidth = 2;
-  for (let x = car.x0 + 125; x < car.x1; x += 250) {
+  for (let x = CAR.x0 + 125; x < CAR.x1; x += 250) {
     g.beginPath();
-    g.moveTo(x + 202, car.top + 12);
-    g.lineTo(x + 202, car.bottom);
+    g.moveTo(x + 202, CAR.top + 12);
+    g.lineTo(x + 202, CAR.bottom);
     g.stroke();
   }
   g.fillStyle = "rgba(60,55,40,0.5)";
-  for (let x = car.x0 + 20; x < car.x1 - 10; x += 26) {
+  for (let x = CAR.x0 + 20; x < CAR.x1 - 10; x += 26) {
     g.beginPath();
-    g.arc(x, car.top + 22, 2, 0, Math.PI * 2);
+    g.arc(x, CAR.top + 22, 2, 0, Math.PI * 2);
     g.fill();
     g.beginPath();
     g.arc(x, 956, 2, 0, Math.PI * 2);
@@ -304,28 +304,28 @@ function drawCarriage(g: CanvasRenderingContext2D, rnd: () => number) {
   }
   // 창 밑에서 흘러내린 녹물
   for (let i = 0; i < 40; i++) {
-    const x = car.x0 + rnd() * (car.x1 - car.x0),
-      y = 760 + rnd() * 20,
-      length = 40 + rnd() * 140;
+    const x = CAR.x0 + random() * (CAR.x1 - CAR.x0),
+      y = 760 + random() * 20,
+      length = 40 + random() * 140;
     const gradient = g.createLinearGradient(0, y, 0, y + length);
     gradient.addColorStop(0, "rgba(120,70,40,0.35)");
     gradient.addColorStop(1, "rgba(120,70,40,0)");
     g.fillStyle = gradient;
-    g.fillRect(x, y, 2 + rnd() * 3, length);
+    g.fillRect(x, y, 2 + random() * 3, length);
   }
-  for (const x of [car.x0 + 50, car.x1 - 150]) {
+  for (const x of [CAR.x0 + 50, CAR.x1 - 150]) {
     g.fillStyle = "#c6bb98";
-    g.fillRect(x, car.top + 30, 100, car.bottom - car.top - 40);
+    g.fillRect(x, CAR.top + 30, 100, CAR.bottom - CAR.top - 40);
     g.strokeStyle = "#2c2c26";
     g.lineWidth = 4;
-    g.strokeRect(x, car.top + 30, 100, car.bottom - car.top - 40);
+    g.strokeRect(x, CAR.top + 30, 100, CAR.bottom - CAR.top - 40);
     g.beginPath();
-    g.moveTo(x + 50, car.top + 30);
-    g.lineTo(x + 50, car.bottom - 10);
+    g.moveTo(x + 50, CAR.top + 30);
+    g.lineTo(x + 50, CAR.bottom - 10);
     g.stroke();
     g.fillStyle = "#11151b";
-    g.fillRect(x + 12, car.top + 60, 30, 90);
-    g.fillRect(x + 58, car.top + 60, 30, 90);
+    g.fillRect(x + 12, CAR.top + 60, 30, 90);
+    g.fillRect(x + 58, CAR.top + 60, 30, 90);
     g.fillStyle = "#8d8f8a";
     g.fillRect(x - 6, 700, 5, 150);
     g.fillRect(x + 101, 700, 5, 150);
@@ -369,9 +369,9 @@ function drawCarriage(g: CanvasRenderingContext2D, rnd: () => number) {
   g.fillText("막차 ▸ 왜곡", 1065, 833);
   g.fillStyle = "#d9cfae";
   g.font = `bold 22px ${SIGN_FONT}`;
-  g.fillText("비둘기 1987", car.x0 + 340, 900);
+  g.fillText("비둘기 1987", CAR.x0 + 340, 900);
   g.fillStyle = "#0f1115";
-  g.fillRect(car.x0 + 10, car.bottom, car.x1 - car.x0 - 20, 22);
+  g.fillRect(CAR.x0 + 10, CAR.bottom, CAR.x1 - CAR.x0 - 20, 22);
   for (const bx of [420, 1640]) {
     g.fillStyle = "#171a1f";
     g.fillRect(bx - 130, 970, 260, 34);
@@ -400,7 +400,7 @@ function drawCarriage(g: CanvasRenderingContext2D, rnd: () => number) {
     }
   }
   g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(car.x0, car.bottom - 30, car.x1 - car.x0, 30);
+  g.fillRect(CAR.x0, CAR.bottom - 30, CAR.x1 - CAR.x0, 30);
 }
 
 /** 승강장 — 원근 타일 · 점자 블록 · 물웅덩이, 앞쪽 기둥 · 역 이름판 · 가로등 · 기다리는 사람 */
@@ -528,7 +528,7 @@ export function makeLastTrainWindowLightTexture(switchKey: string | null) {
   return makeCachedCanvasTexture(
     `workLampPaintingLights|${lit}`,
     (g) => {
-      const rnd = createRandom(88);
+      const random = createRandom(88);
       CAR_WINDOWS.forEach((w, i) => {
         if (lit[i] !== "1") return;
         const cx = w.x + w.w / 2,
@@ -585,8 +585,8 @@ export function makeLastTrainWindowLightTexture(switchKey: string | null) {
       CAR_WINDOWS.forEach((w, i) => {
         if (lit[i] !== "1") return;
         for (let k = 0; k < 6; k++) {
-          g.fillStyle = `rgba(255,205,120,${0.25 + rnd() * 0.25})`;
-          g.fillRect(w.x + (rnd() - 0.5) * 10, 1196 + k * 7, w.w, 3);
+          g.fillStyle = `rgba(255,205,120,${0.25 + random() * 0.25})`;
+          g.fillRect(w.x + (random() - 0.5) * 10, 1196 + k * 7, w.w, 3);
         }
       });
       g.restore();

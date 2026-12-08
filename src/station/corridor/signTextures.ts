@@ -14,23 +14,23 @@ export const EXIT_SIGN_ASPECT = 176 / 512;
 
 /** 라벨 위 얼룩·긁힘. 새 표지판은 이 세계에 없다. */
 function drawLabelWeathering(g: CanvasRenderingContext2D, width: number, height: number, seed: number, strength = 1) {
-  const rnd = createRandom(seed);
+  const random = createRandom(seed);
   for (let i = 0; i < 26 * strength; i++) {
-    g.globalAlpha = 0.05 + rnd() * 0.12;
-    g.fillStyle = rnd() > 0.5 ? "#000000" : "#6b5a3a";
-    const r = 4 + rnd() * 22;
+    g.globalAlpha = 0.05 + random() * 0.12;
+    g.fillStyle = random() > 0.5 ? "#000000" : "#6b5a3a";
+    const r = 4 + random() * 22;
     g.beginPath();
-    g.arc(rnd() * width, rnd() * height, r, 0, Math.PI * 2);
+    g.arc(random() * width, random() * height, r, 0, Math.PI * 2);
     g.fill();
   }
   for (let i = 0; i < 8 * strength; i++) {
-    g.globalAlpha = 0.1 + rnd() * 0.18;
+    g.globalAlpha = 0.1 + random() * 0.18;
     g.strokeStyle = "#0d0f12";
-    g.lineWidth = 0.8 + rnd() * 1.6;
-    const y = rnd() * height;
+    g.lineWidth = 0.8 + random() * 1.6;
+    const y = random() * height;
     g.beginPath();
-    g.moveTo(rnd() * width * 0.4, y);
-    g.lineTo(rnd() * width * 0.6 + width * 0.4, y + (rnd() - 0.5) * 6);
+    g.moveTo(random() * width * 0.4, y);
+    g.lineTo(random() * width * 0.6 + width * 0.4, y + (random() - 0.5) * 6);
     g.stroke();
   }
   g.globalAlpha = 1;
@@ -217,24 +217,24 @@ export function makeExitSignTexture(green = "#3f9e63", lineColor = CORRIDOR_INK_
       g.fillText("EXIT", 218, 126);
 
       // 낡음 — 폐역이니 표지판도 깨끗하면 안 된다
-      const rnd = createRandom(4242);
+      const random = createRandom(4242);
       g.globalAlpha = 0.16;
       g.fillStyle = "#0b1410";
       for (let i = 0; i < 90; i++) {
-        const r = 1 + rnd() * 9;
+        const r = 1 + random() * 9;
         g.beginPath();
-        g.arc(rnd() * W, rnd() * H, r, 0, Math.PI * 2);
+        g.arc(random() * W, random() * H, r, 0, Math.PI * 2);
         g.fill();
       }
       g.globalAlpha = 0.22;
       g.strokeStyle = "#0b1410";
       g.lineWidth = 2;
       for (let i = 0; i < 7; i++) {
-        const x0 = rnd() * W;
-        const y0 = rnd() * H;
+        const x0 = random() * W;
+        const y0 = random() * H;
         g.beginPath();
         g.moveTo(x0, y0);
-        g.lineTo(x0 + (rnd() - 0.5) * 120, y0 + (rnd() - 0.5) * 40);
+        g.lineTo(x0 + (random() - 0.5) * 120, y0 + (random() - 0.5) * 40);
         g.stroke();
       }
       g.globalAlpha = 1;

@@ -42,14 +42,14 @@ export function makeCorkTexture(): THREE.CanvasTexture {
     (g, W, H) => {
       g.fillStyle = "#A87B4E";
       g.fillRect(0, 0, W, H);
-      const rnd = createHandwritingRandom(4242);
+      const random = createHandwritingRandom(4242);
       for (let i = 0; i < 5200; i++) {
-        const x = (rnd() + 0.5) * W;
-        const y = (rnd() + 0.5) * H;
-        const v = rnd();
+        const x = (random() + 0.5) * W;
+        const y = (random() + 0.5) * H;
+        const v = random();
         g.fillStyle = v > 0 ? `rgba(120,80,44,${0.1 + v * 0.5})` : `rgba(212,170,120,${0.1 - v * 0.5})`;
         g.beginPath();
-        g.arc(x, y, 1 + (rnd() + 0.5) * 3, 0, Math.PI * 2);
+        g.arc(x, y, 1 + (random() + 0.5) * 3, 0, Math.PI * 2);
         g.fill();
       }
     },
@@ -57,7 +57,7 @@ export function makeCorkTexture(): THREE.CanvasTexture {
   );
 }
 
-function drawNote(g: CanvasRenderingContext2D, W: number, H: number, kind: NoteKind, rnd: () => number) {
+function drawNote(g: CanvasRenderingContext2D, W: number, H: number, kind: NoteKind, random: () => number) {
   g.fillStyle = "#F3E9C6";
   g.fillRect(0, 0, W, H);
   g.font = `400 34px ${BOARD_FONT_FAMILY}`;
@@ -65,7 +65,7 @@ function drawNote(g: CanvasRenderingContext2D, W: number, H: number, kind: NoteK
   NOTE_LINES[kind].forEach((t, i) => {
     g.save();
     g.translate(24, 66 + i * 54);
-    g.rotate(rnd() * 0.03);
+    g.rotate(random() * 0.03);
     g.fillText(t, 0, 0);
     g.restore();
   });
@@ -78,7 +78,7 @@ function drawPhotoSubject(
   m: number,
   pw: number,
   ph: number,
-  rnd: () => number,
+  random: () => number,
 ) {
   if (kind === "spring") {
     // 샘 — 어두운 숲 아래 물줄기와 돌
@@ -100,7 +100,7 @@ function drawPhotoSubject(
       const y = m + ph * (0.76 + i * 0.05);
       g.beginPath();
       g.moveTo(m + 14, y);
-      g.lineTo(m + pw - 14, y + rnd() * 6);
+      g.lineTo(m + pw - 14, y + random() * 6);
       g.stroke();
     }
     g.fillStyle = "#8C8B84"; // 돌
@@ -126,7 +126,7 @@ function drawPhotoSubject(
     g.fillStyle = "#3A3F47";
     for (let i = 0; i < 4; i++) {
       const y = m + ph * (0.2 + i * 0.08);
-      g.fillRect(m + pw * 0.21, y, pw * (0.3 + (rnd() + 0.5) * 0.26), 5);
+      g.fillRect(m + pw * 0.21, y, pw * (0.3 + (random() + 0.5) * 0.26), 5);
     }
     g.strokeStyle = "#C0392B";
     g.lineWidth = 4;
@@ -177,8 +177,8 @@ function drawPhotoSubject(
     g.fillStyle = "#3B3427";
     for (let i = 0; i < 7; i++) {
       const x0 = m + pw * (0.1 + i * 0.12) - 4;
-      const n = 5 + Math.floor((rnd() + 0.5) * 4);
-      for (let j = 0; j < n; j++) g.fillRect(x0, m + ph * (0.16 + j * 0.1), 9, 9 + (rnd() + 0.5) * 6);
+      const n = 5 + Math.floor((random() + 0.5) * 4);
+      for (let j = 0; j < n; j++) g.fillRect(x0, m + ph * (0.16 + j * 0.1), 9, 9 + (random() + 0.5) * 6);
     }
     g.fillStyle = "rgba(176,48,36,0.85)"; // 낙관
     g.fillRect(m + pw * 0.76, m + ph * 0.72, 30, 30);
@@ -219,7 +219,7 @@ function drawPhoto(
   H: number,
   kind: PhotoKind,
   seed: number,
-  rnd: () => number,
+  random: () => number,
 ) {
   g.fillStyle = "#F6F4EE";
   g.fillRect(0, 0, W, H);
@@ -230,7 +230,7 @@ function drawPhoto(
   g.beginPath();
   g.rect(m, m, pw, ph);
   g.clip();
-  drawPhotoSubject(g, kind, m, pw, ph, rnd);
+  drawPhotoSubject(g, kind, m, pw, ph, random);
   g.restore();
 
   // 오래된 사진 느낌 — 살짝 바랜 톤과 테두리
@@ -254,9 +254,9 @@ export function makePinCardTexture(kind: PinCardKind, seed: number): THREE.Canva
   return makeCachedCanvasTexture(
     `pinCard|${kind}|${seed}`,
     (g, W, H) => {
-      const rnd = createHandwritingRandom(seed);
-      if (isNoteKind(kind)) drawNote(g, W, H, kind, rnd);
-      else drawPhoto(g, W, H, kind, seed, rnd);
+      const random = createHandwritingRandom(seed);
+      if (isNoteKind(kind)) drawNote(g, W, H, kind, random);
+      else drawPhoto(g, W, H, kind, seed, random);
     },
     { width: 320, height: isNote ? 300 : 250 },
   );

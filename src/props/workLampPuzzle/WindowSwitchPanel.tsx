@@ -35,7 +35,7 @@ const SWITCH_IDS = Array.from({ length: WINDOW_COUNT }, (_, i) => `windowSwitch:
 
 /**
  * 시험반을 만질 수 있는 동안 — 그림 창에 불이 든 뒤부터 다 맞출 때까지. 그동안 판이 소화전 밸브처럼 숨쉬며 빛난다
- * (11/12 「쓰레기를 다 넣어야 맞은편 스위치에 불이 켜지게」). 시각으로 정해져 알림이 없어 매 프레임 읽는다.
+ * (쓰레기를 다 넣어야 맞은편 스위치에 불이 켜진다). 시각으로 정해져 알림이 없어 매 프레임 읽는다.
  */
 const isPanelWaiting = () => isPaintingLit() && !hasFullPower();
 const readPanelPulse = attentionPulse(isPanelWaiting);
@@ -85,7 +85,7 @@ export default function WindowSwitchPanel({
   const pilot = useRef<THREE.MeshBasicMaterial>(null);
   // 유리창 · 표시등은 그림 창과 같은 순간에 켜진다 — 시각으로 정해져 매 프레임 읽는다
   useFrame((_, dt) => {
-    const lit = isPaintingLit();
+    const isLit = isPaintingLit();
     for (let i = 0; i < WINDOW_COUNT; i++) {
       const handle = handles.current[i];
       if (handle) {
@@ -93,9 +93,9 @@ export default function WindowSwitchPanel({
         const goal = (isWindowSwitchOn(i) ? 0.45 : -0.45) * d;
         handle.rotation.z += (goal - handle.rotation.z) * Math.min(1, dt * 14);
       }
-      lamps.current[i]?.color.copy(lit && isWindowSwitchOn(i) ? LIT_LAMP_COLOR : DARK_LAMP_COLOR);
+      lamps.current[i]?.color.copy(isLit && isWindowSwitchOn(i) ? LIT_LAMP_COLOR : DARK_LAMP_COLOR);
     }
-    pilot.current?.color.copy(hasFullPower() ? PILOT_COLORS.done : lit ? PILOT_COLORS.ready : PILOT_COLORS.off);
+    pilot.current?.color.copy(hasFullPower() ? PILOT_COLORS.done : isLit ? PILOT_COLORS.ready : PILOT_COLORS.off);
   });
   return (
     <group position={position}>
@@ -143,8 +143,8 @@ export default function WindowSwitchPanel({
             <mesh position={[d * 0.015, LAMP_Y, 0]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.044, 0.044, 0.008, 16]} />
               <meshBasicMaterial
-                ref={(m) => {
-                  lamps.current[i] = m;
+                ref={(material) => {
+                  lamps.current[i] = material;
                 }}
                 color={DARK_LAMP_COLOR}
                 toneMapped={false}
@@ -158,8 +158,8 @@ export default function WindowSwitchPanel({
                 <Outlines thickness={2} color="#0f0c09" />
               </mesh>
               <group
-                ref={(o) => {
-                  handles.current[i] = o;
+                ref={(group) => {
+                  handles.current[i] = group;
                 }}
                 position={[d * 0.018, 0, 0]}
                 rotation={[0, 0, -0.45 * d]}

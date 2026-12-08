@@ -11,23 +11,23 @@ export function makeBinBodyTexture(bin: TrashBin) {
     (g, W, H) => {
       g.fillStyle = isPlastic ? "#2d64a8" : "#50574d";
       g.fillRect(0, 0, W, H);
-      const rnd = createRandom(isPlastic ? 311 : 313);
+      const random = createRandom(isPlastic ? 311 : 313);
       // 사출 성형 세로 결
       for (let x = 0; x < W; x += 6) {
-        g.fillStyle = `rgba(255,255,255,${0.015 + rnd() * 0.02})`;
+        g.fillStyle = `rgba(255,255,255,${0.015 + random() * 0.02})`;
         g.fillRect(x, 0, 2, H);
       }
       // 흘러내린 얼룩
       for (let i = 0; i < 14; i++) {
-        const x = rnd() * W,
-          y0 = rnd() * H * 0.5,
-          length = 60 + rnd() * 220;
-        const gradient = g.createLinearGradient(0, y0, 0, y0 + length);
+        const x = random() * W,
+          top = random() * H * 0.5,
+          length = 60 + random() * 220;
+        const gradient = g.createLinearGradient(0, top, 0, top + length);
         gradient.addColorStop(0, "rgba(20,18,12,0)");
         gradient.addColorStop(0.3, "rgba(20,18,12,0.22)");
         gradient.addColorStop(1, "rgba(20,18,12,0)");
         g.fillStyle = gradient;
-        g.fillRect(x, y0, 2 + rnd() * 4, length);
+        g.fillRect(x, top, 2 + random() * 4, length);
       }
       // 발에 차이고 물걸레에 젖은 아랫단
       const grime = g.createLinearGradient(0, H * 0.72, 0, H);
@@ -38,13 +38,13 @@ export function makeBinBodyTexture(bin: TrashBin) {
       g.strokeStyle = "rgba(230,235,240,0.18)";
       g.lineWidth = 1;
       for (let i = 0; i < 40; i++) {
-        const x = rnd() * W,
-          y = rnd() * H,
-          l = 6 + rnd() * 30,
-          a = (rnd() - 0.5) * 0.9;
+        const x = random() * W,
+          y = random() * H,
+          length = 6 + random() * 30,
+          angle = (random() - 0.5) * 0.9;
         g.beginPath();
         g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+        g.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
         g.stroke();
       }
       // 반쯤 뜯긴 관리 스티커
@@ -152,11 +152,11 @@ export function makeBinSignTexture(bin: TrashBin) {
       g.font = `24px ${SIGN_FONT}`;
       g.fillStyle = "#3a3d42";
       g.fillText(isPlastic ? "PET · PP · PE 용기류" : "휴지 · 마스크 · 나무젓가락 · 종량제 봉투", W / 2, 556);
-      const rnd = createRandom(isPlastic ? 91 : 93);
+      const random = createRandom(isPlastic ? 91 : 93);
       g.globalAlpha = 0.18;
       for (let i = 0; i < 60; i++) {
-        g.fillStyle = rnd() > 0.5 ? "#2b2a25" : "#efe6c8";
-        g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 30, 1 + rnd() * 3);
+        g.fillStyle = random() > 0.5 ? "#2b2a25" : "#efe6c8";
+        g.fillRect(random() * W, random() * H, 2 + random() * 30, 1 + random() * 3);
       }
       g.globalAlpha = 1;
     },
@@ -169,18 +169,18 @@ export function makeFloorStainTexture() {
   return makeCachedCanvasTexture(
     "workLampBinStain",
     (g) => {
-      const rnd = createRandom(404);
+      const random = createRandom(404);
       for (let i = 0; i < 9; i++) {
-        const x = 60 + rnd() * 136,
-          y = 60 + rnd() * 136,
-          r = 20 + rnd() * 60;
+        const x = 60 + random() * 136,
+          y = 60 + random() * 136,
+          r = 20 + random() * 60;
         const gradient = g.createRadialGradient(x, y, 0, x, y, r);
         gradient.addColorStop(0, "rgba(22,18,12,0.5)");
         gradient.addColorStop(0.7, "rgba(22,18,12,0.28)");
         gradient.addColorStop(1, "rgba(22,18,12,0)");
         g.fillStyle = gradient;
         g.beginPath();
-        g.ellipse(x, y, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, Math.PI * 2);
+        g.ellipse(x, y, r, r * (0.5 + random() * 0.5), random() * 3, 0, Math.PI * 2);
         g.fill();
       }
     },

@@ -15,7 +15,6 @@ export interface MangaStyle {
   hideShellLines: boolean;
   /** 텍스처 잔결 펴기. null 이면 원래 텍스처 */
   flatten: FlattenSettings | null;
-  /** 팔레트·밝은 조를 입힐 구역과 팔레트. null 이면 색은 원래대로 */
   /** 팔레트·밝은 조를 입힐지 — 어느 구역에 입힐지는 게임이 정한다(app/MangaScene) */
   paletteOn: boolean;
 }
@@ -24,8 +23,8 @@ const SCREEN_SATURATION = 0.95;
 
 // 색 고르개의 16진수를 곱하는 숫자 그대로 읽는다(#e6e3f2 → 0.90, 0.89, 0.95)
 const hexToFactors = (hex: string): [number, number, number] => {
-  const n = parseInt(hex.slice(1), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const packed = parseInt(hex.slice(1), 16);
+  return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255];
 };
 
 /**
@@ -47,12 +46,12 @@ export function useMangaStyle(enabled: boolean): MangaStyle | null {
     grade: { value: 1, min: 0, max: 1, step: 0.05, label: "색보정" },
     exposure: { value: 1, min: 0.6, max: 1.2, step: 0.01, label: "보정밝기" },
     cool: { value: 0.35, min: 0, max: 1, step: 0.05, label: "그늘차가움" },
-    // 열쇠 이름을 바꿨다 — 앞 판의 저장값(0.6·0.3)이 새 기본값을 덮지 않게
+    // 앞 판과 다른 열쇠를 쓴다 — 앞 판의 저장값(0.6·0.3)이 새 기본값을 덮지 않게
     midLift: { value: 0.15, min: 0, max: 1, step: 0.05, label: "중간밝기" },
   });
   const paint = useSavedControls("화풍(재질)", {
     paint: { value: true, label: "칠한툰" },
-    // 열쇠 이름을 바꿨다 — 앞 판의 저장값(나주)이 새 기본값을 덮지 않게
+    // 앞 판과 다른 열쇠를 쓴다 — 앞 판의 저장값(나주)이 새 기본값을 덮지 않게
     shadeRamp: { value: "najuIndoor", options: RAMP_OPTIONS, label: "명암계단" },
     detail: { value: 0.3, min: 0, max: 1, step: 0.05, label: "잔결남김" },
     flatten: { value: 4, min: 1, max: 7, step: 0.5, label: "펴는넓이" },
@@ -67,10 +66,10 @@ export function useMangaStyle(enabled: boolean): MangaStyle | null {
   // 「사실색」 팔레트(engine/manga/palette)와 밝은 조. 전체에 노란 기운을 씌우지 않는다 — 빛은 중성
   const tones = useSavedControls("화풍(팔레트)", {
     on: { value: true, label: "켜기" },
-    // 열쇠 이름을 바꿨다 — 앞 판의 저장값(0.5)이 새 기본값을 덮지 않게. 그늘이 더 떠야 등 줄무늬 그림자가 덜 튄다
+    // 앞 판과 다른 열쇠를 쓴다 — 앞 판의 저장값(0.5)이 새 기본값을 덮지 않게. 그늘이 더 떠야 등 줄무늬 그림자가 덜 튄다
     shadowLevel: { value: 0.62, min: 0.2, max: 0.9, step: 0.02, label: "그림자밝기" },
     keyRef: { value: 1.3, min: 0.3, max: 3, step: 0.05, label: "기준빛" },
-    // 열쇠 이름을 바꿨다 — 앞 판의 저장값(0.1)이 새 기본값을 덮지 않게. 켠 스탠드의 빛 웅덩이가 보여야 켬/끔이 갈린다
+    // 앞 판과 다른 열쇠를 쓴다 — 앞 판의 저장값(0.1)이 새 기본값을 덮지 않게. 켠 스탠드의 빛 웅덩이가 보여야 켬/끔이 갈린다
     lampPool: { value: 0.35, min: 0, max: 1, step: 0.05, label: "빛웅덩이" },
   });
   const isOn = enabled && look.on;

@@ -50,7 +50,7 @@ export function useSystemControls() {
 /**
  * 「1인칭 몸」·「놓기 미리보기」·「겨냥 강조」.
  * 겨냥 강조는 글자 대신 물건 자체로 알린다 — 살짝 커지고 스스로 빛나 Bloom(임계 0.85)이 외곽을 번지게 한다.
- * color·strength·grow 가 HighlightSettings 필드와 같아 벽함 속 부품에 그대로 넘긴다.
+ * color·strength·grow 가 AimHighlightSettings 필드와 같아 벽함 속 부품에 그대로 넘긴다.
  */
 export function useInteractionControls() {
   // 아직 아바타 눈높이가 안 맞아 1인칭 몸은 기본 꺼짐 — 켜면 내려다볼 때 가슴이 화면을 막는다.

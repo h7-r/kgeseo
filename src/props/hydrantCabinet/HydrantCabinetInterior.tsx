@@ -45,7 +45,7 @@ const anchorScratch = new THREE.Vector3();
 
 /**
  * 관창이 「꺼내라」로 빛나는 동안 — 배전반 선 셋을 잇고 차단기를 올린 뒤, 아직 함에 걸려 있을 때.
- * 들면 꺼지고 배전반 구멍만 남아 빛난다(11/12). 빛무리는 함 속에 두어 닫힌 문이 가린다.
+ * 들면 꺼지고 배전반 구멍만 남아 빛난다. 빛무리는 함 속에 두어 닫힌 문이 가린다.
  */
 const isNozzleWaiting = () => isNozzleReleasable() && getNozzleLocation() === "cabinet";
 const readNozzlePulse = attentionPulse(isNozzleWaiting);

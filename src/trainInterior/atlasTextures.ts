@@ -14,21 +14,21 @@ export const ATLAS_GRID = 4;
 const ATLAS_CELL = 256;
 const ATLAS_SIZE = ATLAS_GRID * ATLAS_CELL;
 
-type DrawCell = (g: CanvasRenderingContext2D, cell: number, rnd: () => number) => void;
+type DrawCell = (g: CanvasRenderingContext2D, cell: number, random: () => number) => void;
 
 function drawAtlas(g: CanvasRenderingContext2D, seedOf: (index: number) => number, drawCell: DrawCell) {
   g.fillStyle = "#ffffff";
   g.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
   for (let row = 0; row < ATLAS_GRID; row++)
     for (let column = 0; column < ATLAS_GRID; column++) {
-      const rnd = createRandom(seedOf(row * ATLAS_GRID + column));
+      const random = createRandom(seedOf(row * ATLAS_GRID + column));
       g.save();
       // 칸 밖으로 무늬가 새지 않게 잘라 둔다.
       g.beginPath();
       g.rect(column * ATLAS_CELL, row * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL);
       g.clip();
       g.translate(column * ATLAS_CELL, row * ATLAS_CELL);
-      drawCell(g, ATLAS_CELL, rnd);
+      drawCell(g, ATLAS_CELL, random);
       g.restore();
     }
 }
@@ -52,17 +52,25 @@ function makeAtlasTexture(seedOf: (index: number) => number, drawCell: DrawCell)
 export function makeCrackTexture(): THREE.CanvasTexture {
   return makeAtlasTexture(
     (index) => index * 431 + 53,
-    (g, cell, rnd) => {
+    (g, cell, random) => {
       // 아주 옅은 도장면 결. 없으면 플라스틱이 너무 매끈하다
       for (let i = 0; i < 60; i++)
-        drawRoundStain(g, cell, rnd() * cell, rnd() * cell, 10 + rnd() * 40, "80,76,70", 0.015 + rnd() * 0.02);
+        drawRoundStain(
+          g,
+          cell,
+          random() * cell,
+          random() * cell,
+          10 + random() * 40,
+          "80,76,70",
+          0.015 + random() * 0.02,
+        );
 
       const drawCrack = (x: number, y: number, angle: number, length: number, depth: number) => {
         if (depth <= 0 || length < 4) return;
         const nx = x + Math.cos(angle) * length,
           ny = y + Math.sin(angle) * length;
-        const mx = (x + nx) / 2 + (rnd() - 0.5) * length * 0.3,
-          my = (y + ny) / 2 + (rnd() - 0.5) * length * 0.3;
+        const mx = (x + nx) / 2 + (random() - 0.5) * length * 0.3,
+          my = (y + ny) / 2 + (random() - 0.5) * length * 0.3;
         g.strokeStyle = `rgba(24,20,16,${0.5 + depth * 0.08})`;
         g.lineWidth = 0.9 + depth * 0.35;
         g.beginPath();
@@ -75,40 +83,40 @@ export function makeCrackTexture(): THREE.CanvasTexture {
         g.moveTo(x + 0.8, y + 0.8);
         g.quadraticCurveTo(mx + 0.8, my + 0.8, nx + 0.8, ny + 0.8);
         g.stroke();
-        drawCrack(nx, ny, angle + (rnd() - 0.5) * 1.1, length * 0.68, depth - 1);
-        if (rnd() < 0.55) drawCrack(nx, ny, angle + (rnd() - 0.5) * 2.2, length * 0.5, depth - 1);
+        drawCrack(nx, ny, angle + (random() - 0.5) * 1.1, length * 0.68, depth - 1);
+        if (random() < 0.55) drawCrack(nx, ny, angle + (random() - 0.5) * 2.2, length * 0.5, depth - 1);
       };
 
       // 칸마다 1~3줄기. 가장자리에서 시작하는 게 자연스럽다
-      const crackCount = 1 + ((rnd() * 3) | 0);
+      const crackCount = 1 + ((random() * 3) | 0);
       for (let i = 0; i < crackCount; i++) {
-        const edge = (rnd() * 4) | 0;
+        const edge = (random() * 4) | 0;
         let x: number, y: number;
         if (edge === 0) {
-          x = rnd() * cell;
+          x = random() * cell;
           y = 0;
         } else if (edge === 1) {
           x = cell;
-          y = rnd() * cell;
+          y = random() * cell;
         } else if (edge === 2) {
-          x = rnd() * cell;
+          x = random() * cell;
           y = cell;
         } else {
           x = 0;
-          y = rnd() * cell;
+          y = random() * cell;
         }
-        drawCrack(x, y, rnd() * 6.2832, 30 + rnd() * 40, 3 + ((rnd() * 2) | 0));
+        drawCrack(x, y, random() * 6.2832, 30 + random() * 40, 3 + ((random() * 2) | 0));
       }
 
       // 모서리 도장 벗겨짐
-      const chipCount = (rnd() * 4) | 0;
+      const chipCount = (random() * 4) | 0;
       for (let i = 0; i < chipCount; i++) {
-        const nearSide = rnd() < 0.5;
-        const x = nearSide ? (rnd() < 0.5 ? rnd() * 30 : cell - rnd() * 30) : rnd() * cell;
-        const y = nearSide ? rnd() * cell : rnd() < 0.5 ? rnd() * 30 : cell - rnd() * 30;
-        g.fillStyle = `rgba(60,54,46,${0.15 + rnd() * 0.15})`;
+        const nearSide = random() < 0.5;
+        const x = nearSide ? (random() < 0.5 ? random() * 30 : cell - random() * 30) : random() * cell;
+        const y = nearSide ? random() * cell : random() < 0.5 ? random() * 30 : cell - random() * 30;
+        g.fillStyle = `rgba(60,54,46,${0.15 + random() * 0.15})`;
         g.beginPath();
-        g.ellipse(x, y, 3 + rnd() * 6, 2 + rnd() * 4, rnd() * 3, 0, 6.2832);
+        g.ellipse(x, y, 3 + random() * 6, 2 + random() * 4, random() * 3, 0, 6.2832);
         g.fill();
       }
     },
@@ -131,7 +139,7 @@ const SPILL_COLORS = [
 export function makeSeatFabricTexture(): THREE.CanvasTexture {
   return makeAtlasTexture(
     (index) => index * 761 + 17,
-    (g, cell, rnd) => {
+    (g, cell, random) => {
       // 세로 골 — 천이라는 걸 알려 준다
       for (let x = 0; x < cell; x += 7) {
         g.fillStyle = "rgba(96,90,82,0.07)";
@@ -141,8 +149,8 @@ export function makeSeatFabricTexture(): THREE.CanvasTexture {
       }
       // 미세한 점 노이즈. 없으면 플라스틱처럼 매끈해 보인다
       for (let i = 0; i < 520; i++) {
-        g.fillStyle = `rgba(110,104,96,${0.02 + rnd() * 0.03})`;
-        g.fillRect(rnd() * cell, rnd() * cell, 1, 1 + rnd() * 1.4);
+        g.fillStyle = `rgba(110,104,96,${0.02 + random() * 0.03})`;
+        g.fillRect(random() * cell, random() * cell, 1, 1 + random() * 1.4);
       }
       // 몸이 닿아 반들거리는 가운데
       const worn = g.createRadialGradient(cell / 2, cell * 0.55, 0, cell / 2, cell * 0.55, cell * 0.5);
@@ -152,22 +160,22 @@ export function makeSeatFabricTexture(): THREE.CanvasTexture {
       g.fillRect(0, 0, cell, cell);
 
       // 전부 얼룩투성이면 가짜로 보인다. 완전히 깨끗한 자리는 드물게.
-      const spillCount = rnd() < 0.15 ? 0 : rnd() < 0.7 ? 1 : 2;
+      const spillCount = random() < 0.15 ? 0 : random() < 0.7 ? 1 : 2;
       for (let i = 0; i < spillCount; i++) {
-        const x = 34 + rnd() * (cell - 68),
-          y = 28 + rnd() * (cell - 78), // 아래로 흘러내릴 여백
-          size = 16 + rnd() * 26;
-        const rgb = SPILL_COLORS[(rnd() * SPILL_COLORS.length) | 0];
-        drawSpill(g, x, y, size, rgb, rnd);
+        const x = 34 + random() * (cell - 68),
+          y = 28 + random() * (cell - 78), // 아래로 흘러내릴 여백
+          size = 16 + random() * 26;
+        const rgb = SPILL_COLORS[(random() * SPILL_COLORS.length) | 0];
+        drawSpill(g, x, y, size, rgb, random);
       }
 
       // 뜯어진 시트 0~2개 — 찢긴 구멍 + 드러난 폼 + 삐져나온 실밥
-      const tearCount = rnd() < 0.72 ? 1 + ((rnd() * 2) | 0) : 0;
+      const tearCount = random() < 0.72 ? 1 + ((random() * 2) | 0) : 0;
       for (let i = 0; i < tearCount; i++) {
-        const x = 40 + rnd() * (cell - 80),
-          y = 40 + rnd() * (cell - 80),
-          len = 22 + rnd() * 44,
-          angle = rnd() * 6.2832;
+        const x = 40 + random() * (cell - 80),
+          y = 40 + random() * (cell - 80),
+          tearLength = 22 + random() * 44,
+          angle = random() * 6.2832;
         g.save();
         g.translate(x, y);
         g.rotate(angle);
@@ -176,9 +184,9 @@ export function makeSeatFabricTexture(): THREE.CanvasTexture {
         const points = 9;
         for (let k = 0; k <= points; k++) {
           const a = (k / points) * 6.2832;
-          const rr = (k % 2 ? len * 0.14 : len * 0.5) * (0.55 + rnd() * 0.55);
-          const px = Math.cos(a) * rr * 1.7,
-            py = Math.sin(a) * rr * 0.45;
+          const radius = (k % 2 ? tearLength * 0.14 : tearLength * 0.5) * (0.55 + random() * 0.55);
+          const px = Math.cos(a) * radius * 1.7,
+            py = Math.sin(a) * radius * 0.45;
           if (k) g.lineTo(px, py);
           else g.moveTo(px, py);
         }
@@ -188,9 +196,9 @@ export function makeSeatFabricTexture(): THREE.CanvasTexture {
         g.beginPath();
         for (let k = 0; k <= 7; k++) {
           const a = (k / 7) * 6.2832;
-          const rr = len * 0.3 * (0.5 + rnd() * 0.5);
-          const px = Math.cos(a) * rr * 1.5,
-            py = Math.sin(a) * rr * 0.4;
+          const radius = tearLength * 0.3 * (0.5 + random() * 0.5);
+          const px = Math.cos(a) * radius * 1.5,
+            py = Math.sin(a) * radius * 0.4;
           if (k) g.lineTo(px, py);
           else g.moveTo(px, py);
         }
@@ -198,15 +206,15 @@ export function makeSeatFabricTexture(): THREE.CanvasTexture {
         g.fill();
         g.fillStyle = "rgba(120,104,70,0.4)";
         g.beginPath();
-        g.ellipse(0, len * 0.08, len * 0.3, len * 0.1, 0, 0, 6.2832);
+        g.ellipse(0, tearLength * 0.08, tearLength * 0.3, tearLength * 0.1, 0, 0, 6.2832);
         g.fill();
         g.strokeStyle = "rgba(38,32,26,0.6)";
         g.lineWidth = 1;
         for (let k = 0; k < 6; k++) {
-          const a = (rnd() - 0.5) * 3.2;
+          const a = (random() - 0.5) * 3.2;
           g.beginPath();
-          g.moveTo((rnd() - 0.5) * len, 0);
-          g.lineTo(Math.cos(a) * len * 0.7, Math.sin(a) * len * 0.3 - rnd() * 7);
+          g.moveTo((random() - 0.5) * tearLength, 0);
+          g.lineTo(Math.cos(a) * tearLength * 0.7, Math.sin(a) * tearLength * 0.3 - random() * 7);
           g.stroke();
         }
         g.restore();
@@ -233,7 +241,7 @@ export function makeBrokenLampTexture(): THREE.CanvasTexture {
       drawAtlas(
         g,
         (index) => index * 271 + 89,
-        (g, cell, rnd) => {
+        (g, cell, random) => {
           // 관 여러 개의 세로 결
           for (let x = 0; x < cell; x += cell / 4) {
             g.fillStyle = "rgba(180,180,175,0.06)";
@@ -243,24 +251,24 @@ export function makeBrokenLampTexture(): THREE.CanvasTexture {
           }
 
           // 누렇게 뜬 그을음·벌레 자국
-          const sootCount = 1 + ((rnd() * 3) | 0);
+          const sootCount = 1 + ((random() * 3) | 0);
           for (let i = 0; i < sootCount; i++)
             drawRoundStain(
               g,
               cell,
-              rnd() * cell,
-              rnd() * cell,
-              20 + rnd() * 50,
-              rnd() < 0.5 ? "150,130,70" : "60,54,44",
-              0.06 + rnd() * 0.08,
+              random() * cell,
+              random() * cell,
+              20 + random() * 50,
+              random() < 0.5 ? "150,130,70" : "60,54,44",
+              0.06 + random() * 0.08,
             );
 
           // 충격점. 거미줄이 아니라 큰 파편으로 쪼개진다 — 방사 균열 사이사이가 조각 하나다.
-          const cx = cell * (0.32 + rnd() * 0.36),
-            cy = cell * (0.32 + rnd() * 0.36);
-          const rayCount = 5 + ((rnd() * 3) | 0);
+          const cx = cell * (0.32 + random() * 0.36),
+            cy = cell * (0.32 + random() * 0.36);
+          const rayCount = 5 + ((random() * 3) | 0);
           const angles: number[] = [];
-          for (let i = 0; i < rayCount; i++) angles.push((i / rayCount) * 6.2832 + (rnd() - 0.5) * 0.7);
+          for (let i = 0; i < rayCount; i++) angles.push((i / rayCount) * 6.2832 + (random() - 0.5) * 0.7);
           angles.sort((a, b) => a - b);
           const reach = cell * 1.5; // 칸 밖까지 채우고 clip 으로 자른다
 
@@ -268,21 +276,21 @@ export function makeBrokenLampTexture(): THREE.CanvasTexture {
           for (let i = 0; i < angles.length; i++) {
             const a1 = angles[i],
               a2 = angles[(i + 1) % angles.length] + (i + 1 >= angles.length ? 6.2832 : 0);
-            const isMissing = rnd() < 0.22;
+            const isMissing = random() < 0.22;
             g.beginPath();
             g.moveTo(cx, cy);
             // 바깥 경계를 살짝 울퉁불퉁하게
             const segments = 3;
             for (let k = 0; k <= segments; k++) {
               const a = a1 + ((a2 - a1) * k) / segments;
-              const rr = reach * (0.85 + rnd() * 0.3);
-              g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+              const radius = reach * (0.85 + random() * 0.3);
+              g.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
             }
             g.closePath();
             if (isMissing) {
               g.fillStyle = "rgba(16,14,12,0.82)";
             } else {
-              const tint = (rnd() - 0.55) * 0.14; // -0.08 ~ +0.06
+              const tint = (random() - 0.55) * 0.14; // -0.08 ~ +0.06
               const v = Math.round(255 * (1 + tint));
               g.fillStyle = `rgba(${v},${v},${Math.round(v * 0.99)},0.9)`;
             }
@@ -291,13 +299,13 @@ export function makeBrokenLampTexture(): THREE.CanvasTexture {
 
           // 조각 경계 — 어두운 금 + 옆에 밝은 단면
           for (const a of angles) {
-            const rr = reach;
-            const ex = cx + Math.cos(a) * rr,
-              ey = cy + Math.sin(a) * rr;
-            const mx = cx + Math.cos(a) * rr * 0.5 + (rnd() - 0.5) * 12,
-              my = cy + Math.sin(a) * rr * 0.5 + (rnd() - 0.5) * 12;
+            const radius = reach;
+            const ex = cx + Math.cos(a) * radius,
+              ey = cy + Math.sin(a) * radius;
+            const mx = cx + Math.cos(a) * radius * 0.5 + (random() - 0.5) * 12,
+              my = cy + Math.sin(a) * radius * 0.5 + (random() - 0.5) * 12;
             g.strokeStyle = "rgba(32,30,26,0.65)";
-            g.lineWidth = 1 + rnd() * 1.2;
+            g.lineWidth = 1 + random() * 1.2;
             g.beginPath();
             g.moveTo(cx, cy);
             g.quadraticCurveTo(mx, my, ex, ey);
@@ -313,7 +321,7 @@ export function makeBrokenLampTexture(): THREE.CanvasTexture {
           // 완전히 부서진 중심
           g.fillStyle = "rgba(14,12,10,0.7)";
           g.beginPath();
-          g.arc(cx, cy, 3 + rnd() * 4, 0, 6.2832);
+          g.arc(cx, cy, 3 + random() * 4, 0, 6.2832);
           g.fill();
         },
       ),

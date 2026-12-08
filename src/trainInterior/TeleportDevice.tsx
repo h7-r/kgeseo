@@ -184,14 +184,14 @@ export default function TeleportDevice({ outline }: TeleportDeviceProps) {
     const pulse = 0.5 + 0.5 * Math.sin(t * controls.pulseSpeed);
     const core = coreRef.current;
     if (core) {
-      const s = controls.coreSize * (0.88 + 0.24 * pulse);
-      core.scale.set(s, s, 1);
+      const size = controls.coreSize * (0.88 + 0.24 * pulse);
+      core.scale.set(size, size, 1);
       core.material.opacity = Math.min(1, controls.coreIntensity * (0.65 + 0.35 * pulse));
     }
     const halo = haloRef.current;
     if (halo) {
-      const s = controls.haloSize * (0.94 + 0.12 * pulse);
-      halo.scale.set(s, s, 1);
+      const size = controls.haloSize * (0.94 + 0.12 * pulse);
+      halo.scale.set(size, size, 1);
       halo.material.opacity = Math.min(1, controls.haloIntensity * (0.55 + 0.3 * pulse));
     }
     if (lightRef.current) lightRef.current.intensity = controls.lightIntensity * (0.7 + 0.5 * pulse);

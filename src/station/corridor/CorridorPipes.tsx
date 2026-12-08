@@ -8,28 +8,6 @@ import { TOON_GRADIENT, type OutlineValues } from "@/engine/toon";
 
 import { computeCorridorDepthBrightness, type CorridorDepthRule } from "./corridorLighting";
 
-/** z축을 따라 뻗는 파이프. CylinderGeometry 는 Y축 방향이라 X로 90° 눕힌다. */
-function buildPipeGeometry(radius: number, z0: number, z1: number, x: number, y: number, lengthSegments = 24) {
-  const length = Math.abs(z1 - z0);
-  const g = new THREE.CylinderGeometry(radius, radius, length, 8, lengthSegments);
-  g.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2));
-  g.translate(x, y, (z0 + z1) / 2);
-  return g;
-}
-
-/** 합친 지오에 정점 z 위치로 밝기를 칠한다. 정점색은 재질 색에 곱해져 한 덩어리 안에서도 z 따라 밝기가 달라진다. */
-function applyDepthColors(geometry: THREE.BufferGeometry | null, brightnessAt: (z: number) => number) {
-  if (!geometry) return geometry;
-  const position = geometry.attributes.position;
-  const colors = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    const brightness = brightnessAt(position.getZ(i));
-    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = brightness;
-  }
-  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return geometry;
-}
-
 interface CorridorPipesProps {
   x0?: number;
   x1?: number;
@@ -210,4 +188,26 @@ export default function CorridorPipes({
       </mesh>
     </group>
   );
+}
+
+/** z축을 따라 뻗는 파이프. CylinderGeometry 는 Y축 방향이라 X로 90° 눕힌다. */
+function buildPipeGeometry(radius: number, z0: number, z1: number, x: number, y: number, lengthSegments = 24) {
+  const length = Math.abs(z1 - z0);
+  const geometry = new THREE.CylinderGeometry(radius, radius, length, 8, lengthSegments);
+  geometry.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+  geometry.translate(x, y, (z0 + z1) / 2);
+  return geometry;
+}
+
+/** 합친 지오에 정점 z 위치로 밝기를 칠한다. 정점색은 재질 색에 곱해져 한 덩어리 안에서도 z 따라 밝기가 달라진다. */
+function applyDepthColors(geometry: THREE.BufferGeometry | null, brightnessAt: (z: number) => number) {
+  if (!geometry) return geometry;
+  const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const brightness = brightnessAt(position.getZ(i));
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = brightness;
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }

@@ -125,17 +125,20 @@ export default function CoffeeVendingMachine({
   // 위→아래: 포스터 / 버튼 / 종이컵 배출부 / 광고
   const ceiling = height - TRIM - 0.56;
   const floor = TRIM + 0.15;
-  const adHeight0 = 1.25;
-  const trayHeight0 = 1.4;
-  const controlHeight0 = 1.5;
+  const baseAdHeight = 1.25;
+  const baseTrayHeight = 1.4;
+  const baseControlHeight = 1.5;
 
   // 높이를 줄이면 맨 위 포스터 자리가 음수가 된다. 포스터 몫을 먼저 떼고 남는 만큼만 세 줄이 비율대로 나눈다.
   const innerHeight = ceiling - floor;
   const minPosterHeight = 0.5;
-  const shrink = Math.min(1, Math.max(0, innerHeight - minPosterHeight) / (adHeight0 + trayHeight0 + controlHeight0));
-  const adHeight = adHeight0 * shrink;
-  const trayHeight = trayHeight0 * shrink;
-  const controlHeight = controlHeight0 * shrink;
+  const shrink = Math.min(
+    1,
+    Math.max(0, innerHeight - minPosterHeight) / (baseAdHeight + baseTrayHeight + baseControlHeight),
+  );
+  const adHeight = baseAdHeight * shrink;
+  const trayHeight = baseTrayHeight * shrink;
+  const controlHeight = baseControlHeight * shrink;
 
   const adBottom = floor;
   const adTop = adBottom + adHeight;

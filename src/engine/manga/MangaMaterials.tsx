@@ -96,56 +96,65 @@ export default function MangaMaterials(props: MangaMaterialsProps) {
     const zoneOfMaterial = new Map<THREE.MeshToonMaterial, string>();
 
     const restoreHidden = () => {
-      hidden.forEach((m) => {
-        m.visible = true;
+      hidden.forEach((material) => {
+        material.visible = true;
       });
       hidden.clear();
     };
     const restoreMaps = () => {
-      swapped.forEach((m) => {
-        const source = m.map && sourceOf.get(m.map);
-        if (source) m.map = source;
+      swapped.forEach((material) => {
+        const source = material.map && sourceOf.get(material.map);
+        if (source) material.map = source;
       });
       swapped.clear();
     };
     const restoreColors = (keep: (zone: string | undefined) => boolean) => {
-      repainted.forEach(({ original, applied, vertexColorsOff }, m) => {
-        if (keep(zoneOfMaterial.get(m))) return;
-        if (m.color.equals(applied)) m.color.copy(original);
+      repainted.forEach(({ original, applied, vertexColorsOff }, material) => {
+        if (keep(zoneOfMaterial.get(material))) return;
+        if (material.color.equals(applied)) material.color.copy(original);
         if (vertexColorsOff) {
-          m.vertexColors = true;
-          m.needsUpdate = true;
+          material.vertexColors = true;
+          material.needsUpdate = true;
         }
-        if (offsetAdded.delete(m)) m.polygonOffset = false;
-        repainted.delete(m);
+        if (offsetAdded.delete(material)) material.polygonOffset = false;
+        repainted.delete(material);
       });
-      lampOriginals.forEach(({ original, applied }, m) => {
-        if (keep(m.userData.mangaZone)) return;
-        if (m.color.equals(applied)) m.color.copy(original);
-        lampOriginals.delete(m);
+      lampOriginals.forEach(({ original, applied }, material) => {
+        if (keep(material.userData.mangaZone)) return;
+        if (material.color.equals(applied)) material.color.copy(original);
+        lampOriginals.delete(material);
       });
     };
 
-    const repaint = (m: THREE.MeshToonMaterial, mesh: THREE.Mesh, map: THREE.Texture | null, zone: PaletteZone) => {
-      const known = repainted.get(m);
-      if (known && m.color.equals(known.applied)) return false;
+    const repaint = (
+      material: THREE.MeshToonMaterial,
+      mesh: THREE.Mesh,
+      map: THREE.Texture | null,
+      zone: PaletteZone,
+    ) => {
+      const known = repainted.get(material);
+      if (known && material.color.equals(known.applied)) return false;
       // 처음 보거나, 넣은 색이 아니면(React 가 팀 값을 다시 넣었다) 지금 색이 원래 색이다
-      const original = m.color.clone();
+      const original = material.color.clone();
       const textureTint = textureAverage(map);
-      const vertexTint = m.vertexColors ? vertexColorAverage(mesh.geometry) : new THREE.Color(1, 1, 1);
+      const vertexTint = material.vertexColors ? vertexColorAverage(mesh.geometry) : new THREE.Color(1, 1, 1);
       const seen = original.clone().multiply(textureTint).multiply(vertexTint);
-      const target = paletteColor(m, seen);
+      const target = paletteColor(material, seen);
       if (!target) {
-        repainted.set(m, { original, applied: original.clone(), vertexColorsOff: known?.vertexColorsOff ?? false });
+        repainted.set(material, {
+          original,
+          applied: original.clone(),
+          vertexColorsOff: known?.vertexColorsOff ?? false,
+        });
         return false;
       }
       // 물건의 꼭짓점 색은 면마다 달라(낡음·찌그러짐) 밝은 칠 위에서 삼각형 얼룩이 된다 — 걷고 깨끗한 칠로.
       // 밝은 조 구역만 — 복도는 꼭짓점 색에 깊이 어둠이 구워져 있어 걷으면 물건이 하얗게 뜬다
       const vertexColorsOff =
-        (known?.vertexColorsOff ?? false) || (!zone.bakedDepth && !target.surface && m.vertexColors);
-      if (vertexColorsOff && m.vertexColors) {
-        m.vertexColors = false;
-        m.needsUpdate = true;
+        (known?.vertexColorsOff ?? false) || (!zone.bakedDepth && !target.surface && material.vertexColors);
+      if (vertexColorsOff && material.vertexColors) {
+        material.vertexColors = false;
+        material.needsUpdate = true;
       }
       // 넓은 면의 꼭짓점 색은 남긴다. 밝은 조 구역만 그 평균으로 나눈다 — 복도는 꼭짓점 색에 깊이 어둠이 구워져 있다
       // 넓은 면은 꼭짓점 색(얼룩·깊이 어둠) 평균으로 나눠 바탕을 표의 색에 맞춘다 — 깊이 어둠의 비율은 그대로 남는다
@@ -153,28 +162,28 @@ export default function MangaMaterials(props: MangaMaterialsProps) {
       const toned = target.color.clone().multiplyScalar(zone.tone ?? 1);
       const applied = target.perceived ? compensate(toned, textureTint, keptVertexTint) : toned;
       // 벽에 붙은 물건(받침·함)이 벽과 같은 면에 있으면 밝은 벽 위에서 깜빡인다 — 물건이 벽보다 살짝 앞에 그려지게
-      if (!target.surface && !m.polygonOffset) {
-        m.polygonOffset = true;
-        m.polygonOffsetFactor = -1;
-        m.polygonOffsetUnits = -1;
-        offsetAdded.add(m);
+      if (!target.surface && !material.polygonOffset) {
+        material.polygonOffset = true;
+        material.polygonOffsetFactor = -1;
+        material.polygonOffsetUnits = -1;
+        offsetAdded.add(material);
       }
-      m.color.copy(applied);
-      repainted.set(m, { original, applied: applied.clone(), vertexColorsOff });
-      zoneOfMaterial.set(m, zone.name);
+      material.color.copy(applied);
+      repainted.set(material, { original, applied: applied.clone(), vertexColorsOff });
+      zoneOfMaterial.set(material, zone.name);
       return true;
     };
 
     // 스탠드 전구·갓 안쪽 — 켬/끔 색. 원래 색은 칠한 재질과 같은 표에 기억한다
     const lampOriginals = new Map<THREE.MeshBasicMaterial, Repainted>();
-    const recolorLampPart = (m: THREE.MeshBasicMaterial, zone: string) => {
-      const known = lampOriginals.get(m);
-      if (known && m.color.equals(known.applied)) return false;
-      const color = lampPartColor(m);
+    const recolorLampPart = (material: THREE.MeshBasicMaterial, zone: string) => {
+      const known = lampOriginals.get(material);
+      if (known && material.color.equals(known.applied)) return false;
+      const color = lampPartColor(material);
       if (!color) return false;
-      lampOriginals.set(m, { original: m.color.clone(), applied: color.clone(), vertexColorsOff: false });
-      m.userData.mangaZone = zone;
-      m.color.copy(color);
+      lampOriginals.set(material, { original: material.color.clone(), applied: color.clone(), vertexColorsOff: false });
+      material.userData.mangaZone = zone;
+      material.color.copy(color);
       return true;
     };
 
@@ -182,29 +191,29 @@ export default function MangaMaterials(props: MangaMaterialsProps) {
     const visit = (object: THREE.Object3D, zone: PaletteZone | null) => {
       const { flatten, hideShellLines } = settings.current;
       let changed = false;
-      for (const m of materialsOf(object)) {
-        if (m instanceof THREE.MeshToonMaterial) {
-          if (isAvatarMaterial(m)) continue;
-          if (paintToonMaterial(m, zone?.name ?? null)) changed = true;
-          const source = m.map ? (sourceOf.get(m.map) ?? m.map) : null;
-          if (zone?.lit && repaint(m, object as THREE.Mesh, source, zone)) changed = true;
+      for (const material of materialsOf(object)) {
+        if (material instanceof THREE.MeshToonMaterial) {
+          if (isAvatarMaterial(material)) continue;
+          if (paintToonMaterial(material, zone?.name ?? null)) changed = true;
+          const source = material.map ? (sourceOf.get(material.map) ?? material.map) : null;
+          if (zone?.lit && repaint(material, object as THREE.Mesh, source, zone)) changed = true;
           if (!flatten || !source || bakes >= BAKES_PER_SWEEP) continue;
           const flat = flattenTexture(gl, source, flatten);
           const next = flat ?? source;
-          if (next !== m.map) {
+          if (next !== material.map) {
             if (flat) {
               sourceOf.set(flat, source);
               bakes++;
             }
-            m.map = next;
-            swapped.add(m);
+            material.map = next;
+            swapped.add(material);
             changed = true;
           }
-        } else if (zone?.lit && m instanceof THREE.MeshBasicMaterial) {
-          if (recolorLampPart(m, zone.name)) changed = true;
-        } else if (hideShellLines && !hidden.has(m) && (isShellOutline(m) || isCreaseLine(m))) {
-          m.visible = false;
-          hidden.add(m);
+        } else if (zone?.lit && material instanceof THREE.MeshBasicMaterial) {
+          if (recolorLampPart(material, zone.name)) changed = true;
+        } else if (hideShellLines && !hidden.has(material) && (isShellOutline(material) || isCreaseLine(material))) {
+          material.visible = false;
+          hidden.add(material);
           changed = true;
         }
       }

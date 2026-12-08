@@ -173,7 +173,7 @@ const CLASS_BY_ORIGINAL: Record<string, PaletteClass> = {
 };
 
 const fromHex = (hex: string) => new THREE.Color(hex); // three 가 sRGB 16진수를 선형으로 읽는다
-const luminance = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const luminance = (color: THREE.Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
 
 /**
  * 갈래 없는 무채색 — 색 기운(폐역의 남색, 남색을 걷으면 남는 초록)을 다 걷어 중성 회색으로 한 칸 밝힌다.
@@ -210,11 +210,11 @@ export function paletteColor(material: THREE.MeshToonMaterial, seen: THREE.Color
   // 장면이 밝기를 곱해 넣은 색이면 곱하기 전 팀 색(userData.baseColor)으로 찾고, 그 밝기 비율을 새 색에도 곱한다
   const base = typeof material.userData.baseColor === "string" ? new THREE.Color(material.userData.baseColor) : null;
   const key = (base ?? material.color).getHexString();
-  const cls = CLASS_BY_MODEL.find(([path]) => model.endsWith(path))?.[1] ?? CLASS_BY_ORIGINAL[key] ?? null;
-  if (cls) {
-    const color = fromHex(PALETTE[cls]);
+  const paletteClass = CLASS_BY_MODEL.find(([path]) => model.endsWith(path))?.[1] ?? CLASS_BY_ORIGINAL[key] ?? null;
+  if (paletteClass) {
+    const color = fromHex(PALETTE[paletteClass]);
     if (base) color.multiplyScalar(luminance(material.color) / Math.max(1e-4, luminance(base)));
-    return { color, surface: SURFACE_CLASSES.has(cls), perceived: true };
+    return { color, surface: SURFACE_CLASSES.has(paletteClass), perceived: true };
   }
   if (material.map && Math.min(own.r, own.g, own.b) > 0.85) return null;
   const srgb = seen.clone().convertLinearToSRGB();
@@ -228,9 +228,9 @@ export function paletteColor(material: THREE.MeshToonMaterial, seen: THREE.Color
     return { color: fromHex(PALETTE.kraft), surface: false, perceived: true };
   // 쨍한 색(코르크·핀·포스트잇·증거 표지·소화전·전선) — 색상은 두고 채도·밝기만 판에 맞춘다
   if (chroma > 0.14) {
-    const s = Math.min(1, hsl.s * ACCENT_SATURATION);
+    const saturation = Math.min(1, hsl.s * ACCENT_SATURATION);
     return {
-      color: new THREE.Color().setHSL(hsl.h, s, 0.2 + hsl.l * 0.75).convertSRGBToLinear(),
+      color: new THREE.Color().setHSL(hsl.h, saturation, 0.2 + hsl.l * 0.75).convertSRGBToLinear(),
       surface: false,
       perceived: true,
     };
@@ -268,13 +268,14 @@ export function textureAverage(texture: THREE.Texture | null): THREE.Color {
   const image = texture.image as CanvasImageSource & { width?: number; height?: number };
   if (!image?.width || !image.height) return white;
   probeCanvas.width = probeCanvas.height = 8;
-  const g = probeCanvas.getContext("2d", { willReadFrequently: true });
-  if (!g) return white;
-  g.clearRect(0, 0, 8, 8);
-  g.drawImage(image, 0, 0, 8, 8);
-  const { data } = g.getImageData(0, 0, 8, 8);
+  const context = probeCanvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return white;
+  context.clearRect(0, 0, 8, 8);
+  context.drawImage(image, 0, 0, 8, 8);
+  const { data } = context.getImageData(0, 0, 8, 8);
   const sum = [0, 0, 0];
-  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
+  for (let i = 0; i < data.length; i += 4)
+    for (let channel = 0; channel < 3; channel++) sum[channel] += data[i + channel];
   const average = new THREE.Color(sum[0] / 64 / 255, sum[1] / 64 / 255, sum[2] / 64 / 255);
   if (texture.colorSpace === THREE.SRGBColorSpace) average.convertSRGBToLinear();
   averageCache.set(texture, average);

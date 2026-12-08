@@ -141,7 +141,7 @@ function makeCoinFaceTexture(pattern: CoinPattern, color: string, patternColor: 
   return makeCachedCanvasTexture(
     `coinFace|${pattern}:${color}:${patternColor}:${FACE_SEED}`,
     (g, S) => {
-      const rnd = createRandom(FACE_SEED * 131 + 9);
+      const random = createRandom(FACE_SEED * 131 + 9);
       const cx = S / 2;
       const cy = S / 2;
       const R = S * 0.46;
@@ -194,24 +194,24 @@ function makeCoinFaceTexture(pattern: CoinPattern, color: string, patternColor: 
       g.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
       g.clip();
       for (let i = 0; i < 9; i++) {
-        const x = rnd() * S;
-        const y = rnd() * S;
-        const r = 8 + rnd() * 26;
-        const tone = rnd() < 0.5 ? "255,255,255" : "20,16,8";
+        const x = random() * S;
+        const y = random() * S;
+        const r = 8 + random() * 26;
+        const tone = random() < 0.5 ? "255,255,255" : "20,16,8";
         const stain = g.createRadialGradient(x, y, 0, x, y, r);
-        stain.addColorStop(0, `rgba(${tone},${(0.05 + rnd() * 0.08).toFixed(3)})`);
+        stain.addColorStop(0, `rgba(${tone},${(0.05 + random() * 0.08).toFixed(3)})`);
         stain.addColorStop(1, `rgba(${tone},0)`);
         g.fillStyle = stain;
         g.fillRect(x - r, y - r, r * 2, r * 2);
       }
       for (let i = 0; i < 6; i++) {
-        g.strokeStyle = `rgba(30,22,10,${(0.08 + rnd() * 0.12).toFixed(3)})`;
-        g.lineWidth = 0.6 + rnd() * 1.1;
-        const x0 = rnd() * S;
-        const y0 = rnd() * S;
+        g.strokeStyle = `rgba(30,22,10,${(0.08 + random() * 0.12).toFixed(3)})`;
+        g.lineWidth = 0.6 + random() * 1.1;
+        const x0 = random() * S;
+        const y0 = random() * S;
         g.beginPath();
         g.moveTo(x0, y0);
-        g.lineTo(x0 + (rnd() - 0.5) * 60, y0 + (rnd() - 0.5) * 60);
+        g.lineTo(x0 + (random() - 0.5) * 60, y0 + (random() - 0.5) * 60);
         g.stroke();
       }
       g.restore();

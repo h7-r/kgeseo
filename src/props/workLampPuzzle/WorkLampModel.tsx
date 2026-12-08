@@ -35,15 +35,17 @@ function buildCageGeometry() {
   // 세로살 — 갓 테두리에서 밑 캡까지 안쪽으로 기울여 건다
   for (let i = 0; i < CAGE_BARS; i++) {
     const a = (i / CAGE_BARS) * Math.PI * 2;
-    const r0 = 0.215,
-      r1 = 0.1;
-    const start = new THREE.Vector3(Math.cos(a) * r0, 0.07, Math.sin(a) * r0);
-    const end = new THREE.Vector3(Math.cos(a) * r1, -0.4, Math.sin(a) * r1);
+    const topRadius = 0.215,
+      bottomRadius = 0.1;
+    const start = new THREE.Vector3(Math.cos(a) * topRadius, 0.07, Math.sin(a) * topRadius);
+    const end = new THREE.Vector3(Math.cos(a) * bottomRadius, -0.4, Math.sin(a) * bottomRadius);
     const span = new THREE.Vector3().subVectors(end, start);
-    const g = new THREE.CylinderGeometry(0.011, 0.011, span.length(), 5, 1);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.clone().normalize()));
-    g.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
-    pieces.push({ geometry: g });
+    const bar = new THREE.CylinderGeometry(0.011, 0.011, span.length(), 5, 1);
+    bar.applyQuaternion(
+      new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.clone().normalize()),
+    );
+    bar.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
+    pieces.push({ geometry: bar });
   }
   // 살이 모이는 밑 캡
   pieces.push({ geometry: new THREE.SphereGeometry(0.075, 12, 8), position: [0, -0.42, 0], scale: [1, 0.6, 1] });

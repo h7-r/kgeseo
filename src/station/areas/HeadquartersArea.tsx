@@ -98,20 +98,20 @@ export default function HeadquartersArea({
 
   // 손으로 만진 적이 없으면 Leva 공통값을 따른다
   const isLampOn = (id: string, fallback: boolean) => lobby.lamps[id] ?? fallback;
-  const cab = cabinets.common;
-  const drawers = computeCabinetDrawers(cab, cabinets.cabinets, lobby.drawers);
+  const cabinetCommon = cabinets.common;
+  const drawers = computeCabinetDrawers(cabinetCommon, cabinets.cabinets, lobby.drawers);
 
   return (
     <>
       <CeilingLights light={ceilingLight} isForcedOff={lamp.ceilingLightsOff} outline={structureOutline} />
 
       {/* 천장등을 끄고 이 좁은 빛 웅덩이만 남기면 「야간 수사」 톤이 된다 */}
-      {deskLamps.lamps.map((s, i) => (
+      {deskLamps.lamps.map((stand, i) => (
         <group key={`lamp${i}`}>
           <Interactable
             id={`stand${i}`}
             radius={0.7}
-            position={() => [s.x, s.baseY + lamp.height * s.scale * 0.9, s.z]}
+            position={() => [stand.x, stand.baseY + lamp.height * stand.scale * 0.9, stand.z]}
             label={() => (isLampOn(`stand${i}`, lamp.on) ? "[E] 스탠드 끄기" : "[E] 스탠드 켜기")}
             run={() => toggleLamp(`stand${i}`, lamp.on)}
           />
@@ -120,19 +120,19 @@ export default function HeadquartersArea({
             color={highlight.color}
             strength={highlight.strength}
             grow={highlight.furnitureGrow}
-            anchor={() => [s.x, s.baseY, s.z]}
+            anchor={() => [stand.x, stand.baseY, stand.z]}
           >
             <MeasuredItem
               id={`stand${i}`}
               occupiesSpace
-              remeasureKey={`${s.x},${s.z},${s.baseY},${s.rotation},${s.scale},${lamp.height}`}
+              remeasureKey={`${stand.x},${stand.z},${stand.baseY},${stand.rotation},${stand.scale},${lamp.height}`}
             >
               <DeskLamp
                 outline={lampOutline}
-                pos={[s.x, s.z]}
-                baseY={s.baseY}
-                rot={s.rotation}
-                height={lamp.height * s.scale}
+                pos={[stand.x, stand.z]}
+                baseY={stand.baseY}
+                rot={stand.rotation}
+                height={lamp.height * stand.scale}
                 on={isLampOn(`stand${i}`, lamp.on)}
                 bulb={lamp.bulbColor}
                 body={lamp.bodyColor}
@@ -185,37 +185,39 @@ export default function HeadquartersArea({
       )}
 
       {/* 서류 캐비닛 셋 — 모델은 하나, 시드만 달라 얼룩·찌그러짐이 다르다 */}
-      {cab.visible &&
-        cabinets.cabinets.map((c, i) => (
+      {cabinetCommon.visible &&
+        cabinets.cabinets.map((cabinet, i) => (
           <AutoCollider
             key={`cab${i}`}
             name={`cab${i}`}
             enabled={collision.enabled}
             margin={collision.margin}
-            remeasureKey={`${c.x},${c.z},${c.rotation},${cab.height}`}
+            remeasureKey={`${cabinet.x},${cabinet.z},${cabinet.rotation},${cabinetCommon.height}`}
           >
             <Interactable
               id={`cab${i}`}
               radius={0.8}
               position={() => drawers.handlePosition(i)}
               label={() => (drawers.isOpen(i) ? "[E] 서랍 닫기" : "[E] 서랍 열기")}
-              run={() => moveDrawer(`cab${i}`, drawers.row(i), cab.wideOpen, drawers.isOpen(i) ? "close" : "open")}
+              run={() =>
+                moveDrawer(`cab${i}`, drawers.row(i), cabinetCommon.wideOpen, drawers.isOpen(i) ? "close" : "open")
+              }
             />
             <Cabinet
               outline={cabinetOutline}
-              pos={[c.x, c.z]}
-              rot={c.rotation}
-              seed={c.seed}
-              height={cab.height}
-              color={cab.color}
-              dentCount={cab.dentCount}
-              dentDepth={cab.dentDepth}
-              stainCount={cab.stainCount}
-              stainStrength={cab.stainStrength}
-              showLines={cab.showLines}
-              lineColor={cab.lineColor}
+              pos={[cabinet.x, cabinet.z]}
+              rot={cabinet.rotation}
+              seed={cabinet.seed}
+              height={cabinetCommon.height}
+              color={cabinetCommon.color}
+              dentCount={cabinetCommon.dentCount}
+              dentDepth={cabinetCommon.dentDepth}
+              stainCount={cabinetCommon.stainCount}
+              stainStrength={cabinetCommon.stainStrength}
+              showLines={cabinetCommon.showLines}
+              lineColor={cabinetCommon.lineColor}
               opening={drawers.opening(i)}
-              drawerWear={cab.drawerWear}
+              drawerWear={cabinetCommon.drawerWear}
               aim={{ id: `cab${i}`, row: drawers.row(i), color: highlight.color, strength: highlight.strength }}
             />
           </AutoCollider>

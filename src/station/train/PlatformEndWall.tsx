@@ -7,6 +7,9 @@ import type { OutlineValues } from "@/engine/toon";
 import RubbleStones, { type RubbleStone } from "./RubbleStones";
 import WallPiece from "./WallPiece";
 
+/** 아랫단이 끝나는 높이(0~4 가 아랫단) */
+const BASE_BAND_TOP = 4;
+
 interface PlatformEndWallProps {
   z?: number;
   flipped?: boolean;
@@ -64,7 +67,7 @@ export default function PlatformEndWall({
 }: PlatformEndWallProps) {
   const width = endX - startX;
   const { bars, stones } = useMemo(() => {
-    const rnd = createRandom(seed + 313);
+    const random = createRandom(seed + 313);
     const w = width / strips;
     const bars = Array.from({ length: strips }, (_, i) => {
       const xc = startX + w * (i + 0.5);
@@ -72,20 +75,20 @@ export default function PlatformEndWall({
       const edgeDistance = Math.min(Math.abs(xc - holeX0), Math.abs(xc - holeX1));
       let top = 0;
       if (isInside) {
-        top = holeHeight + (rnd() - 0.5) * jaggedness;
+        top = holeHeight + (random() - 0.5) * jaggedness;
       } else if (edgeDistance < jaggedness) {
         // 구멍 바로 옆도 조금씩 뜯겨야 경계가 매끈하지 않다
-        top = ((jaggedness - edgeDistance) / jaggedness) * holeHeight * 0.55 * rnd();
+        top = ((jaggedness - edgeDistance) / jaggedness) * holeHeight * 0.55 * random();
       }
       return { xc, w, top: Math.max(0, Math.min(top, height - 0.3)) };
     });
     const stones: RubbleStone[] = Array.from({ length: 8 }, (_, i) => ({
-      x: holeX0 + rnd() * (holeX1 - holeX0),
-      z: z + (rnd() - 0.5) * 3.5,
-      y: 0.2 + rnd() * 0.4,
-      scale: 0.5 + rnd() * 1.4,
-      rotation: [rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI],
-      brightness: 0.8 + rnd() * 0.4,
+      x: holeX0 + random() * (holeX1 - holeX0),
+      z: z + (random() - 0.5) * 3.5,
+      y: 0.2 + random() * 0.4,
+      scale: 0.5 + random() * 1.4,
+      rotation: [random() * Math.PI, random() * Math.PI, random() * Math.PI],
+      brightness: 0.8 + random() * 0.4,
       seed: seed * 91 + i,
     }));
     return { bars, stones };
@@ -97,12 +100,17 @@ export default function PlatformEndWall({
     <>
       <group position={[0, 0, z]} rotation={[0, flipped ? Math.PI : 0, 0]}>
         {bars.map((bar, i) => {
-          // 아랫단(0~4)과 윗단을 나눠 칠한다 — 방 벽과 같은 배색
+          // 아랫단과 윗단을 나눠 칠한다 — 방 벽과 같은 배색
           const slices: WallSlice[] = [];
-          if (bar.top < 4) {
-            slices.push({ key: `lo${i}`, h: 4 - bar.top, y: (bar.top + 4) / 2, color: baseColor });
+          if (bar.top < BASE_BAND_TOP) {
+            slices.push({
+              key: `lo${i}`,
+              h: BASE_BAND_TOP - bar.top,
+              y: (bar.top + BASE_BAND_TOP) / 2,
+              color: baseColor,
+            });
           }
-          const upperStart = Math.max(bar.top, 4);
+          const upperStart = Math.max(bar.top, BASE_BAND_TOP);
           if (upperStart < height) {
             slices.push({
               key: `hi${i}`,

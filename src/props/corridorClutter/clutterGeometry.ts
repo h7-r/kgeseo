@@ -138,7 +138,7 @@ function buildBrickGeometry(r: Random, breakage = 0.5) {
 const BRICK_TONES = ["#6b4a3c", "#5e4438", "#734f3e", "#585a5e", "#4e463f"];
 
 const scratchColor = new THREE.Color();
-const scratchColor2 = new THREE.Color();
+const scratchBlendColor = new THREE.Color();
 const BARE_STEEL = new THREE.Color("#8b9095");
 
 /** 정점색을 굽는다. paint 가 null 을 주면 기본색. */
@@ -166,7 +166,7 @@ function applyVertexColors(
 
 function applyBrickColors(g: THREE.BufferGeometry, r: Random, shade: number) {
   const base = scratchColor.set(BRICK_TONES[Math.floor(r() * BRICK_TONES.length)]).clone();
-  const brokenFace = scratchColor2.set("#8a7b6d").clone(); // 갓 깨진 속은 밝고 부슬부슬하다
+  const brokenFace = scratchBlendColor.set("#8a7b6d").clone(); // 갓 깨진 속은 밝고 부슬부슬하다
   const seed = r() * 5;
   applyVertexColors(g, null, (px, py, pz) => {
     const grain = 0.82 + 0.34 * computePositionNoise(px * 24 + seed, py * 24, pz * 24);
@@ -316,7 +316,9 @@ export function buildClutterGeometry({ x0, x1, z0, z1, count, seed, brightness, 
       // 절반쯤은 제대로 밟혀 있다. 멀쩡한 캔만 굴러다니면 소품 배치로 보인다.
       const amount = roll < 0.28 ? 0.08 + r() * 0.12 : roll < 0.72 ? 0.4 + r() * 0.2 : 0.72 + r() * 0.2;
       const cell = Math.floor(r() * CAN_FLAVORS.length);
-      g = buildNonIndexedLathe(CAN_PROFILE, 10, (a) => applyAtlasCell(a, cell, CAN_ATLAS_COLUMNS, CAN_ATLAS_ROWS));
+      g = buildNonIndexedLathe(CAN_PROFILE, 10, (lathe) =>
+        applyAtlasCell(lathe, cell, CAN_ATLAS_COLUMNS, CAN_ATLAS_ROWS),
+      );
       applyCrush(g, amount, r);
       g.scale(0.19 * size, 0.44 * size, 0.19 * size);
       // 서 있는 캔은 방금 놓은 것처럼 보여 드물어야 한다
@@ -331,17 +333,17 @@ export function buildClutterGeometry({ x0, x1, z0, z1, count, seed, brightness, 
       if (r() > 0.25) g.rotateX(Math.PI / 2 + (r() - 0.5) * 0.6);
       // 아래로 갈수록 진한 커피 자국 — 이게 있어야 쓰던 컵이다
       scratchColor.set("#d6cfbe");
-      scratchColor2.set("#4a3524");
+      scratchBlendColor.set("#4a3524");
       applyVertexColors(g, null, (px, py, pz, h) => {
         const stain = Math.max(0, 1 - h * 2.1) * (0.55 + 0.45 * computePositionNoise(px * 9, py * 9, pz * 9));
-        const c = scratchColor.clone().lerp(scratchColor2, Math.min(0.85, stain));
+        const c = scratchColor.clone().lerp(scratchBlendColor, Math.min(0.85, stain));
         const v = shade * (0.85 + 0.25 * computePositionNoise(px * 3, py * 3, pz * 3));
         return [c.r * v, c.g * v, c.b * v];
       });
     } else if (type.kind === "paper") {
       bucket = papers;
       const cell = type.paperCell ?? 0;
-      g = buildPaperGeometry(r, (a) => applyAtlasCell(a, cell, PAPER_COLUMNS, PAPER_ROWS));
+      g = buildPaperGeometry(r, (plane) => applyAtlasCell(plane, cell, PAPER_COLUMNS, PAPER_ROWS));
       const [bw, bh] = type.aspect ?? [1, 1];
       const s = (0.34 + r() * 0.18) * size;
       g.scale(s * bw, size, s * bh);
@@ -366,13 +368,13 @@ export function buildClutterGeometry({ x0, x1, z0, z1, count, seed, brightness, 
       g.rotateY(r() * Math.PI * 2);
       // 얼룩덜룩해야 녹이다. 고른 갈색은 페인트다.
       scratchColor.set("#6b4b36");
-      scratchColor2.set("#2b211a");
+      scratchBlendColor.set("#2b211a");
       applyVertexColors(g, null, (px, py, pz) => {
         const rust = computePositionNoise(px * 11, py * 11, pz * 11);
         const bare = Math.max(0, computePositionNoise(px * 4, 0, pz * 4) - 0.62) * 2.6;
         const c = scratchColor
           .clone()
-          .lerp(scratchColor2, 0.15 + rust * 0.55)
+          .lerp(scratchBlendColor, 0.15 + rust * 0.55)
           .lerp(BARE_STEEL, Math.min(0.6, bare));
         return [c.r * shade, c.g * shade, c.b * shade];
       });

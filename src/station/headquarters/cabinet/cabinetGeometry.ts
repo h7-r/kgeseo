@@ -26,8 +26,8 @@ export function buildCabinetLineGeometry(opening: CabinetOpening | null): THREE.
   for (let i = 0; i < 4; i++) {
     const y0 = CABINET_SEAMS[i];
     const y1 = CABINET_SEAMS[i + 1];
-    const d = opening && opening.row === i ? opening.amount : 0;
-    const z = d ? CABINET_SLOT_Z + d + 0.0145 : CABINET_FRONT_Z;
+    const pullDepth = opening && opening.row === i ? opening.amount : 0;
+    const z = pullDepth ? CABINET_SLOT_Z + pullDepth + 0.0145 : CABINET_FRONT_Z;
     rect(-CABINET_FRONT_HALF_X, y0, CABINET_FRONT_HALF_X, y1, z);
     const handleY = (y0 + y1) / 2 - 0.02;
     rect(-0.055, handleY - 0.017, 0.055, handleY + 0.017, z + 0.006);

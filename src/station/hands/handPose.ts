@@ -98,18 +98,18 @@ const bodyRight = new THREE.Vector3(1, 0, 0);
  * @param itemHalfDepth 물건의 몸 쪽 반깊이. 상수 앞 거리로는 두꺼운 물건이 몸에 박힌다.
  */
 export function computeChestAnchor(
-  st: AvatarLink,
+  avatar: AvatarLink,
   hug: HugValues,
   position: THREE.Vector3,
   quaternion: THREE.Quaternion | null,
   itemHalfDepth = 0,
 ): boolean {
-  const right = st.shoulderPosition;
-  const left = st.leftShoulderPosition;
-  const arm = st.armLength ?? 0;
+  const right = avatar.shoulderPosition;
+  const left = avatar.leftShoulderPosition;
+  const arm = avatar.armLength ?? 0;
   if (!right || !left || !(arm > 0)) return false;
-  const facing = st.facing ?? 0;
-  const torso = st.torsoHalfDepth ?? 0;
+  const facing = avatar.facing ?? 0;
+  const torso = avatar.torsoHalfDepth ?? 0;
   const chest = torso > 0 ? torso : DEFAULT_BODY_RADIUS;
   // 앵커는 물건 한가운데라, 뒷면이 가슴 앞면 밖에 있으려면 반깊이만큼 더 나가야 한다.
   const forwardRatio = itemHalfDepth > 0 ? (chest + itemHalfDepth + hug.margin) / arm : hug.forward;
@@ -140,7 +140,7 @@ const shoulder = new THREE.Vector3();
  * @param maxRatio 팔 길이 대비 상한. 1인칭은 어깨가 카메라 바로 밑이라 다 뻗으면 소매가 화면을 덮는다.
  */
 export function computeReachTarget(
-  st: AvatarLink,
+  avatar: AvatarLink,
   target: RefObject<Vector3Tuple | null>,
   out: THREE.Vector3,
   maxRatio = 0.92,
@@ -149,8 +149,8 @@ export function computeReachTarget(
   if (!target.current) target.current = getAimedPosition();
   const p = target.current;
   if (!p) return false;
-  const shoulderPoint = st.shoulderPosition;
-  const arm = st.armLength ?? 0;
+  const shoulderPoint = avatar.shoulderPosition;
+  const arm = avatar.armLength ?? 0;
   if (!shoulderPoint || !(arm > 0)) return false;
   shoulder.set(shoulderPoint.x, shoulderPoint.y, shoulderPoint.z);
   out.set(p[0], p[1], p[2]).sub(shoulder);
@@ -168,7 +168,7 @@ export function computeReachTarget(
  * 물건은 쥠점이 손에 오게 놓이므로 반폭은 쥠점에서 상자 모서리까지의 수평 거리다.
  */
 export function applyBodyClearance(
-  st: AvatarLink,
+  avatar: AvatarLink,
   itemId: string | null | undefined,
   position: THREE.Vector3,
   gripPoint: Vector3Tuple | null | undefined,
@@ -178,18 +178,18 @@ export function applyBodyClearance(
   const halfZ = size?.trueHalfZ ?? size?.halfZ ?? 0.15;
   const [gx, , gz] = gripPoint ?? [0, 0, 0];
   const halfWidth = Math.hypot(Math.abs(gx) + halfX, Math.abs(gz) + halfZ);
-  const bodyX = st.position.x;
-  const bodyZ = st.position.z;
+  const bodyX = avatar.position.x;
+  const bodyZ = avatar.position.z;
   const dx = position.x - bodyX;
   const dz = position.z - bodyZ;
   const d = Math.hypot(dx, dz);
-  const torso = st.torsoHalfDepth ?? 0;
+  const torso = avatar.torsoHalfDepth ?? 0;
   const bodyRadius = torso > 0 ? torso : DEFAULT_BODY_RADIUS;
   const needed = bodyRadius + halfWidth;
   if (d >= needed) return;
   if (d < 1e-4) {
     // 손이 축 위에 정확히 있다 — 밀 방향이 없어 몸 오른쪽으로 민다.
-    const facing = st.facing ?? 0;
+    const facing = avatar.facing ?? 0;
     position.x = bodyX + Math.cos(facing) * needed;
     position.z = bodyZ - Math.sin(facing) * needed;
     return;

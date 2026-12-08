@@ -52,7 +52,7 @@ interface HeldCoinProps {
 
 /**
  * 손에 든 동전과 투입 모션. 투입하면 월드 좌표에서 실제 투입구로 날아가 작아지며 들어가고,
- * 다 들어가면 finishInsert() 가 결과를 확정한다.
+ * 다 들어가면 finishCoinInsert() 가 결과를 확정한다.
  */
 export default function HeldCoin({ look, outline }: HeldCoinProps) {
   useCoins();
@@ -80,11 +80,11 @@ export default function HeldCoin({ look, outline }: HeldCoinProps) {
       if (!from) return;
       const goal = insertion.slot || from;
       const t = Math.min(1, (performance.now() - insertion.t0) / 460);
-      const e = smoothstep(t);
+      const eased = smoothstep(t);
       group.position.set(
-        from[0] + (goal[0] - from[0]) * e,
-        from[1] + (goal[1] - from[1]) * e + Math.sin(t * Math.PI) * 0.12,
-        from[2] + (goal[2] - from[2]) * e,
+        from[0] + (goal[0] - from[0]) * eased,
+        from[1] + (goal[1] - from[1]) * eased + Math.sin(t * Math.PI) * 0.12,
+        from[2] + (goal[2] - from[2]) * eased,
       );
       group.scale.setScalar(t < 0.75 ? 1 : Math.max(0.05, 1 - (t - 0.75) / 0.25));
       group.visible = true;

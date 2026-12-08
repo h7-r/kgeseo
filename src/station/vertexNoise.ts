@@ -21,7 +21,7 @@ function sizeOf(geometry: THREE.BufferGeometry): { box: THREE.Box3; size: THREE.
 export function applyDents(geometry: THREE.BufferGeometry, seed: number, count: number, depth: number, radius = 0.05) {
   // cabinet.glb 에는 NORMAL 속성이 없다.
   if (!geometry.attributes.normal) geometry.computeVertexNormals();
-  const rnd = createRandom(seed);
+  const random = createRandom(seed);
   const positions = geometry.attributes.position.array;
   const normals = geometry.attributes.normal.array;
   const n = geometry.attributes.position.count;
@@ -42,11 +42,11 @@ export function applyDents(geometry: THREE.BufferGeometry, seed: number, count: 
   if (!candidates.length) return;
 
   for (let k = 0; k < count; k++) {
-    const c = candidates[Math.floor(rnd() * candidates.length)] * 3;
+    const c = candidates[Math.floor(random() * candidates.length)] * 3;
     const cx = positions[c];
     const cy = positions[c + 1];
     const cz = positions[c + 2];
-    const r = scale * (radius + rnd() * radius);
+    const r = scale * (radius + random() * radius);
     for (let i = 0; i < n; i++) {
       const d = Math.hypot(positions[i * 3] - cx, positions[i * 3 + 1] - cy, positions[i * 3 + 2] - cz);
       if (d >= r) continue;
@@ -67,13 +67,13 @@ export function applyDents(geometry: THREE.BufferGeometry, seed: number, count: 
 export function applySurfaceJitter(geometry: THREE.BufferGeometry, seed: number, strength: number) {
   if (strength <= 0) return;
   if (!geometry.attributes.normal) geometry.computeVertexNormals();
-  const rnd = createRandom(seed + 4441);
+  const random = createRandom(seed + 4441);
   const positions = geometry.attributes.position.array;
   const normals = geometry.attributes.normal.array;
   const { size } = sizeOf(geometry);
   const amount = size.length() * strength;
   for (let i = 0; i < geometry.attributes.position.count; i++) {
-    const s = (rnd() - 0.5) * amount;
+    const s = (random() - 0.5) * amount;
     positions[i * 3] += normals[i * 3] * s;
     positions[i * 3 + 1] += normals[i * 3 + 1] * s;
     positions[i * 3 + 2] += normals[i * 3 + 2] * s;
@@ -94,7 +94,7 @@ export function applyGrimeStains(
   strength: number,
   yOffset = 0,
 ) {
-  const rnd = createRandom(seed + 9973);
+  const random = createRandom(seed + 9973);
   const positions = geometry.attributes.position.array;
   const n = geometry.attributes.position.count;
   const dark = new Float32Array(n);
@@ -102,12 +102,12 @@ export function applyGrimeStains(
   const scale = size.length() / CABINET_DIAGONAL;
 
   for (let k = 0; k < count; k++) {
-    const c = Math.floor(rnd() * n) * 3;
+    const c = Math.floor(random() * n) * 3;
     const cx = positions[c];
     const cy = positions[c + 1];
     const cz = positions[c + 2];
-    const r = scale * (0.1 + rnd() * 0.24);
-    const s = 0.4 + rnd() * 0.7;
+    const r = scale * (0.1 + random() * 0.24);
+    const s = 0.4 + random() * 0.7;
     for (let i = 0; i < n; i++) {
       const d = Math.hypot(positions[i * 3] - cx, positions[i * 3 + 1] - cy, positions[i * 3 + 2] - cz);
       if (d >= r) continue;
@@ -149,7 +149,7 @@ export function applySurfaceStains(
   seed: number,
   { count = 16, strength = 0.5, verticalStretch = 1, bottomGrime = 0, heightOffset = 0 }: SurfaceStainOptions = {},
 ) {
-  const rnd = createRandom(seed + 777);
+  const random = createRandom(seed + 777);
   const position = geometry.attributes.position;
   const n = position.count;
   const dark = new Float32Array(n);
@@ -160,10 +160,10 @@ export function applySurfaceStains(
   const height = bounds.max.y - bounds.min.y;
 
   for (let k = 0; k < count; k++) {
-    const cx = bounds.min.x + rnd() * width;
-    const cy = bounds.min.y + rnd() * height;
-    const radius = width * (0.03 + rnd() * 0.1);
-    const intensity = 0.3 + rnd() * 0.8;
+    const cx = bounds.min.x + random() * width;
+    const cy = bounds.min.y + random() * height;
+    const radius = width * (0.03 + random() * 0.1);
+    const intensity = 0.3 + random() * 0.8;
     for (let i = 0; i < n; i++) {
       const dx = position.getX(i) - cx;
       const dy = (position.getY(i) - cy) / verticalStretch;

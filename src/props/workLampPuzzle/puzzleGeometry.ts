@@ -19,6 +19,26 @@ export const BIN_SIZE = { depth: 1.25, width: 1.5, bodyHeight: 2.72 };
 export const PAINTING_WIDTH_PX = 2048;
 export const PAINTING_HEIGHT_PX = 1366;
 
+/** 분기함 콘센트 — x 는 뒤판에서 콘센트 가운데까지, heightRatio 는 함 가운데에서의 높이(함 높이에 대한 몫), faceX 는 콘센트 앞면 */
+export const JUNCTION_SOCKET = { x: 0.115, heightRatio: -0.06, faceX: 0.14 };
+/** 콘센트 앞면이 오는 램프 모형 자리 — 손잡이 막대(0.29~0.59)의 끝부분이 구멍 속으로 들어간다 */
+export const LAMP_PLUG_DEPTH = 0.52;
+
+/**
+ * 형광등이 켜지는 모양 [시각(초), 밝기]. 사이는 계단이다.
+ * 방전이 잡힐 때까지 두어 번 껌뻑여야 오래 방치된 폐역의 전기로 읽힌다.
+ */
+const STARTUP_CURVE: [number, number][] = [
+  [0.0, 0],
+  [0.08, 0.85],
+  [0.16, 0.05],
+  [0.3, 0],
+  [0.42, 1],
+  [0.52, 0.1],
+  [0.6, 0.35],
+  [0.72, 1],
+];
+
 export interface GeometryPiece {
   geometry: THREE.BufferGeometry | null;
   position?: THREE.Vector3Tuple;
@@ -35,13 +55,13 @@ export function buildMergedGeometry(pieces: GeometryPiece[]): THREE.BufferGeomet
   const placed: THREE.BufferGeometry[] = [];
   for (const { geometry, position = [0, 0, 0], rotation = [0, 0, 0], scale } of pieces) {
     if (!geometry) continue;
-    const g = geometry.clone();
-    if (scale) g.scale(scale[0], scale[1], scale[2]);
-    if (rotation[0]) g.rotateX(rotation[0]);
-    if (rotation[1]) g.rotateY(rotation[1]);
-    if (rotation[2]) g.rotateZ(rotation[2]);
-    g.translate(position[0], position[1], position[2]);
-    placed.push(g);
+    const piece = geometry.clone();
+    if (scale) piece.scale(scale[0], scale[1], scale[2]);
+    if (rotation[0]) piece.rotateX(rotation[0]);
+    if (rotation[1]) piece.rotateY(rotation[1]);
+    if (rotation[2]) piece.rotateZ(rotation[2]);
+    piece.translate(position[0], position[1], position[2]);
+    placed.push(piece);
   }
   if (!placed.length) return null;
   return mergeAndDispose(placed, { keepSingle: true });
@@ -89,16 +109,16 @@ export function buildOpenBoxGeometry({ depth, height, width, wallThickness = 0.0
  * 얇은 면이 위아래면 앞에서 옆면만 보여 셋이 같은 띠로 뭉갠다. 세모는 꼭짓점이 위로 오게 돌린다.
  */
 export function buildConnectorGeometry(shape: WireShape, size = 1, thickness = 0.028) {
-  let g: THREE.BufferGeometry;
-  if (shape === "round") g = new THREE.CylinderGeometry(0.042 * size, 0.042 * size, thickness, 20);
-  else if (shape === "square") g = new THREE.BoxGeometry(0.074 * size, thickness, 0.074 * size);
+  let geometry: THREE.BufferGeometry;
+  if (shape === "round") geometry = new THREE.CylinderGeometry(0.042 * size, 0.042 * size, thickness, 20);
+  else if (shape === "square") geometry = new THREE.BoxGeometry(0.074 * size, thickness, 0.074 * size);
   else {
     // 면이 셋인 원기둥은 첫 꼭짓점이 +z 에 선다. −90° 돌려 두면 아래 z 축 회전 뒤 꼭짓점이 위로 간다.
-    g = new THREE.CylinderGeometry(0.054 * size, 0.054 * size, thickness, 3);
-    g.rotateY(-Math.PI / 2);
+    geometry = new THREE.CylinderGeometry(0.054 * size, 0.054 * size, thickness, 3);
+    geometry.rotateY(-Math.PI / 2);
   }
-  g.rotateZ(-Math.PI / 2);
-  return g;
+  geometry.rotateZ(-Math.PI / 2);
+  return geometry;
 }
 
 /** [반지름, 높이] 윤곽을 돌려 깎는다. */
@@ -111,36 +131,36 @@ export function buildLatheGeometry(profile: [number, number][], segments = 20) {
 
 /** 위가 조금 넓은 상자 — 실물 분리수거함은 겹쳐 쌓으려고 아래가 좁다. */
 export function buildTaperedBoxGeometry(width: number, height: number, depth: number, bottomScale = 0.9) {
-  const g = new THREE.BoxGeometry(width, height, depth, 1, 4, 1);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const t = (pos.getY(i) + height / 2) / height; // 0 = 바닥, 1 = 윗면
+  const box = new THREE.BoxGeometry(width, height, depth, 1, 4, 1);
+  const positions = box.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const t = (positions.getY(i) + height / 2) / height; // 0 = 바닥, 1 = 윗면
     const k = bottomScale + (1 - bottomScale) * t;
-    pos.setX(i, pos.getX(i) * k);
-    pos.setZ(i, pos.getZ(i) * k);
+    positions.setX(i, positions.getX(i) * k);
+    positions.setZ(i, positions.getZ(i) * k);
   }
-  g.computeVertexNormals();
-  return g;
+  box.computeVertexNormals();
+  return box;
 }
 
 /** 구겨진 휴지 뭉치 — 정이십면체를 흔들고 면을 쪼개 각진 주름을 낸다. */
 export function buildCrumpledGeometry(radius: number, seed: number) {
-  const g = new THREE.IcosahedronGeometry(radius, 2);
-  const rnd = createRandom(seed);
-  const pos = g.attributes.position;
+  const ball = new THREE.IcosahedronGeometry(radius, 2);
+  const random = createRandom(seed);
+  const positions = ball.attributes.position;
   // 같은 꼭짓점이 면마다 따로 있어 자리로 묶어야 면이 안 찢어진다.
   const scales = new Map<string, number>();
-  for (let i = 0; i < pos.count; i++) {
-    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < positions.count; i++) {
+    const key = `${positions.getX(i).toFixed(4)},${positions.getY(i).toFixed(4)},${positions.getZ(i).toFixed(4)}`;
     let k = scales.get(key);
     if (k === undefined) {
-      k = 0.72 + rnd() * 0.5;
+      k = 0.72 + random() * 0.5;
       scales.set(key, k);
     }
-    pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.78, pos.getZ(i) * k);
+    positions.setXYZ(i, positions.getX(i) * k, positions.getY(i) * k * 0.78, positions.getZ(i) * k);
   }
-  const faceted = g.toNonIndexed();
-  g.dispose();
+  const faceted = ball.toNonIndexed();
+  ball.dispose();
   faceted.computeVertexNormals();
   return faceted;
 }
@@ -164,28 +184,8 @@ export function computeRoundedPolyline(points: THREE.Vector3Tuple[], radius = 0.
   return path;
 }
 
-/**
- * 형광등이 켜지는 모양 [시각(초), 밝기]. 사이는 계단이다.
- * 방전이 잡힐 때까지 두어 번 껌뻑여야 오래 방치된 폐역의 전기로 읽힌다.
- */
-const STARTUP_CURVE: [number, number][] = [
-  [0.0, 0],
-  [0.08, 0.85],
-  [0.16, 0.05],
-  [0.3, 0],
-  [0.42, 1],
-  [0.52, 0.1],
-  [0.6, 0.35],
-  [0.72, 1],
-];
-
 export function computeStartupBrightness(t: number) {
   if (t >= STARTUP_CURVE[STARTUP_CURVE.length - 1][0]) return 1;
   for (let i = STARTUP_CURVE.length - 1; i >= 0; i--) if (t >= STARTUP_CURVE[i][0]) return STARTUP_CURVE[i][1];
   return 0;
 }
-
-/** 분기함 콘센트 — x 는 뒤판에서 콘센트 가운데까지, heightRatio 는 함 가운데에서의 높이(함 높이에 대한 몫), faceX 는 콘센트 앞면 */
-export const JUNCTION_SOCKET = { x: 0.115, heightRatio: -0.06, faceX: 0.14 };
-/** 콘센트 앞면이 오는 램프 모형 자리 — 손잡이 막대(0.29~0.59)의 끝부분이 구멍 속으로 들어간다 */
-export const LAMP_PLUG_DEPTH = 0.52;

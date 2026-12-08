@@ -53,6 +53,9 @@ import {
 
 type Wall = "inner" | "outer";
 
+/** 아직 분기함에 꽂지 않은 때의 점등 시각(초) */
+const NOT_STARTED = -99;
+
 const isJunctionSlot = (location: WorkLampLocation): location is JunctionSlot =>
   location !== "floor" && location !== "hand";
 /** 함이 향하는 쪽(+x / −x) */
@@ -169,7 +172,7 @@ export default function WorkLampPuzzle({
   );
 
   // 꽂힌 칸이 바뀌는 순간부터 시각을 재서 형광등 점등 곡선을 따른다
-  const startupAt = useRef(-99);
+  const startupAt = useRef(NOT_STARTED);
   const previousLocation = useRef(location);
   const strength = useRef(0);
   const markStrengths = useMemo(
@@ -181,15 +184,17 @@ export default function WorkLampPuzzle({
     if (previousLocation.current === location) return;
     previousLocation.current = location;
     // 분기함에 꽂은 순간만 껌뻑인다. 손에 들 때는 바로 켜진다.
-    startupAt.current = isJunctionSlot(location) ? performance.now() / 1000 : -99;
+    startupAt.current = isJunctionSlot(location) ? performance.now() / 1000 : NOT_STARTED;
     // 빛이 확 바뀌므로 그림자를 한 번 따라오게 한다
     requestShadowUpdates(1.2);
   }, [location]);
 
   useFrame(() => {
-    const value = isJunctionSlot(location) ? computeStartupBrightness(performance.now() / 1000 - startupAt.current) : 0;
-    strength.current = value;
-    for (const slot of JUNCTION_SLOTS) markStrengths[slot].current = location === slot ? value : 0;
+    const startup = isJunctionSlot(location)
+      ? computeStartupBrightness(performance.now() / 1000 - startupAt.current)
+      : 0;
+    strength.current = startup;
+    for (const slot of JUNCTION_SLOTS) markStrengths[slot].current = location === slot ? startup : 0;
   });
 
   // 손에 들었을 때는 여기서 안 그린다
@@ -235,15 +240,15 @@ export default function WorkLampPuzzle({
     const yaw = playerView.bodyYaw;
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
-    let d = values.dropDistance;
-    for (; d > 0.35; d -= 0.4) {
-      const x = eye.x + dx * d;
-      const z = eye.z + dz * d;
+    let distance = values.dropDistance;
+    for (; distance > 0.35; distance -= 0.4) {
+      const x = eye.x + dx * distance;
+      const z = eye.z + dz * distance;
       if (!isBlocked || !isBlocked(x, z)) break;
     }
-    dropPoint[0] = eye.x + dx * d;
+    dropPoint[0] = eye.x + dx * distance;
     dropPoint[1] = values.floorY;
-    dropPoint[2] = eye.z + dz * d;
+    dropPoint[2] = eye.z + dz * distance;
     return dropPoint;
   };
 
@@ -263,14 +268,14 @@ export default function WorkLampPuzzle({
     dropWorkLamp(dropSpot());
   });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       // 입력칸(로비 채팅)에서 친 F 는 내려놓기가 아니다
-      if (e.code !== "KeyF" || e.repeat || isTypingTarget(e.target)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (event.code !== "KeyF" || event.repeat || isTypingTarget(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       dropHeld();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   // 빛 — 손(배터리, 약함)과 꽂힘(전원, 셈)을 크게 벌린다. 그게 규칙이다.
@@ -397,8 +402,8 @@ export default function WorkLampPuzzle({
         radius={1.2}
         reach={6}
         position={() => {
-          const c = lampSpot?.position ?? [values.floorX, values.floorY, values.floorZ];
-          return [c[0], c[1] + 0.2, c[2]];
+          const center = lampSpot?.position ?? [values.floorX, values.floorY, values.floorZ];
+          return [center[0], center[1] + 0.2, center[2]];
         }}
         label="[E] 작업등 집기"
         disabled={() => location !== "floor"}

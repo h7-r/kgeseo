@@ -263,7 +263,7 @@ export function findPlacement(
   if (surface.maxX - surface.minX < size.halfX * 2 || surface.maxZ - surface.minZ < size.halfZ * 2)
     return { found: true, x: px, y, z: pz, rot, ...size, ok: false, reason: "surfaceTooNarrow" };
 
-  const self: OccupiedBox = {
+  const placedBox: OccupiedBox = {
     minX: x - size.halfX,
     maxX: x + size.halfX,
     minZ: z - size.halfZ,
@@ -273,10 +273,10 @@ export function findPlacement(
   };
   for (const [id, box] of occupants) {
     if (id === itemId) continue;
-    if (isOverlapping(self, box)) return { found: true, x, y, z, rot, ...size, ok: false, reason: "overlap" };
+    if (isOverlapping(placedBox, box)) return { found: true, x, y, z, rot, ...size, ok: false, reason: "overlap" };
   }
   for (const box of worldBoxes()) {
-    if (isOverlapping(self, box)) return { found: true, x, y, z, rot, ...size, ok: false, reason: "overlap" };
+    if (isOverlapping(placedBox, box)) return { found: true, x, y, z, rot, ...size, ok: false, reason: "overlap" };
   }
 
   return { found: true, x, y: y - (size.offset ?? 0), z, rot, ...size, ok: true, surfaceTop: y };
@@ -344,23 +344,23 @@ export const getLatestPlacement = () => latestResult;
  * 받침을 들면 위엣것이 공중에 뜬다 — 받침을 못 들게 하는 쪽이 규칙이 단순하다.
  */
 export function findItemOnTop(itemId: string) {
-  const self = occupants.get(itemId);
-  if (!self) return null;
-  const selfArea = (self.maxX - self.minX) * (self.maxZ - self.minZ);
+  const base = occupants.get(itemId);
+  if (!base) return null;
+  const baseArea = (base.maxX - base.minX) * (base.maxZ - base.minZ);
   for (const [id, box] of occupants) {
     if (id === itemId) continue;
 
     // 내 윗면에 앉아 있어야 한다. 내 몸에 파묻힌 것은 얹힌 게 아니다 —
     // 모니터 상자 밑면이 책상 아래까지 내려와 키보드가 영영 안 집혔다.
-    if (box.minY < self.maxY - 0.03) continue;
-    if (box.minY > self.maxY + 0.15) continue;
+    if (box.minY < base.maxY - 0.03) continue;
+    if (box.minY > base.maxY + 0.15) continue;
 
     // 모서리만 스친 것까지 세면 옆 물건 때문에 못 든다. 발자국 40% 이상 겹쳐야 한다.
-    const overlapX = Math.min(box.maxX, self.maxX) - Math.max(box.minX, self.minX);
-    const overlapZ = Math.min(box.maxZ, self.maxZ) - Math.max(box.minZ, self.minZ);
+    const overlapX = Math.min(box.maxX, base.maxX) - Math.max(box.minX, base.minX);
+    const overlapZ = Math.min(box.maxZ, base.maxZ) - Math.max(box.minZ, base.minZ);
     if (overlapX <= TOUCH_GAP || overlapZ <= TOUCH_GAP) continue;
     const boxArea = (box.maxX - box.minX) * (box.maxZ - box.minZ);
-    const smaller = Math.min(boxArea, selfArea);
+    const smaller = Math.min(boxArea, baseArea);
     if (smaller <= 0 || (overlapX * overlapZ) / smaller < 0.4) continue;
 
     return id;

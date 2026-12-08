@@ -40,7 +40,7 @@ const TRASH_SPOTS: Record<TrashId, [number, number, number]> = {
   tissue: [-28.5, -37.8, 0],
 };
 
-const GENERAL_COUNT = TRASH_ITEMS.filter((t) => t.bin === "general").length;
+const GENERAL_COUNT = TRASH_ITEMS.filter((item) => item.bin === "general").length;
 const PLASTIC_COUNT = TRASH_ITEMS.length - GENERAL_COUNT;
 
 interface RecyclingStationProps {
@@ -120,26 +120,26 @@ export default function RecyclingStation({
         </group>
       ))}
 
-      {TRASH_ITEMS.map((t) => {
-        if (getTrashPlace(t.id) !== "floor") return null;
-        const [x, z, yaw] = TRASH_SPOTS[t.id];
+      {TRASH_ITEMS.map((item) => {
+        if (getTrashPlace(item.id) !== "floor") return null;
+        const [x, z, yaw] = TRASH_SPOTS[item.id];
         return (
-          <group key={t.id}>
-            <AimHighlight id={`recycling:${t.id}`} anchor={() => [x, 0.1, z]} grow={0.12} strength={0.5}>
+          <group key={item.id}>
+            <AimHighlight id={`recycling:${item.id}`} anchor={() => [x, 0.1, z]} grow={0.12} strength={0.5}>
               <group position={[x, 0.01, z]} rotation={[0, yaw, 0]} scale={values.trashScale}>
                 {/* 어둠 속에선 형체만 — 비상 전원이 들어와야 무엇인지 보인다 */}
-                <TrashModel id={t.id} brightness={brightnessAt(z)} />
+                <TrashModel id={item.id} brightness={brightnessAt(z)} />
               </group>
             </AimHighlight>
             <Interactable
-              id={`recycling:${t.id}`}
+              id={`recycling:${item.id}`}
               radius={0.85}
               reach={6.5}
               position={() => [x, 0.25, z]}
-              label={`[E] ${t.name} 줍기`}
+              label={`[E] ${item.name} 줍기`}
               // 비상 전원 전에는 어둠 속이라 못 줍고, 다 끝난 뒤엔 할 일이 없다
               disabled={() => !isPowered || isSortingDone() || isWorkLampPuzzleHandFull()}
-              run={() => pickUpTrash(t.id)}
+              run={() => pickUpTrash(item.id)}
             />
           </group>
         );

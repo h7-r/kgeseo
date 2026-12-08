@@ -22,14 +22,14 @@ export function makeJunctionLabelTexture(text = "A-1", background = "#aeb6bd", i
       g.font = `26px ${SIGN_FONT}`;
       g.fillText("조명분기", W / 2, H * 0.76);
       // 낡음 — 새 표지판은 이 세계에 없다
-      const rnd = createRandom(text.charCodeAt(0) * 31 + 7);
+      const random = createRandom(text.charCodeAt(0) * 31 + 7);
       g.globalAlpha = 0.25 * wear;
       for (let i = 0; i < 26 * wear; i++) {
-        g.fillStyle = rnd() > 0.5 ? "#2b2a25" : "#efe6c8";
-        const x = rnd() * W,
-          y = rnd() * H,
-          w = 2 + rnd() * 26,
-          h = 1 + rnd() * 4;
+        g.fillStyle = random() > 0.5 ? "#2b2a25" : "#efe6c8";
+        const x = random() * W,
+          y = random() * H,
+          w = 2 + random() * 26,
+          h = 1 + random() * 4;
         g.fillRect(x, y, w, h);
       }
       g.globalAlpha = 1;
@@ -55,11 +55,11 @@ export function makeReleaseLabelTexture(background = "#b5443a", ink = "#f4f6f8",
       g.fillText("비상문 개방", W / 2, H * 0.44);
       g.font = `22px ${SIGN_FONT}`;
       g.fillText("EMERGENCY DOOR RELEASE", W / 2, H * 0.79);
-      const rnd = createRandom(41);
+      const random = createRandom(41);
       g.globalAlpha = 0.22 * wear;
       for (let i = 0; i < 20 * wear; i++) {
-        g.fillStyle = rnd() > 0.5 ? "#2b2a25" : "#efe6c8";
-        g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 18, 1 + rnd() * 3);
+        g.fillStyle = random() > 0.5 ? "#2b2a25" : "#efe6c8";
+        g.fillRect(random() * W, random() * H, 2 + random() * 18, 1 + random() * 3);
       }
       g.globalAlpha = 1;
     },
@@ -89,11 +89,11 @@ export function makeCircuitStripTexture(wear = 1) {
         g.textAlign = "center";
         g.fillText(CIRCUIT_NAMES[i], x + W / n / 2, H / 2 + 1);
       }
-      const rnd = createRandom(77);
+      const random = createRandom(77);
       g.globalAlpha = 0.2 * wear;
       for (let i = 0; i < 16 * wear; i++) {
         g.fillStyle = "#4a443a";
-        g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 14, 1 + rnd() * 2);
+        g.fillRect(random() * W, random() * H, 2 + random() * 14, 1 + random() * 2);
       }
       g.globalAlpha = 1;
     },
@@ -105,18 +105,18 @@ export function makeCircuitStripTexture(wear = 1) {
  * 분필 자국 — 글자와 「몇 번째 칸」을 같이 적는다. 읽은 순서대로 넣으면 되는 건 퍼즐이 아니다.
  * 바탕은 투명 — 판을 덧댄 게 아니라 벽에 그려진 것으로 보여야 한다.
  */
-export function makeChalkMarkTexture(position = 1, glyph = "V", color = "#dfe6ea", seed = 3) {
+export function makeChalkMarkTexture(order = 1, glyph = "V", color = "#dfe6ea", seed = 3) {
   return makeCachedCanvasTexture(
-    `workLampChalk|${position}|${glyph}|${color}|${seed}`,
+    `workLampChalk|${order}|${glyph}|${color}|${seed}`,
     (g, W, H) => {
-      const rnd = createRandom(seed * 977 + position);
+      const random = createRandom(seed * 977 + order);
       // 조금씩 어긋나게 여러 번 겹쳐 그어야 손으로 그은 티가 난다(한 번이면 폰트를 찍은 것 같다).
       const overdraw = (draw: () => void, times = 3) => {
         for (let i = 0; i < times; i++) {
           g.save();
-          g.translate((rnd() - 0.5) * 3.2, (rnd() - 0.5) * 3.2);
-          g.rotate((rnd() - 0.5) * 0.012);
-          g.globalAlpha = 0.34 + rnd() * 0.3;
+          g.translate((random() - 0.5) * 3.2, (random() - 0.5) * 3.2);
+          g.rotate((random() - 0.5) * 0.012);
+          g.globalAlpha = 0.34 + random() * 0.3;
           draw();
           g.restore();
         }
@@ -140,16 +140,16 @@ export function makeChalkMarkTexture(position = 1, glyph = "V", color = "#dfe6ea
         g.font = `bold 44px ${SIGN_FONT}`;
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText(String(position), W / 2, H * 0.7);
+        g.fillText(String(order), W / 2, H * 0.7);
       }, 3);
 
       // 분필 가루 — 이게 있어야 '그은 것'으로 보인다
       g.globalAlpha = 1;
       for (let i = 0; i < 150; i++) {
-        const a = rnd() * Math.PI * 2;
-        const r = 50 + rnd() * 90;
-        g.globalAlpha = 0.05 + rnd() * 0.16;
-        g.fillRect(W / 2 + Math.cos(a) * r, H * 0.5 + Math.sin(a) * r, 1 + rnd() * 2, 1 + rnd() * 2);
+        const a = random() * Math.PI * 2;
+        const r = 50 + random() * 90;
+        g.globalAlpha = 0.05 + random() * 0.16;
+        g.fillRect(W / 2 + Math.cos(a) * r, H * 0.5 + Math.sin(a) * r, 1 + random() * 2, 1 + random() * 2);
       }
       g.globalAlpha = 1;
     },
@@ -166,7 +166,7 @@ const HANDWRITING_COLOR = "#e9e2cf";
 export function makeHandwritingTexture(text: string) {
   const draw = (g: CanvasRenderingContext2D, W: number, H: number) => {
     g.clearRect(0, 0, W, H);
-    const rnd = createRandom(text.length * 131 + text.charCodeAt(0));
+    const random = createRandom(text.length * 131 + text.charCodeAt(0));
     g.save();
     g.translate(W / 2, H / 2);
     g.rotate(-0.06);
@@ -177,7 +177,7 @@ export function makeHandwritingTexture(text: string) {
     // 두 번 겹쳐 쓴다 — 매직이 한 번에 고르게 안 나온 자국
     for (let i = 0; i < 2; i++) {
       g.globalAlpha = i ? 0.45 : 0.9;
-      g.fillText(text, (rnd() - 0.5) * 4, (rnd() - 0.5) * 4);
+      g.fillText(text, (random() - 0.5) * 4, (random() - 0.5) * 4);
     }
     g.globalAlpha = 0.7;
     g.strokeStyle = HANDWRITING_COLOR;

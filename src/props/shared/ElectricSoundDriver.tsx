@@ -60,7 +60,7 @@ export default function ElectricSoundDriver() {
     level = Math.max(level, hoseSurge, computeTravelLevel(now, hoseStart, HOSE_FLOW_SECONDS));
     surge = Math.max(surge, hoseSurge);
     setElectricSound(level, surge);
-    // 전선관은 전류가 아니라 물이 간다(11/16) — 같은 시간표로 물소리만 낸다
+    // 전선관은 전류가 아니라 물이 간다 — 같은 시간표로 물소리만 낸다
     const conduitSurge = computeArrivalSurge(now, conduitStart, CONDUIT_FLOW_SECONDS, VENDING_FRENZY_SECONDS);
     const conduitLevel = Math.max(conduitSurge, computeTravelLevel(now, conduitStart, CONDUIT_FLOW_SECONDS));
     setWaterSound(conduitLevel, conduitSurge);

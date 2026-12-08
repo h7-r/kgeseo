@@ -106,8 +106,8 @@ export default function HandAttachment({
     offset.ry = grip.rotateY * DEG;
     offset.rz = grip.rotateZ * DEG;
 
-    const st = playerRef?.current;
-    if (!st) {
+    const avatar = playerRef?.current;
+    if (!avatar) {
       playerView.firstPersonHands = false;
       return;
     }
@@ -129,7 +129,7 @@ export default function HandAttachment({
     gripWeight.current += (weightGoal - gripWeight.current) * (1 - Math.exp(-dt * GRIP_FADE_SPEED));
     if (Math.abs(weightGoal - gripWeight.current) < 0.004) gripWeight.current = weightGoal;
     const weight = Math.max(gripWeight.current, reached);
-    st.handIk = weight;
+    avatar.handIk = weight;
     if (reached <= 0.01) reachGoal.current = null;
 
     const twoHands = playerView.twoHands;
@@ -145,15 +145,15 @@ export default function HandAttachment({
     // 손목은 팔과 같은 비율로 켜고 끈다. 듦세기가 0.97→0.85 로 떨어지는 프레임에 1 을 넘어 자른다.
     const gripRatio = Math.min(1, holdStrength > 0 ? gripWeight.current / holdStrength : 0);
     // 손가락 세기에는 비율을 안 곱한다 — 아바타가 이미 시간으로 풀고 있다. 의자를 끌 때도 손은 쥔다.
-    st.gripStrength = isGripping || isDraggingChair ? spec.gripStrength : 0;
+    avatar.gripStrength = isGripping || isDraggingChair ? spec.gripStrength : 0;
     // 섞는 양은 팔과 같은 비율로 빼야 팔이 다 내려간 뒤에 손이 펴지지 않는다.
-    st.gripBlend = isGripping || isDraggingChair ? grip.fistBlend * gripRatio : 0;
+    avatar.gripBlend = isGripping || isDraggingChair ? grip.fistBlend * gripRatio : 0;
 
     // 들고 있거나 · 의자를 끌거나 · 뻗는 동안만. 그 밖엔 1인칭의 값싼 프레임을 지킨다.
     const isFirstPersonHands =
       !isThirdPerson && !!firstPerson.enabled && (isGripping || isDraggingChair || reached > 0.01);
     playerView.firstPersonHands = isFirstPersonHands;
-    st.firstPersonHands = isFirstPersonHands;
+    avatar.firstPersonHands = isFirstPersonHands;
     if (isFirstPersonHands) exposeHand(true);
 
     // 집힌 물건은 겨냥 목록에서 빠져 뻗을 곳이 사라진다. 놓여 있던 자리로 한 번 뻗어야
@@ -172,20 +172,20 @@ export default function HandAttachment({
       itemQuaternion.setFromAxisAngle(UP, playerView.bodyYaw);
       handQuaternion.setFromEuler(handEuler.set(handRotation[0] * DEG, handRotation[1] * DEG, handRotation[2] * DEG));
       itemQuaternion.multiply(handQuaternion);
-      st.handRotation = { x: itemQuaternion.x, y: itemQuaternion.y, z: itemQuaternion.z, w: itemQuaternion.w };
-      st.leftHandRotation = playerView.twoHands.ready ? st.handRotation : null;
-      st.handRotationWeight = grip.wristMatch * gripRatio;
+      avatar.handRotation = { x: itemQuaternion.x, y: itemQuaternion.y, z: itemQuaternion.z, w: itemQuaternion.w };
+      avatar.leftHandRotation = playerView.twoHands.ready ? avatar.handRotation : null;
+      avatar.handRotationWeight = grip.wristMatch * gripRatio;
     } else {
-      st.handRotation = null;
-      st.leftHandRotation = null;
-      st.handRotationWeight = 0;
+      avatar.handRotation = null;
+      avatar.leftHandRotation = null;
+      avatar.handRotationWeight = 0;
     }
 
     // 두 손 자리는 물건(−10)이 적은 한 프레임 전 값이지만 몸을 따라 부드럽게 움직여 안 보인다.
     const useTwoHands = twoHands.ready && weight > 0.001;
     // 두꺼운 물건은 가슴에서 멀어 손이 못 닿는다. 허공을 짚느니 팔 길이 90% 로 당겨 살짝 파묻히게 한다.
     const clampToReach = (goal: THREE.Vector3, shoulder: WorldPoint | null | undefined) => {
-      const arm = st.armLength ?? 0;
+      const arm = avatar.armLength ?? 0;
       if (!shoulder || !(arm > 0)) return;
       const dx = goal.x - shoulder.x;
       const dy = goal.y - shoulder.y;
@@ -197,21 +197,25 @@ export default function HandAttachment({
       goal.set(shoulder.x + dx * k, shoulder.y + dy * k, shoulder.z + dz * k);
     };
     if (useTwoHands) {
-      clampToReach(twoHands.right, st.shoulderPosition);
-      clampToReach(twoHands.left, st.leftShoulderPosition);
+      clampToReach(twoHands.right, avatar.shoulderPosition);
+      clampToReach(twoHands.left, avatar.leftShoulderPosition);
     }
-    st.leftHandIk = useTwoHands ? weight : 0;
-    st.leftHandTarget = useTwoHands ? { x: twoHands.left.x, y: twoHands.left.y, z: twoHands.left.z } : null;
+    avatar.leftHandIk = useTwoHands ? weight : 0;
+    avatar.leftHandTarget = useTwoHands ? { x: twoHands.left.x, y: twoHands.left.y, z: twoHands.left.z } : null;
     // 오른손까지 물건을 따라가는 건 품 물건뿐이다. 키보드·서류는 물건이 오른손을 따라가므로
     // 오른손이 다시 물건을 따르면 서로를 쫓는 고리가 된다.
     const isHugged = spec.hugged && playerView.chest.enabled;
 
     // 드는 자세의 손 자리를 handPoint 에 만든다. 뻗는 중에도 이 자리와 섞어야 끝에서 툭 안 튄다.
     const computeHoldPoint = () => {
-      const facing = st.facing ?? 0;
+      const facing = avatar.facing ?? 0;
       // 어깨를 아직 못 받았으면 눈높이 기준으로 어림한다.
-      const shoulder = st.shoulderPosition ?? { x: st.position.x, y: st.position.y - 0.7, z: st.position.z };
-      const arm = st.armLength || 1.4;
+      const shoulder = avatar.shoulderPosition ?? {
+        x: avatar.position.x,
+        y: avatar.position.y - 0.7,
+        z: avatar.position.z,
+      };
+      const arm = avatar.armLength || 1.4;
       if (isFirstPersonHands) {
         const eye = playerView.ready ? playerView.eye : camera.position;
         handPoint
@@ -219,7 +223,7 @@ export default function HandAttachment({
           .multiplyScalar(arm)
           .applyQuaternion(firstPersonView(camera, firstPerson.pitchFollow))
           .add(eye);
-        clampToReach(handPoint, st.shoulderPosition);
+        clampToReach(handPoint, avatar.shoulderPosition);
       } else {
         // facing 은 atan2(x, z) 규약 → 앞 = (sin, cos) · 오른쪽 = (cos, −sin)
         let dx = Math.sin(facing) * holdPose.forward + Math.cos(facing) * holdPose.side;
@@ -233,32 +237,32 @@ export default function HandAttachment({
         handPoint.set(shoulder.x + dx * distance, shoulder.y + dy * distance, shoulder.z + dz * distance);
       }
       // 물건마다 값을 적지 않고 크기에서 유도해야 모델이 바뀌어도 스스로 맞는다.
-      applyBodyClearance(st, lobby?.heldItem ?? grippedId ?? heldId, handPoint, spec.gripPoint);
+      applyBodyClearance(avatar, lobby?.heldItem ?? grippedId ?? heldId, handPoint, spec.gripPoint);
     };
 
     if (chairHand) {
-      st.handTarget = { x: chairHand.x, y: chairHand.y, z: chairHand.z };
+      avatar.handTarget = { x: chairHand.x, y: chairHand.y, z: chairHand.z };
     } else if (useTwoHands && isHugged) {
       // 상자는 가슴에 붙어 있으니 손이 상자를 따라가야 상자를 뚫지 않는다.
-      st.handTarget = { x: twoHands.right.x, y: twoHands.right.y, z: twoHands.right.z };
+      avatar.handTarget = { x: twoHands.right.x, y: twoHands.right.y, z: twoHands.right.z };
     } else if (
       reached > 0.01 &&
-      computeReachTarget(st, reachGoal, reachPoint, isFirstPersonHands ? firstPerson.reachLimit : 0.92)
+      computeReachTarget(avatar, reachGoal, reachPoint, isFirstPersonHands ? firstPerson.reachLimit : 0.92)
     ) {
       // 방금 집었으면 드는 자리와 뻗은 양으로 섞어, 손이 탁자에 닿았다가 물건과 함께 돌아온다.
       if (weight > 0.001 && isGripping) {
         computeHoldPoint();
         handPoint.lerp(reachPoint, reached);
-        st.handTarget = { x: handPoint.x, y: handPoint.y, z: handPoint.z };
+        avatar.handTarget = { x: handPoint.x, y: handPoint.y, z: handPoint.z };
       } else {
-        st.handTarget = { x: reachPoint.x, y: reachPoint.y, z: reachPoint.z };
+        avatar.handTarget = { x: reachPoint.x, y: reachPoint.y, z: reachPoint.z };
       }
     } else if (weight > 0.001 && isGripping) {
       // 빈손이면 손목표를 비워 둔다 — 안 그러면 빈손인데 뭘 든 자세가 0.6초 나온다.
       computeHoldPoint();
-      st.handTarget = { x: handPoint.x, y: handPoint.y, z: handPoint.z };
+      avatar.handTarget = { x: handPoint.x, y: handPoint.y, z: handPoint.z };
     } else {
-      st.handTarget = null;
+      avatar.handTarget = null;
     }
   }, FRAME_PRIORITY.handTarget);
 
@@ -268,14 +272,14 @@ export default function HandAttachment({
     if (!enabled) return;
     const chest = playerView.chest;
     chest.enabled = !!hug.enabled;
-    const st = playerRef?.current;
+    const avatar = playerRef?.current;
     // 물건이 yaw 로만 돌아가므로 z 반치수가 곧 몸 쪽 깊이다.
     const held = lobby?.heldItem;
     const size = held ? itemSizes.get(held) : null;
     const halfDepth = size ? (size.trueHalfZ ?? size.halfZ ?? 0) : 0;
-    if (playerView.firstPersonHands && st) {
+    if (playerView.firstPersonHands && avatar) {
       // 가슴 앞은 1인칭 시야보다 훨씬 아래라, 화면 가운데 아래에 오게 시선 기준으로 둔다.
-      const arm = st.armLength || 1.4;
+      const arm = avatar.armLength || 1.4;
       const view = firstPersonView(camera, firstPerson.pitchFollow);
       const eye = playerView.ready ? playerView.eye : camera.position;
       chest.position
@@ -283,10 +287,11 @@ export default function HandAttachment({
         .applyQuaternion(view)
         .add(eye);
       // 세우는 각은 몸 yaw — 컵·상자가 기울지 않는다
-      chest.quaternion.setFromEuler(viewEuler.set(0, st.facing ?? 0, 0, "YXZ"));
+      chest.quaternion.setFromEuler(viewEuler.set(0, avatar.facing ?? 0, 0, "YXZ"));
       chest.ready = true;
     } else {
-      chest.ready = !!isThirdPerson && !!st && computeChestAnchor(st, hug, chest.position, chest.quaternion, halfDepth);
+      chest.ready =
+        !!isThirdPerson && !!avatar && computeChestAnchor(avatar, hug, chest.position, chest.quaternion, halfDepth);
     }
   }, FRAME_PRIORITY.bodyAnchor);
 

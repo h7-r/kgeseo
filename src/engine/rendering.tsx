@@ -82,8 +82,9 @@ function getWarmTarget(gl: THREE.WebGLRenderer) {
 }
 
 // 양면 반투명 재질은 three 가 앞·뒤 두 번 그리며 그때마다 version 을 올린다 — 그 재질은 version 을 보지 않는다.
-const isRedrawnTwice = (m: THREE.Material) => m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass;
-const materialVersion = (m: THREE.Material) => (isRedrawnTwice(m) ? 0 : m.version);
+const isRedrawnTwice = (material: THREE.Material) =>
+  material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass;
+const materialVersion = (material: THREE.Material) => (isRedrawnTwice(material) ? 0 : material.version);
 
 // 이보다 많이 바뀌었으면(첫 로드·구역 통째 교체) 물체마다 굽는 대신 씬을 한 번에 굽는다
 const WHOLE_SCENE_THRESHOLD = 48;
@@ -105,7 +106,8 @@ class ShaderOven {
   findStale(): THREE.Object3D[] {
     const stale: THREE.Object3D[] = [];
     this.scene.traverse((object) => {
-      if (materialsOf(object).some((m) => this.baked.get(m) !== materialVersion(m))) stale.push(object);
+      if (materialsOf(object).some((material) => this.baked.get(material) !== materialVersion(material)))
+        stale.push(object);
     });
     return stale;
   }
@@ -124,7 +126,8 @@ class ShaderOven {
   }
 
   remember(objects: THREE.Object3D[]) {
-    for (const object of objects) for (const m of materialsOf(object)) this.baked.set(m, materialVersion(m));
+    for (const object of objects)
+      for (const material of materialsOf(object)) this.baked.set(material, materialVersion(material));
   }
 }
 
@@ -136,16 +139,16 @@ function bakeZoneStates(
   zoneStates: readonly (readonly string[])[],
 ) {
   const names = [...new Set(zoneStates.flat())];
-  const groups = names.map((name) => scene.getObjectByName(name)).filter((g): g is THREE.Object3D => !!g);
-  const saved = groups.map((g) => g.visible);
+  const groups = names.map((name) => scene.getObjectByName(name)).filter((group): group is THREE.Object3D => !!group);
+  const saved = groups.map((group) => group.visible);
   try {
     for (const state of zoneStates) {
-      for (const g of groups) g.visible = state.includes(g.name);
+      for (const group of groups) group.visible = state.includes(group.name);
       oven.bake(objects);
     }
   } finally {
-    groups.forEach((g, i) => {
-      g.visible = saved[i];
+    groups.forEach((group, i) => {
+      group.visible = saved[i];
     });
   }
 }

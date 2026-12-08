@@ -69,7 +69,7 @@ export default function HeldItemsLayer({
   isThirdPerson,
   enabled,
 }: HeldItemsLayerProps) {
-  const held = lobby.heldItem ? pickups.find((o) => o.id === lobby.heldItem) : undefined;
+  const held = lobby.heldItem ? pickups.find((item) => item.id === lobby.heldItem) : undefined;
   const coinKind = getHeldCoin();
   // 놓여 있던 자리 — 손이 거기까지 뻗었다가 물건과 함께 돌아온다. 자리는 놓을 때까지 남아 든 채로도 읽힌다.
   const heldFrom = held ? getPickupSpot(held, lobby.itemSpots) : null;

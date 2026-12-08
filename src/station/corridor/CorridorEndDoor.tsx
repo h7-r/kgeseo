@@ -89,14 +89,14 @@ export default function CorridorEndDoor({
     door.rotation.y = doorAngle.current + computeRattleOffset(openId) * 0.05 * inward;
   });
 
-  const zf = z + inward * 0.1;
+  const faceZ = z + inward * 0.1;
   const door = scaleColor(doorColor, brightness);
   const frame = scaleColor(frameColor, brightness * contrast);
   const line = scaleColor(lineColor, brightness);
   const outlineNode = outline?.outline ? <Outlines thickness={outline.outlineWidth} color={line} /> : null;
 
   const bar = 0.05;
-  const front = zf + inward * (doorThickness / 2 + 0.07); // 문짝 표면보다 살짝 앞
+  const front = faceZ + inward * (doorThickness / 2 + 0.07); // 문짝 표면보다 살짝 앞
   const doorW = width - 0.12;
   const doorH = height - 0.1;
 
@@ -105,11 +105,11 @@ export default function CorridorEndDoor({
     const casing = buildMergedBoxes([
       ...[-1, 1].map((sx): BoxPiece => ({
         size: [casingWidth, height + casingWidth, casingDepth],
-        position: [sx * (width / 2 + casingWidth / 2), (height + casingWidth) / 2, zf + inward * 0.1],
+        position: [sx * (width / 2 + casingWidth / 2), (height + casingWidth) / 2, faceZ + inward * 0.1],
       })),
       {
         size: [width + casingWidth * 2, casingWidth, casingDepth],
-        position: [0, height + casingWidth / 2, zf + inward * 0.1],
+        position: [0, height + casingWidth / 2, faceZ + inward * 0.1],
       },
     ]);
     const gaps = buildMergedBoxes([
@@ -134,11 +134,11 @@ export default function CorridorEndDoor({
     const hinges = buildMergedBoxes(
       [0.78, 0.5, 0.2].map((t): BoxPiece => ({
         size: [0.22, 0.5, 0.1],
-        position: [-doorW / 2 + 0.02, 0.4 + t * (doorH - 0.6), zf + inward * (doorThickness / 2 + 0.04)],
+        position: [-doorW / 2 + 0.02, 0.4 + t * (doorH - 0.6), faceZ + inward * (doorThickness / 2 + 0.04)],
       })),
     );
     return { casing, gaps, panels, hinges };
-  }, [width, height, casingWidth, casingDepth, doorThickness, zf, inward, front, doorW, doorH, bar]);
+  }, [width, height, casingWidth, casingDepth, doorThickness, faceZ, inward, front, doorW, doorH, bar]);
 
   useEffect(
     () => () => {
@@ -155,22 +155,22 @@ export default function CorridorEndDoor({
       </mesh>
 
       {/* 개구부 안쪽면 — 문선과 문짝 사이의 깊이 */}
-      <mesh position={[x, height / 2, zf - inward * 0.02]}>
+      <mesh position={[x, height / 2, faceZ - inward * 0.02]}>
         <boxGeometry args={[width + 0.04, height + 0.04, 0.3]} />
         <meshToonMaterial color={scaleColor(frameColor, brightness * 0.55)} gradientMap={TOON_GRADIENT} />
       </mesh>
 
       {/* 경첩 자리를 원점으로 도는 문짝 묶음. 부품은 그만큼 되돌려 넣어 보이는 자리는 그대로다. */}
-      <group ref={doorRef} position={[x - doorW / 2, 0, zf]}>
+      <group ref={doorRef} position={[x - doorW / 2, 0, faceZ]}>
         <mesh position={[doorW / 2, height / 2, inward * 0.06]} castShadow receiveShadow>
           <boxGeometry args={[doorW, doorH, doorThickness]} />
           <meshToonMaterial color={door} gradientMap={TOON_GRADIENT} />
           {outlineNode}
         </mesh>
-        <mesh geometry={parts.gaps ?? undefined} position={[doorW / 2, 0, -zf]}>
+        <mesh geometry={parts.gaps ?? undefined} position={[doorW / 2, 0, -faceZ]}>
           <meshToonMaterial color={line} gradientMap={TOON_GRADIENT} />
         </mesh>
-        <mesh geometry={parts.panels ?? undefined} position={[doorW / 2, 0, -zf]}>
+        <mesh geometry={parts.panels ?? undefined} position={[doorW / 2, 0, -faceZ]}>
           <meshToonMaterial color={line} gradientMap={TOON_GRADIENT} />
         </mesh>
         {/* 킥플레이트 */}
@@ -201,7 +201,7 @@ export default function CorridorEndDoor({
           문턱 바로 안쪽이어야 한다 — 더 깊으면 리빌 판에 가려 아무것도 안 비친다. */}
       {openId && (
         <pointLight
-          position={[x, height * 0.55, zf - inward * 0.35]}
+          position={[x, height * 0.55, faceZ - inward * 0.35]}
           color="#9fd9b0"
           intensity={isDoorOpen ? 14 : 0}
           distance={11}
@@ -227,7 +227,7 @@ export default function CorridorEndDoor({
       )}
 
       {exitSign && (
-        <group position={[x, height + casingWidth + exitSignHeight, zf + inward * 0.12]}>
+        <group position={[x, height + casingWidth + exitSignHeight, faceZ + inward * 0.12]}>
           {/* 케이스는 표지판 뒤에 — 상자 두께가 중심 기준이라 앞으로 튀어나와 표지를 덮기 쉽다 */}
           <mesh position={[0, 0, -inward * 0.13]}>
             <boxGeometry args={[width * exitSignScale + 0.12, width * exitSignScale * EXIT_SIGN_ASPECT + 0.12, 0.16]} />

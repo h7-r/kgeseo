@@ -4,7 +4,7 @@
  *   ① 선  깊이만 읽어 윤곽선(앞뒤가 갈리는 곳)과 꺾인 모서리 선을 긋는다. 평평한 면은 1/z 의 2차 차이가 0 이라 가짜 선이 없다.
  *   ② 색  쨍한 빨강·자홍만 채도를 누르고, 어두운 곳은 차갑게 · 밝은 곳은 따뜻하게.
  * 나주와 다른 점: 밝기 배율(exposure)·그늘 차가움(cool)·채도(saturation)·중간밝기(lift)·선 색(ink)을 값으로 뺐다. 실내는 이미 어두워 나주의 ×0.86 을 그대로 쓰면 더 가라앉는다.
- * ※ 셰이더 문자열에는 ASCII 만 — 일부 드라이버가 한글 주석을 거부한다.
+ * 셰이더 문자열에는 ASCII 만 — 일부 드라이버가 한글 주석을 거부한다.
  */
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { Color, LinearSRGBColorSpace, Matrix4, Uniform, Vector3, type Camera } from "three";
@@ -118,8 +118,8 @@ export interface MangaEffectOptions {
 
 // 색 고르개의 16진수를 곱하는 숫자로 그대로 읽는다(#473d3d → 0.28, 0.24, 0.24). 선형 변환을 하면 먹이 새까매진다.
 const inkVector = (hex: string) => {
-  const c = new Color().setStyle(hex, LinearSRGBColorSpace);
-  return new Vector3(c.r, c.g, c.b);
+  const color = new Color().setStyle(hex, LinearSRGBColorSpace);
+  return new Vector3(color.r, color.g, color.b);
 };
 
 class MangaEffectImpl extends Effect {

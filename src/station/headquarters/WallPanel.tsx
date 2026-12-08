@@ -31,26 +31,26 @@ export default function WallPanel({
 }: WallPanelProps) {
   const texture = makeWallTexture(seed, wear);
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(
+    const plane = new THREE.PlaneGeometry(
       width,
       height,
       Math.max(2, Math.round(width / 1.2)),
       Math.max(2, Math.round(height / 1.2)),
     );
-    const uv = g.attributes.uv;
+    const uv = plane.attributes.uv;
     for (let i = 0; i < uv.count; i++) {
       // 벽을 여러 조각으로 쪼개도 벽돌 무늬가 이어지게 UV 도 offsetX 만큼 민다.
       uv.setX(i, uv.getX(i) * (width / WALL_TEXTURE_W) + (offsetX - width / 2) / WALL_TEXTURE_W);
       uv.setY(i, uv.getY(i) * (height / WALL_TEXTURE_H) + bottomY / WALL_TEXTURE_H);
     }
-    applySurfaceStains(g, seed + Math.round(width * 10) + bottomY, {
+    applySurfaceStains(plane, seed + Math.round(width * 10) + bottomY, {
       count: 18,
       strength: stainStrength,
       verticalStretch: 2.6, // 벽 얼룩은 세로로 흘러내린 모양
       bottomGrime: 3.2,
       heightOffset: bottomY + height / 2,
     });
-    return g;
+    return plane;
   }, [width, height, bottomY, seed, stainStrength, offsetX]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 

@@ -110,7 +110,7 @@ export default function VendingPushCutscene({
     if (!hasEnteredHeadquarters() && x > HEADQUARTERS_MIN_X + ENTERED_DEPTH) markEnteredHeadquarters();
     // 처음 들어가기 전에는 열어 둔다 — 문을 연 사람이 돌아올 때까지 닫으면 안 된다
     if (!hasEnteredHeadquarters()) return true;
-    // 본부실 안에서 문이 다 닫히면 잠근다 — 그 뒤로는 다가가도 열리지 않는다(튜토리얼은 한 번 지나가는 구간, 미르 11/10).
+    // 본부실 안에서 문이 다 닫히면 잠근다 — 그 뒤로는 다가가도 열리지 않는다(튜토리얼은 한 번 지나가는 구간).
     // 다 닫히기 전에 돌아서면 지금처럼 다시 열린다(닫히는 자판기에 끼지 않게). 복도 쪽에서 닫힌 것은 잠그지 않는다(갇히지 않게)
     if (isHeadquartersDoorSealed()) return false;
     if (getPushProgress() === 0 && x > HEADQUARTERS_MIN_X + ENTERED_DEPTH) {
